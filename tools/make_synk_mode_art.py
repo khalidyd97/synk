@@ -300,7 +300,7 @@ def hit():
         for angle, speed, sz, spin, lift, kite_shape in sparks:
             d = (.10 + speed * .78 * ease) * half * .8
             sx = cx + np.cos(angle) * d * .7
-            sy = cy2 + np.sin(angle) * d * squash * .5 - (.45 + .55 * lift) * ease * 140
+            sy = cy2 + np.sin(angle) * d * squash * .5 - (.45 + .55 * lift) * ease * 80
             alive = min(1.0, t * 8) * (1 - t) ** .6
             if kite_shape:
                 # Pointing along its flight: mostly up, leaning out to its side.
