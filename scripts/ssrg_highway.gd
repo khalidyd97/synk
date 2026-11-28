@@ -11,9 +11,9 @@ extends Node3D
 const HIT_FPS = 33.0
 const HIT_LIFE = 11.0/HIT_FPS
 const HOLD_RETRIGGER = HIT_LIFE*.3
-# SYNK's debris plays slower than the flash, drifting out and fading over about half a second.
+# SYNK's debris keeps the flash's pace, flying out with the splash and fading with it.
 # It is drawn live by synk_hit_debris.gdshader, so it moves smoothly every frame.
-const SPARK_FPS = 18.0
+const SPARK_FPS = HIT_FPS
 const SPARK_LIFE = 10.0/SPARK_FPS
 const DEBRIS_SHADER = preload("res://scripts/synk_hit_debris.gdshader")
 const LOOKAHEAD = .55
@@ -36,8 +36,8 @@ const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its ow
 const FLICK_SPARK_COUNT = 26
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
-# SYNK mode draws its hit flash this much larger than SSRG's.
-const SYNK_HIT_SCALE = 1.5
+# SYNK mode's hit flash size against SSRG's (its fuller bloom reads larger, so a touch smaller).
+const SYNK_HIT_SCALE = .975
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1

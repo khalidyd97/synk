@@ -336,8 +336,9 @@ def hit():
                 sx = cx + np.cos(a) * rr * half
                 sy = cy + np.sin(a) * rr * half * squash + lift
                 light += np.exp(-(np.hypot(X - sx, Y - sy) / sz) ** 2) * 1.4
-        # Fade to nothing well before the sprite's edges, so its rectangle never shows.
-        edge = smooth(1.0, .55, np.maximum(np.abs(dx) / (w * .5), np.abs(dy) / (h * .5)))
+        # Fade to nothing well before the sprite's edges along an oval, so neither its rectangle
+        # nor a square corner of the fade ever shows.
+        edge = smooth(.98, .6, np.hypot(dx / (w * .5), dy / (h * .5)))
         pool = light * edge
         loose = debris_light(X, Y, cy, t) * edge
         finish(pool, (w, h), f"hit_core_{i + 1:02d}.png")
