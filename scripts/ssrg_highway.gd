@@ -112,7 +112,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if kind!="special" and world.game.synk_mode() and not synk_frames.is_empty(): frames=synk_frames
 	h.frames=frames
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
-	h.age = 0.0; h.looping = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
+	h.age = 0.0; h.looping = false; h.pulse = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
 	if world.game.ssrg_playable_run and not sustain_entry.is_empty():x=sustain_finger_x(sustain_entry,world.game.pointers,x)
@@ -359,6 +359,9 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 	# rendered frames. Revisiting a lane emits again, just like a new finger entry.
 	for index in range(previous+direction,current+direction,direction):
 		spawn(flash_lane_value(index),"slide",{},-999)
+		# It grows to its peak and plays back again, particles and all, so a slide reads as one
+		# flowing flash instead of a trail of bursts each spraying out on its own.
+		hits[hits.size()-1].pulse = true
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -594,7 +597,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		elif h.get("looping",false):
 			# Let go: carry on forward from the frame on screen.
 			h.looping = false; h.age = loop_age(h.age)
-		if (not held and h.age >= HIT_LIFE) or (game.mode not in ["play", "paused"] and not game.highway_preview):
+		var pulse: bool = h.get("pulse",false)
+		if (not held and h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held:
 			var x=world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
@@ -608,7 +612,10 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.placed = true
 				h.node.position = flash_point(h.x)
 		var frames: Array=h.get("frames",imported_frames)
-		var frame_index = int((loop_age(h.age) if h.get("looping",false) else h.age)*HIT_FPS)
+		var shown_age = h.age
+		if h.get("looping",false): shown_age = loop_age(h.age)
+		elif pulse: shown_age = h.age if h.age <= HOLD_RETRIGGER else maxf(0.0, HOLD_RETRIGGER*2.0-h.age)
+		var frame_index = int(shown_age*HIT_FPS)
 		if h.style == "lumen":
 			h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
 			h.material.set_shader_parameter("particles", game.features.effect("Particles"))
