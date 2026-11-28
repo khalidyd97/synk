@@ -235,9 +235,9 @@ def hit():
       6-8   the heart keeps shrinking while a shockwave ring opens outward, a dark gap between
       9-11  a soft glow round a four-point glint, sinking to nothing
     Debris (short streaks and motes) is thrown out round the disc from the peak on and drifts
-    off as it fades. The debris is also saved on its own (hit_spark_*, on a sprite twice as
-    tall) beside the bloom alone (hit_core_*), so a held flash can play its bloom back and
-    forth while its debris flies on and fades away."""
+    off as it fades. The bloom is also saved alone (hit_core_*): in game the debris is drawn
+    live by scripts/synk_hit_debris.gdshader (same paths), so a held flash can play its bloom
+    back and forth while its debris flies on, smoothly, and fades away."""
     w, h, ss = 310, 186, 2
     Y, X = np.mgrid[0:h * ss, 0:w * ss].astype(float) / ss
     cx, cy, half, squash = 155.0, 92.0, 150.0, .58
@@ -302,8 +302,6 @@ def hit():
                     raise
             time.sleep(.4)
 
-    TALL = 2 * h
-    Y2, X2 = np.mgrid[0:TALL * ss, 0:w * ss].astype(float) / ss
     for i, (size, heat, ring_r, ring_heat, streak) in enumerate(FRAMES):
         t = i / 10
         spin = 1.6 * t
@@ -344,10 +342,6 @@ def hit():
         loose = debris_light(X, Y, cy, t) * edge
         finish(pool, (w, h), f"hit_core_{i + 1:02d}.png")
         finish(pool + loose, (w, h), f"hit_{i + 1:02d}.png")
-        # The debris alone on a sprite twice as tall, the flash's centre in its lower half.
-        tall = debris_light(X2, Y2, cy + h, t)
-        tall *= smooth(1.0, .7, np.maximum(np.abs(X2 - cx) / (w * .5), np.abs(Y2 - TALL / 2) / (TALL * .5)))
-        finish(tall, (w, TALL), f"hit_spark_{i + 1:02d}.png")
 
 
 def tail():
