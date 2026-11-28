@@ -133,7 +133,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.node.rotation = world.camera.rotation
 	h.material.set_shader_parameter("opacity", world.game.features.effect("Hit flashes"))
 	h.material.set_shader_parameter("frame", 0.0)
-	h.material.set_shader_parameter("spark_alpha", 0.0); h.material.set_shader_parameter("core_alpha", 1.0)
+	h.material.set_shader_parameter("core_alpha", 1.0)
+	h.spark_node.visible = false
 	if h.style == "lumen":
 		h.material.set_shader_parameter("tint", lumen_tint(kind))
 		h.material.set_shader_parameter("direction", float(direction) if kind == "flick" else -1.0)
@@ -423,7 +424,12 @@ func make_hit() -> Dictionary:
 	if hit_layer == null:
 		hit_layer = Node3D.new(); hit_layer.name = "SSRGHitLayer"; world.add_child.call_deferred(hit_layer)
 	var node = world.mesh_node(mesh, hit_layer, mat); node.rotation = world.camera.rotation; node.visible = false
-	var h = {"node": node, "material": mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
+	# SYNK's sparks: a quad twice as tall standing on the flash, its lower half over the flash,
+	# so they can shoot well up the screen.
+	var spark_mesh = QuadMesh.new(); spark_mesh.size = Vector2(mesh.size.x, mesh.size.y*2.0)
+	var spark_mat = ShaderMaterial.new(); spark_mat.shader = STYLE_SHADERS.ssrg; spark_mat.render_priority = 6
+	var spark_node = world.mesh_node(spark_mesh, node, spark_mat); spark_node.position = Vector3(0, mesh.size.y*.5, 0); spark_node.visible = false
+	var h = {"node": node, "material": mat, "spark_node": spark_node, "spark_material": spark_mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
 	style_hit(h)
 	return h
 
@@ -609,7 +615,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		var pulse: bool = h.get("pulse",false)
 		var frames: Array=h.get("frames",imported_frames)
 		# Held and slide-crossing SYNK flashes draw bloom and sparks apart from here on.
-		if (held or pulse) and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
+		# SYNK flashes draw bloom and sparks apart: the sparks shoot up on their own tall quad.
+		if h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
 		var split: bool = h.get("split",false)
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
 		if split: bloom_done = bloom_done and float(h.spark_age) >= HIT_LIFE
@@ -639,8 +646,10 @@ func advance_hits(delta: float, playing: bool) -> void:
 			h.material.set_shader_parameter("atlas",synk_core_frames[clampi(frame_index,0,synk_core_frames.size()-1)])
 			h.material.set_shader_parameter("core_alpha",0.0 if bloom_gone else 1.0)
 			var spark_index = int(float(h.spark_age)*HIT_FPS)
-			h.material.set_shader_parameter("sparks",synk_spark_frames[mini(synk_spark_frames.size()-1,spark_index)])
-			h.material.set_shader_parameter("spark_alpha",1.0 if spark_index < synk_spark_frames.size() else 0.0)
+			var spark_mat: ShaderMaterial = h.spark_material
+			h.spark_node.visible = spark_index < synk_spark_frames.size()
+			spark_mat.set_shader_parameter("atlas",synk_spark_frames[mini(synk_spark_frames.size()-1,spark_index)])
+			for key in ["tint","recolor","opacity"]: spark_mat.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 	return
