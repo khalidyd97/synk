@@ -269,7 +269,11 @@ def hit():
         if t >= .7:
             glint = np.exp(-np.abs(dx) / 16) * np.exp(-(dy / 1.3) ** 2) + np.exp(-np.abs(dy) / 9) * np.exp(-(dx / 1.3) ** 2)
             light += glint * (1 - t) ** .8 * 1.3
-        # Sparks: kites and motes thrown out and upward, tumbling, outliving the bloom.
+        # Sparks: kites and motes thrown out and upward, tumbling, outliving the bloom. They are
+        # also saved on their own (hit_spark_*) beside the bloom alone (hit_core_*), so a held
+        # flash can play its bloom back and forth while its sparks fly on and fade away.
+        pool = light.copy()
+        light = np.zeros_like(r)
         for angle, speed, sz, spin, lift, kite_shape in sparks:
             d = (.10 + speed * .78 * ease) * half * .8
             sx = cx + np.cos(angle) * d
@@ -286,18 +290,21 @@ def hit():
             else:
                 light += np.exp(-(np.hypot(X - sx, Y - sy) / (sz * .38)) ** 2) * alive * 1.3
                 light += np.exp(-np.hypot(X - sx, Y - sy) / (sz * .9)) * alive * .25
-        # Fade to nothing well before the sprite's edges, so its rectangle never shows.
-        light *= smooth(1.0, .5, np.maximum(np.abs(dx) / (w * .5), np.abs(dy) / (h * .5)))
-        # A soft shoulder instead of a hard clip: only the very heart reaches full brightness,
-        # so the game's recolouring gives a glow that melts outward rather than a white blob.
-        base = 1 - np.exp(-np.clip(light, 0, 4) * .9)
-        rgb = CORAL * base[..., None] + (WHITE - CORAL) * np.clip((base - .72) / .28, 0, 1)[..., None] * base[..., None]
-        img = Image.fromarray(np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize((w, h), Image.LANCZOS).convert("RGBA")
-        for attempt in range(8):
-            try:
-                img.save(OUT / f"hit_{i + 1:02d}.png"); break
-            except OSError:
-                if attempt == 7: raise
+        spark_light = light
+        for name, part in (("hit", pool + spark_light), ("hit_core", pool), ("hit_spark", spark_light)):
+            light = part
+            # Fade to nothing well before the sprite's edges, so its rectangle never shows.
+            light = light * smooth(1.0, .5, np.maximum(np.abs(dx) / (w * .5), np.abs(dy) / (h * .5)))
+            # A soft shoulder instead of a hard clip: only the very heart reaches full brightness,
+            # so the game's recolouring gives a glow that melts outward rather than a white blob.
+            base = 1 - np.exp(-np.clip(light, 0, 4) * .9)
+            rgb = CORAL * base[..., None] + (WHITE - CORAL) * np.clip((base - .72) / .28, 0, 1)[..., None] * base[..., None]
+            img = Image.fromarray(np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize((w, h), Image.LANCZOS).convert("RGBA")
+            for attempt in range(8):
+                try:
+                    img.save(OUT / f"{name}_{i + 1:02d}.png"); break
+                except OSError:
+                    if attempt == 7: raise
                 time.sleep(.4)
 
 

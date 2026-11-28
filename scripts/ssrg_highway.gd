@@ -45,6 +45,10 @@ var background_bank:Array=[]
 var imported_frames: Array[Texture2D] = []
 var special_frames: Array[Texture2D] = []
 var synk_frames: Array[Texture2D] = []
+# The same flash in two parts: its bloom alone and its sparks alone. A held or slide-crossing
+# flash plays its bloom back and forth while its sparks fly on and fade away.
+var synk_core_frames: Array[Texture2D] = []
+var synk_spark_frames: Array[Texture2D] = []
 
 func _ready() -> void:
 	for index in range(1,12):
@@ -55,6 +59,10 @@ func _ready() -> void:
 		# SYNK mode's own flash, same frame count and rhythm (tools/make_synk_mode_art.py).
 		var synk_path="res://assets/synk_mode/hit_%02d.png" % index
 		if ResourceLoader.exists(synk_path): synk_frames.append(load(synk_path))
+		var core_path="res://assets/synk_mode/hit_core_%02d.png" % index
+		var spark_path="res://assets/synk_mode/hit_spark_%02d.png" % index
+		if ResourceLoader.exists(core_path) and ResourceLoader.exists(spark_path):
+			synk_core_frames.append(load(core_path)); synk_spark_frames.append(load(spark_path))
 	original_stage=preload("res://scripts/ssrg_stage.gd").new(); add_child(original_stage)
 	source_background=preload("res://scripts/ssrg_background.gd").new();add_child(source_background);source_background.configure(0)
 	background_bank.append(source_background)
@@ -112,7 +120,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if kind!="special" and world.game.synk_mode() and not synk_frames.is_empty(): frames=synk_frames
 	h.frames=frames
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
-	h.age = 0.0; h.looping = false; h.pulse = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
+	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
 	if world.game.ssrg_playable_run and not sustain_entry.is_empty():x=sustain_finger_x(sustain_entry,world.game.pointers,x)
@@ -125,6 +133,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.node.rotation = world.camera.rotation
 	h.material.set_shader_parameter("opacity", world.game.features.effect("Hit flashes"))
 	h.material.set_shader_parameter("frame", 0.0)
+	h.material.set_shader_parameter("spark_alpha", 0.0); h.material.set_shader_parameter("core_alpha", 1.0)
 	if h.style == "lumen":
 		h.material.set_shader_parameter("tint", lumen_tint(kind))
 		h.material.set_shader_parameter("direction", float(direction) if kind == "flick" else -1.0)
@@ -589,7 +598,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.x = move_toward(float(h.x), end_x, maxf(glide_speed(), absf(end_x-float(h.x))/maxf(float(h.glide_left),.016))*delta)
 				h.node.position = flash_point(h.x)
 		held = held or finishing
-		if playing: h.age += delta
+		if playing: h.age += delta; h.spark_age = float(h.get("spark_age",0.0))+delta
 		# While a hold or slide is held, the flash plays to its .3 point and then reverses, over
 		# and over (like SSRG), instead of snapping back to its first frame.
 		if held:
@@ -598,7 +607,13 @@ func advance_hits(delta: float, playing: bool) -> void:
 			# Let go: carry on forward from the frame on screen.
 			h.looping = false; h.age = loop_age(h.age)
 		var pulse: bool = h.get("pulse",false)
-		if (not held and h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)) or (game.mode not in ["play", "paused"] and not game.highway_preview):
+		var frames: Array=h.get("frames",imported_frames)
+		# Held and slide-crossing SYNK flashes draw bloom and sparks apart from here on.
+		if (held or pulse) and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
+		var split: bool = h.get("split",false)
+		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
+		if split: bloom_done = bloom_done and float(h.spark_age) >= HIT_LIFE
+		if (not held and bloom_done) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held:
 			var x=world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
@@ -611,7 +626,6 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.x = move_toward(float(h.x), target, glide_speed()*delta) if h.get("placed",false) else target
 				h.placed = true
 				h.node.position = flash_point(h.x)
-		var frames: Array=h.get("frames",imported_frames)
 		var shown_age = h.age
 		if h.get("looping",false): shown_age = loop_age(h.age)
 		elif pulse: shown_age = h.age if h.age <= HOLD_RETRIGGER else maxf(0.0, HOLD_RETRIGGER*2.0-h.age)
@@ -619,6 +633,14 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if h.style == "lumen":
 			h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
 			h.material.set_shader_parameter("particles", game.features.effect("Particles"))
+		elif split:
+			# The bloom follows the loop; the sparks only ever play forward, once, and fade out.
+			var bloom_gone: bool = pulse and h.age >= HOLD_RETRIGGER*2.0
+			h.material.set_shader_parameter("atlas",synk_core_frames[clampi(frame_index,0,synk_core_frames.size()-1)])
+			h.material.set_shader_parameter("core_alpha",0.0 if bloom_gone else 1.0)
+			var spark_index = int(float(h.spark_age)*HIT_FPS)
+			h.material.set_shader_parameter("sparks",synk_spark_frames[mini(synk_spark_frames.size()-1,spark_index)])
+			h.material.set_shader_parameter("spark_alpha",1.0 if spark_index < synk_spark_frames.size() else 0.0)
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 	return
