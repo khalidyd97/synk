@@ -11,6 +11,9 @@ extends Node3D
 const HIT_FPS = 33.0
 const HIT_LIFE = 11.0/HIT_FPS
 const HOLD_RETRIGGER = HIT_LIFE*.3
+# SYNK's sparks play slower than the flash, drifting up and fading over about half a second.
+const SPARK_FPS = 18.0
+const SPARK_LIFE = 11.0/SPARK_FPS
 const LOOKAHEAD = .55
 var world: Node3D
 var floor_node: MeshInstance3D
@@ -619,7 +622,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
 		var split: bool = h.get("split",false)
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
-		if split: bloom_done = bloom_done and float(h.spark_age) >= HIT_LIFE
+		if split: bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
 		if (not held and bloom_done) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held:
@@ -645,7 +648,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 			var bloom_gone: bool = pulse and h.age >= HOLD_RETRIGGER*2.0
 			h.material.set_shader_parameter("atlas",synk_core_frames[clampi(frame_index,0,synk_core_frames.size()-1)])
 			h.material.set_shader_parameter("core_alpha",0.0 if bloom_gone else 1.0)
-			var spark_index = int(float(h.spark_age)*HIT_FPS)
+			var spark_index = int(float(h.spark_age)*SPARK_FPS)
 			var spark_mat: ShaderMaterial = h.spark_material
 			h.spark_node.visible = spark_index < synk_spark_frames.size()
 			spark_mat.set_shader_parameter("atlas",synk_spark_frames[mini(synk_spark_frames.size()-1,spark_index)])
