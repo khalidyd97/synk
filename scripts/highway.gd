@@ -150,10 +150,21 @@ func input_position(p: Vector2) -> Vector2:
 	# to the centerline so a lane keeps the same hit area across the full band.
 	if on_pad and world.uses_projected_highway() and not game.uses_skd_stage():
 		hit.x/=maxf(.001,1.0+hit.z/world.SSRG_STAGE_DISTANCE)
-	if hit != null: p.x = .07 + (world.world_lane(hit.x)+.5)/SynkChart.LANES*.86
-	if on_pad and absf(hit.x)<=world.PAD_HALF_WIDTH+.001:
+	# Recording: SSRG's stage clamps any touch beside the road onto the edge lane, so a palm
+	# resting off to the side recorded taps in lanes 1 and 13. Here a touch up to one lane past
+	# an edge lane still counts for it; anything further out falls outside the lanes.
+	var record_edges = game.mode == "record" and game.uses_skd_stage()
+	if hit != null:
+		var lane_value = world.world_lane(hit.x)
+		if record_edges:
+			lane_value = (hit.x/world.SSRG_STEP+6.0)*SynkChart.MAX_LANE/12.0
+			if lane_value >= -RECORD_EDGE_SLACK and lane_value <= SynkChart.MAX_LANE+RECORD_EDGE_SLACK:
+				lane_value = clampf(lane_value, 0.0, float(SynkChart.MAX_LANE))
+		p.x = .07 + (lane_value+.5)/SynkChart.LANES*.86
+	if on_pad and not record_edges and absf(hit.x)<=world.PAD_HALF_WIDTH+.001:
 		p.x=clampf(p.x,.070001,.929999)
 	return p
+const RECORD_EDGE_SLACK = 1.0
 
 func glow(a: Vector2, b: Vector2, width: float, color: Color) -> void:
 	for layer in [8,6,4,3,2]: draw_line(a,b,Color(color,color.a*.025),width*layer,true)
