@@ -1563,6 +1563,9 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: the drawn note ring's width.
 const SYNK_BEAM_WIDTH = .95
+# How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
+# the note ring rather than showing a corner beside it.
+const SYNK_BEAM_LEAD = 1.4
 func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	var duration = float(note.duration)
 	var source_visual=source_long_visuals() and not recording
@@ -1618,6 +1621,14 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		for offset in [0.0]+solid_trail_offsets(note):
 			centers.append(Vector3(note_x(float(note.lane)),trail_height(),-float(offset)*travel_speed()))
 		count=centers.size()-1;sides=connector_sides(centers)
+	# SYNK mode's beam starts level under its note (solid_trail.gdshader) and fades in over a
+	# short first piece, so a slanted slide rises out of the ring with no corner poking out.
+	if synk_beam and centers.size()>1:
+		var lead: Vector3=centers[1]-centers[0]
+		var lead_length=half_width*SYNK_BEAM_LEAD
+		if lead.length()>lead_length*2.0:
+			centers.insert(1,centers[0]+lead.normalized()*lead_length)
+			count=centers.size()-1; sides=connector_sides(centers)
 	# Bending road: a straight span is drawn straight between its two ends, so it would cut
 	# across the curve. Split every span into short pieces that each follow the road.
 	if source_visual and game.road_bends and centers.size()>1:
@@ -1646,7 +1657,8 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				st.set_custom(1,Color((7.0 if layer==3 else float(layer))*SSRG_UNIT,color.r,color.g,color.b) if source else Color(0,1,1,1))
 				# SYNK mode's beam has no colour chips: it carries how far this point is from the
 				# trail's far end, and the beam's half-width, so the shader can round that end off.
-				if synk_beam: st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,0))
+				# The last value is 0 at the trail's start, under its note, so the beam fades in there.
+				if synk_beam: st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,0.0 if anchor==0 else 1.0))
 				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]))
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
