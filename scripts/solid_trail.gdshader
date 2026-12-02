@@ -122,8 +122,8 @@ void fragment(){
     if(synk_beam && source_art && !joint){
         // One face only: the source's three stacked layers would triple the beam.
         if(source_layer>0.0001) discard;
-        // A glass channel: two thin bright rims, a dim clear inside and a fine light down its
-        // middle. Held, the glass fills with light flowing down it toward the judgment line.
+        // A glass channel: two thin bright rims, a solid coral inside and a fine light down its
+        // middle. Held, it fills with brighter light flowing down it toward the judgment line.
         float across=abs(UV.x*2.0-1.0);
         float aa=max(fwidth(across),.002);
         float rim=exp(-pow((across-.90)/max(.045,aa*1.5),2.0));
@@ -133,11 +133,12 @@ void fragment(){
         vec3 coral=synk_turn(vec3(1.0,.45,.24),beam_tone);
         float inside=1.0-smoothstep(.86,.96,across);
         float flow=.5+.5*sin(world_z*.7+TIME*(held?9.0:3.0));
-        float fill=held?.30+.12*flow:.10;
+        float fill=held?.80+.15*flow:.55;
         vec3 light=coral*fill*inside+gold*(rim*1.1+rim_glow)+vec3(1.0,.95,.88)*core*(held?.9:.45);
         if(held) light+=mix(coral,vec3(1.0,.93,.8),.5)*pow(max(0.0,1.0-across),2.0)*.35*(.7+.3*flow);
         color=light/max(max(light.r,max(light.g,light.b)),1.0);
-        opacity=clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95;
+        // Solid across its whole width, not see-through: only the edge just outside the rims fades.
+        opacity=max(inside*.95,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
         // Its far end sits under the round end marker (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
