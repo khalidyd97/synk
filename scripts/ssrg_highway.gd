@@ -430,12 +430,28 @@ func make_hit() -> Dictionary:
 	var node = world.mesh_node(mesh, hit_layer, mat); node.rotation = world.camera.rotation; node.visible = false
 	# SYNK's sparks: a quad twice as tall standing on the flash, its lower half over the flash,
 	# so they can shoot well up the screen.
-	var spark_mesh = QuadMesh.new(); spark_mesh.size = Vector2(mesh.size.x, mesh.size.y*2.0)
+	# Each spark is its own small quad (synk_hit_sparks.gdshader places them), so a slide's run of
+	# flashes only draws the pixels round its sparks.
 	var spark_mat = ShaderMaterial.new(); spark_mat.shader = SPARK_SHADER; spark_mat.render_priority = 6
-	var spark_node = world.mesh_node(spark_mesh, node, spark_mat); spark_node.position = Vector3(0, mesh.size.y*.5, 0); spark_node.visible = false
+	spark_mat.set_shader_parameter("quad_size", Vector2(mesh.size.x, mesh.size.y*2.0))
+	var spark_node = MultiMeshInstance3D.new(); spark_node.multimesh = spark_multimesh(); spark_node.material_override = spark_mat
+	spark_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spark_node.extra_cull_margin = world.TRACK_LENGTH+world.SSRG_STAGE_DISTANCE
+	node.add_child(spark_node); spark_node.position = Vector3(0, mesh.size.y*.5, 0); spark_node.visible = false
 	var h = {"node": node, "material": mat, "spark_node": spark_node, "spark_material": spark_mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
 	style_hit(h)
 	return h
+
+# One spark quad per spark of tools/make_synk_mode_art.py hit(), shared by every flash.
+const SPARK_COUNT = 16
+var shared_spark_multimesh: MultiMesh
+func spark_multimesh() -> MultiMesh:
+	if shared_spark_multimesh == null:
+		var quad = QuadMesh.new(); quad.size = Vector2.ONE
+		shared_spark_multimesh = MultiMesh.new(); shared_spark_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		shared_spark_multimesh.mesh = quad; shared_spark_multimesh.instance_count = SPARK_COUNT
+		for i in SPARK_COUNT: shared_spark_multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+	return shared_spark_multimesh
 
 # Two hit styles share everything above: the sprite, its place on the lanes, the 33 fps frame
 # clock, the lifetime and the sustain re-triggers. Only the picture differs.
