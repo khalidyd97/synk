@@ -226,123 +226,114 @@ def pause():
 
 
 def hit():
-    """SYNK mode's hit, built the way SSRG's Effect_A is built, in SYNK's coral and white
-    (the game recolours it per note). Same 310 x 186 sprite, eleven frames, 33 fps:
-      1     a small bright ring lying on the road with a swirl of motes spinning up out of it
-      2     a swirling disc of light with a white heart and a lens streak across the road
-      3     the peak: a wide, white-hot, flat ellipse filling most of the sprite
-      4-5   the disc shrinks back, its swirl showing through again
-      6-8   the heart keeps shrinking while a shockwave ring opens outward, a dark gap between
-      9-11  a soft glow round a four-point glint, sinking to nothing
-    Debris (short streaks and motes) is thrown out round the disc from the peak on and drifts
-    off as it fades. The bloom is also saved alone (hit_core_*): in game the debris is drawn
-    live by scripts/synk_hit_debris.gdshader (same paths), so a held flash can play its bloom
-    back and forth while its debris flies on, smoothly, and fades away."""
+    """SYNK mode's hit, in the spirit of SSRG's Effect_A: a flat pool of light that swells to
+    a white-hot bloom on the third frame, crossed by a lens streak, then sinks back to
+    a glint and leaves a few sparks drifting. Same 310 x 186 sprite, eleven frames, 33 fps.
+    What makes it SYNK's own: where SSRG swirls discs of light, this opens a six-rayed star
+    lying on the road and throws kite-shaped sparks upward, with no ring at all. Drawn on black for additive blending; the game recolours it per note."""
     w, h, ss = 310, 186, 2
     Y, X = np.mgrid[0:h * ss, 0:w * ss].astype(float) / ss
-    cx, cy, half, squash = 155.0, 92.0, 150.0, .58
+    cx, cy, half, squash = 155.0, 92.0, 150.0, .52
     dx, dy = X - cx, Y - cy
     r = np.hypot(dx, dy / squash) / half                 # 0 at the centre, 1 at the sprite's side edge
     theta = np.arctan2(dy / squash, dx)
     rng = np.random.default_rng(23)
-    #        disc size, disc heat, ring radius, ring heat, streak
-    FRAMES = [(.10, .9, .27, 2.2, 0.0),
-              (.42, 1.9, .44, 1.0, 1.4),
-              (.62, 4.0, .00, 0.0, 1.8),
-              (.55, 3.0, .00, 0.0, 1.2),
-              (.48, 2.5, .54, .35, .8),
-              (.40, 2.0, .56, .80, .3),
-              (.33, 1.6, .62, .65, 0.0),
-              (.28, 1.2, .68, .40, 0.0),
-              (.27, .85, .00, 0.0, 0.0),
-              (.20, .32, .00, 0.0, 0.0),
-              (.13, .10, .00, 0.0, 0.0)]
-    # Frame 1's swirl: motes spinning up out of the small ring.
-    swirl = [(rng.uniform(0, 2 * np.pi), rng.uniform(.05, .26), rng.uniform(-30, 8), rng.uniform(1.2, 2.6)) for _ in range(26)]
-    # Debris: angle, how far out it starts and ends, rise, length, mote or streak.
-    debris = [(rng.uniform(0, 2 * np.pi), rng.uniform(.35, .6), rng.uniform(.75, 1.15), rng.uniform(4, 26), rng.uniform(3, 7), rng.random() < .7) for _ in range(14)]
-
-    def debris_light(XX, YY, ccy, t):
-        out = np.zeros_like(XX)
-        if t < .15:
-            return out
-        u = (t - .15) / .85                                  # 0 when it is thrown, 1 at the end
-        ease = 1 - (1 - u) ** 2
-        alive = min(1.0, u * 5) * (1 - u) ** .7
-        for angle, r0, r1, rise, length, mote in debris:
-            d = (r0 + (r1 - r0) * ease) * half
-            sx = cx + np.cos(angle) * d
-            sy = ccy + np.sin(angle) * d * squash - rise * ease
-            if mote:
-                out += np.exp(-(np.hypot(XX - sx, YY - sy) / 1.3) ** 2) * alive * 1.6
-                out += np.exp(-np.hypot(XX - sx, YY - sy) / 3.0) * alive * .25
-            else:
-                # A short streak along its flight, outward from the disc.
-                rot = np.arctan2(np.sin(angle) * squash, np.cos(angle))
-                lx = (XX - sx) * np.cos(rot) + (YY - sy) * np.sin(rot)
-                ly = -(XX - sx) * np.sin(rot) + (YY - sy) * np.cos(rot)
-                out += np.exp(-(lx / length) ** 2 - (ly / .8) ** 2) * alive * 1.5
-                out += np.exp(-np.hypot(lx / 1.6, ly) / 3.0) * alive * .15
-        return out
-
-    def colour(light):
-        # Saturating like SSRG's art: the disc's body runs at full strength, coral at its rim,
-        # turning white toward the heart.
-        base = 1 - np.exp(-np.clip(light, 0, 8) * 1.1)
-        return CORAL * base[..., None] + (WHITE - CORAL) * np.clip((light - 1.2) / 1.6, 0, 1)[..., None] * base[..., None]
-
-    def finish(light, size, name):
-        img = Image.fromarray(np.clip(colour(light) * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize(size, Image.LANCZOS).convert("RGBA")
-        for attempt in range(8):
-            try:
-                img.save(OUT / name)
-                break
-            except OSError:
-                if attempt == 7:
-                    raise
-            time.sleep(.4)
-
-    for i, (size, heat, ring_r, ring_heat, streak) in enumerate(FRAMES):
+    # How wide and how bright the pool is on each frame: small, swelling, peak on the third, sinking.
+    SIZE = [.20, .40, .74, .64, .52, .47, .44, .41, .30, .19, .12]
+    HEAT = [.75, 1.1, 1.6, 1.35, 1.1, .88, .66, .46, .36, .18, .07]
+    # Sparks: direction, speed, size, spin, lift, and whether it is a kite or a mote.
+    sparks = [(rng.uniform(0, 2 * np.pi), rng.uniform(.45, 1.15), rng.uniform(3.0, 6.5), rng.uniform(-4, 4), rng.uniform(.2, 1.0), rng.random() < .55) for _ in range(16)]
+    for i in range(11):
         t = i / 10
-        spin = 1.6 * t
+        size, heat = SIZE[i], HEAT[i]
+        ease = 1 - (1 - t) ** 2.2
+        fade = (1 - t) ** 1.2
         light = np.zeros_like(r)
-        # The disc: a flat-topped ellipse with a soft skirt, swirled by faint spiral arcs.
-        arcs = np.cos(2 * theta + 34 * r - 6 * spin) ** 2
-        plateau = np.exp(-(r / size) ** 4)
-        light += plateau * heat * (1 - .14 * arcs * smooth(.1, .5, r / size))
-        light += np.exp(-(r / (size * 1.2)) ** 2) * heat * .22
-        light += np.exp(-r / (size * .5)) * heat * .06
+        # The pool: a soft flat bloom with a wide faint skirt.
+        light += np.exp(-(r / (size * .66)) ** 2) * heat * .42
+        light += np.exp(-r / (size * .7)) * heat * .22
+        # A soft glassy fill, so the whole pool glows as SSRG's does. No ring: it fades out evenly.
+        light += np.exp(-(r / (size * .60)) ** 2) * heat * .30
         # Its white-hot heart.
-        light += np.exp(-(r / (size * .45)) ** 2) * heat * .6
-        # The ring: on frame 1 a small bright band, later the shockwave opening outward,
-        # brightest along its front edge and swirled like the disc.
-        if ring_heat > 0:
-            wide = .035 + .06 * (i >= 4)
-            band = np.exp(-((r - ring_r) / wide) ** 2) * (.75 + .25 * np.cos(3 * theta - 4 * spin) ** 2)
-            light += band * ring_heat
-            if i >= 5:
-                # The dark gap between the shrinking heart and the ring.
-                light *= 1 - .45 * smooth(size * 1.05, size * 1.3, r) * smooth(ring_r - .03, ring_r - .12, r)
-        # The lens streak across the road, out past the disc.
-        if streak > 0:
-            light += np.exp(-(dy / 1.1) ** 2) * np.exp(-np.abs(dx) / (half * .55)) * streak
-        # A four-point glint once the bloom has sunk.
-        if i >= 7:
-            glint = np.exp(-np.abs(dx) / 14) * np.exp(-(dy / 1.2) ** 2) + np.exp(-np.abs(dy) / 8) * np.exp(-(dx / 1.2) ** 2)
-            light += glint * (1.6 if i < 9 else .9 if i == 9 else .35)
-        # Frame 1's swirl of motes spinning up from the ring.
-        if i == 0:
-            for a, rr, lift, sz in swirl:
-                sx = cx + np.cos(a) * rr * half
-                sy = cy + np.sin(a) * rr * half * squash + lift
-                light += np.exp(-(np.hypot(X - sx, Y - sy) / sz) ** 2) * 1.4
-        # Fade to nothing well before the sprite's edges along an oval, so neither its rectangle
-        # nor a square corner of the fade ever shows.
-        edge = smooth(.98, .6, np.hypot(dx / (w * .5), dy / (h * .5)))
-        pool = light * edge
-        loose = debris_light(X, Y, cy, t) * edge
-        finish(pool, (w, h), f"hit_core_{i + 1:02d}.png")
-        finish(pool + loose, (w, h), f"hit_{i + 1:02d}.png")
+        light += np.exp(-(r / (size * .30)) ** 2) * heat * .75
+        # The star: six soft rays lying on the road, turning slowly, longest at the peak.
+        turn = .35 + 1.1 * t
+        rays = np.cos(3 * (theta + turn)) ** 2
+        fine = np.cos(6 * (theta - turn * .6) + 1.0) ** 2
+        light += rays ** 7 * np.exp(-r / (size * .5)) * heat * .38 * smooth(.02, .12, r)
+        light += fine ** 14 * np.exp(-r / (size * .34)) * heat * .18 * smooth(.02, .10, r)
+        # The lens streak across the road, widest at the peak: a short, fine accent that stays
+        # inside the pool rather than a line running out past it.
+        light += np.exp(-(dy / (.9 + .8 * heat)) ** 2) * np.exp(-np.abs(dx) / (half * size * .55)) * heat * .30
+        # Near the end the heart shrinks to a four-point glint.
+        if t >= .7:
+            glint = np.exp(-np.abs(dx) / 16) * np.exp(-(dy / 1.3) ** 2) + np.exp(-np.abs(dy) / 9) * np.exp(-(dx / 1.3) ** 2)
+            light += glint * (1 - t) ** .8 * 1.3
+        # Sparks: kites and motes thrown out and upward, tumbling, outliving the bloom. They are
+        # also saved on their own (hit_spark_*) beside the bloom alone (hit_core_*), so a held
+        # flash can play its bloom back and forth while its sparks fly on and fade away.
+        pool = light.copy()
+        light = np.zeros_like(r)
+        for angle, speed, sz, spin, lift, kite_shape in sparks:
+            d = (.10 + speed * .78 * ease) * half * .8
+            sx = cx + np.cos(angle) * d
+            sy = cy + np.sin(angle) * d * squash - lift * ease * 50
+            alive = min(1.0, t * 8) * (1 - t) ** .6
+            if kite_shape:
+                rot = angle + spin * t
+                lx = (X - sx) * np.cos(rot) + (Y - sy) * np.sin(rot)
+                ly = -(X - sx) * np.sin(rot) + (Y - sy) * np.cos(rot)
+                scale = sz * (1 - .45 * t)
+                kite = 1 - (np.abs(lx) / (scale * np.where(lx > 0, 1.7, .7)) + np.abs(ly) / (scale * .45))
+                light += np.clip(kite * 3, 0, 1) * alive * 1.2
+                light += np.exp(-np.hypot(X - sx, Y - sy) / (scale * 1.1)) * alive * .30
+            else:
+                light += np.exp(-(np.hypot(X - sx, Y - sy) / (sz * .38)) ** 2) * alive * 1.3
+                light += np.exp(-np.hypot(X - sx, Y - sy) / (sz * .9)) * alive * .25
+        spark_light = light
+        # The sparks alone on a sprite twice as tall, the flash's centre in its lower half, so
+        # they can shoot well up the screen: thrown mostly upward, rising hard as they slow.
+        TALL = 2 * h
+        Y2, X2 = np.mgrid[0:TALL * ss, 0:w * ss].astype(float) / ss
+        cy2 = cy + h
+        tall = np.zeros_like(Y2)
+        for angle, speed, sz, spin, lift, kite_shape in sparks:
+            d = (.10 + speed * .78 * ease) * half * .8
+            sx = cx + np.cos(angle) * d * .7
+            sy = cy2 + np.sin(angle) * d * squash * .5 - (.45 + .55 * lift) * ease * 80
+            alive = min(1.0, t * 8) * (1 - t) ** .6
+            if kite_shape:
+                # Pointing along its flight: mostly up, leaning out to its side.
+                rot = np.arctan2(-1.0, np.cos(angle) * .45) + spin * t * .25
+                lx = (X2 - sx) * np.cos(rot) + (Y2 - sy) * np.sin(rot)
+                ly = -(X2 - sx) * np.sin(rot) + (Y2 - sy) * np.cos(rot)
+                scale = sz * (1 - .45 * t)
+                kite = 1 - (np.abs(lx) / (scale * np.where(lx > 0, 1.7, .7)) + np.abs(ly) / (scale * .45))
+                tall += np.clip(kite * 3, 0, 1) * alive * 1.2
+                tall += np.exp(-np.hypot(X2 - sx, Y2 - sy) / (scale * 1.1)) * alive * .30
+            else:
+                tall += np.exp(-(np.hypot(X2 - sx, Y2 - sy) / (sz * .38)) ** 2) * alive * 1.3
+                tall += np.exp(-np.hypot(X2 - sx, Y2 - sy) / (sz * .9)) * alive * .25
+        tall *= smooth(1.0, .7, np.maximum(np.abs(X2 - cx) / (w * .5), np.abs(Y2 - TALL / 2) / (TALL * .5)))
+        base = 1 - np.exp(-np.clip(tall, 0, 4) * .9)
+        rgb = CORAL * base[..., None] + (WHITE - CORAL) * np.clip((base - .72) / .28, 0, 1)[..., None] * base[..., None]
+        img = Image.fromarray(np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize((w, TALL), Image.LANCZOS).convert("RGBA")
+        img.save(OUT / f"hit_spark_{i + 1:02d}.png")
+        for name, part in (("hit", pool + spark_light), ("hit_core", pool)):
+            light = part
+            # Fade to nothing well before the sprite's edges, so its rectangle never shows.
+            light = light * smooth(1.0, .5, np.maximum(np.abs(dx) / (w * .5), np.abs(dy) / (h * .5)))
+            # A soft shoulder instead of a hard clip: only the very heart reaches full brightness,
+            # so the game's recolouring gives a glow that melts outward rather than a white blob.
+            base = 1 - np.exp(-np.clip(light, 0, 4) * .9)
+            rgb = CORAL * base[..., None] + (WHITE - CORAL) * np.clip((base - .72) / .28, 0, 1)[..., None] * base[..., None]
+            img = Image.fromarray(np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize((w, h), Image.LANCZOS).convert("RGBA")
+            for attempt in range(8):
+                try:
+                    img.save(OUT / f"{name}_{i + 1:02d}.png"); break
+                except OSError:
+                    if attempt == 7: raise
+                time.sleep(.4)
 
 
 def tail():

@@ -11,11 +11,9 @@ extends Node3D
 const HIT_FPS = 33.0
 const HIT_LIFE = 11.0/HIT_FPS
 const HOLD_RETRIGGER = HIT_LIFE*.3
-# SYNK's debris keeps the flash's pace, flying out with the splash and fading with it.
-# It is drawn live by synk_hit_debris.gdshader, so it moves smoothly every frame.
-const SPARK_FPS = HIT_FPS
-const SPARK_LIFE = 10.0/SPARK_FPS
-const DEBRIS_SHADER = preload("res://scripts/synk_hit_debris.gdshader")
+# SYNK's sparks play slower than the flash, drifting up and fading over about half a second.
+const SPARK_FPS = 18.0
+const SPARK_LIFE = 11.0/SPARK_FPS
 const LOOKAHEAD = .55
 var world: Node3D
 var floor_node: MeshInstance3D
@@ -36,8 +34,8 @@ const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its ow
 const FLICK_SPARK_COUNT = 26
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
-# SYNK mode's hit flash size against SSRG's (its fuller bloom reads larger, so a touch smaller).
-const SYNK_HIT_SCALE = .975
+# SYNK mode draws its hit flash this much larger than SSRG's.
+const SYNK_HIT_SCALE = 1.5
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1
@@ -50,9 +48,10 @@ var background_bank:Array=[]
 var imported_frames: Array[Texture2D] = []
 var special_frames: Array[Texture2D] = []
 var synk_frames: Array[Texture2D] = []
-# The flash's bloom alone; its debris is drawn live on its own quad. A held or slide-crossing
-# flash plays its bloom back and forth while its debris flies on and fades away.
+# The same flash in two parts: its bloom alone and its sparks alone. A held or slide-crossing
+# flash plays its bloom back and forth while its sparks fly on and fade away.
 var synk_core_frames: Array[Texture2D] = []
+var synk_spark_frames: Array[Texture2D] = []
 
 func _ready() -> void:
 	for index in range(1,12):
@@ -64,7 +63,9 @@ func _ready() -> void:
 		var synk_path="res://assets/synk_mode/hit_%02d.png" % index
 		if ResourceLoader.exists(synk_path): synk_frames.append(load(synk_path))
 		var core_path="res://assets/synk_mode/hit_core_%02d.png" % index
-		if ResourceLoader.exists(core_path): synk_core_frames.append(load(core_path))
+		var spark_path="res://assets/synk_mode/hit_spark_%02d.png" % index
+		if ResourceLoader.exists(core_path) and ResourceLoader.exists(spark_path):
+			synk_core_frames.append(load(core_path)); synk_spark_frames.append(load(spark_path))
 	original_stage=preload("res://scripts/ssrg_stage.gd").new(); add_child(original_stage)
 	source_background=preload("res://scripts/ssrg_background.gd").new();add_child(source_background);source_background.configure(0)
 	background_bank.append(source_background)
@@ -137,7 +138,6 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("frame", 0.0)
 	h.material.set_shader_parameter("core_alpha", 1.0)
 	h.spark_node.visible = false
-	h.spark_material.set_shader_parameter("seed", randf() * 100.0)
 	if h.style == "lumen":
 		h.material.set_shader_parameter("tint", lumen_tint(kind))
 		h.material.set_shader_parameter("direction", float(direction) if kind == "flick" else -1.0)
@@ -430,7 +430,7 @@ func make_hit() -> Dictionary:
 	# SYNK's sparks: a quad twice as tall standing on the flash, its lower half over the flash,
 	# so they can shoot well up the screen.
 	var spark_mesh = QuadMesh.new(); spark_mesh.size = Vector2(mesh.size.x, mesh.size.y*2.0)
-	var spark_mat = ShaderMaterial.new(); spark_mat.shader = DEBRIS_SHADER; spark_mat.render_priority = 6
+	var spark_mat = ShaderMaterial.new(); spark_mat.shader = STYLE_SHADERS.ssrg; spark_mat.render_priority = 6
 	var spark_node = world.mesh_node(spark_mesh, node, spark_mat); spark_node.position = Vector3(0, mesh.size.y*.5, 0); spark_node.visible = false
 	var h = {"node": node, "material": mat, "spark_node": spark_node, "spark_material": spark_mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
 	style_hit(h)
@@ -648,10 +648,10 @@ func advance_hits(delta: float, playing: bool) -> void:
 			var bloom_gone: bool = pulse and h.age >= HOLD_RETRIGGER*2.0
 			h.material.set_shader_parameter("atlas",synk_core_frames[clampi(frame_index,0,synk_core_frames.size()-1)])
 			h.material.set_shader_parameter("core_alpha",0.0 if bloom_gone else 1.0)
-			var debris_t = float(h.spark_age)*SPARK_FPS/10.0
+			var spark_index = int(float(h.spark_age)*SPARK_FPS)
 			var spark_mat: ShaderMaterial = h.spark_material
-			h.spark_node.visible = debris_t < 1.0
-			spark_mat.set_shader_parameter("t",debris_t)
+			h.spark_node.visible = spark_index < synk_spark_frames.size()
+			spark_mat.set_shader_parameter("atlas",synk_spark_frames[mini(synk_spark_frames.size()-1,spark_index)])
 			for key in ["tint","recolor","opacity"]: spark_mat.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
