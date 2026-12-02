@@ -269,9 +269,9 @@ def hit():
         if t >= .7:
             glint = np.exp(-np.abs(dx) / 16) * np.exp(-(dy / 1.3) ** 2) + np.exp(-np.abs(dy) / 9) * np.exp(-(dx / 1.3) ** 2)
             light += glint * (1 - t) ** .8 * 1.3
-        # Sparks: kites and motes thrown out and upward, tumbling, outliving the bloom. They are
-        # also saved on their own (hit_spark_*) beside the bloom alone (hit_core_*), so a held
-        # flash can play its bloom back and forth while its sparks fly on and fade away.
+        # Sparks: kites and motes thrown out and upward, tumbling, outliving the bloom. The bloom
+        # is also saved alone (hit_core_*), so a held flash can play its bloom back and forth
+        # while its sparks, drawn live in game, fly on and fade away.
         pool = light.copy()
         light = np.zeros_like(r)
         for angle, speed, sz, spin, lift, kite_shape in sparks:
@@ -291,34 +291,8 @@ def hit():
                 light += np.exp(-(np.hypot(X - sx, Y - sy) / (sz * .38)) ** 2) * alive * 1.3
                 light += np.exp(-np.hypot(X - sx, Y - sy) / (sz * .9)) * alive * .25
         spark_light = light
-        # The sparks alone on a sprite twice as tall, the flash's centre in its lower half, so
-        # they can shoot well up the screen: thrown mostly upward, rising hard as they slow.
-        TALL = 2 * h
-        Y2, X2 = np.mgrid[0:TALL * ss, 0:w * ss].astype(float) / ss
-        cy2 = cy + h
-        tall = np.zeros_like(Y2)
-        for angle, speed, sz, spin, lift, kite_shape in sparks:
-            d = (.10 + speed * .78 * ease) * half * .8
-            sx = cx + np.cos(angle) * d * .7
-            sy = cy2 + np.sin(angle) * d * squash * .5 - (.45 + .55 * lift) * ease * 80
-            alive = min(1.0, t * 8) * (1 - t) ** .6
-            if kite_shape:
-                # Pointing along its flight: mostly up, leaning out to its side.
-                rot = np.arctan2(-1.0, np.cos(angle) * .45) + spin * t * .25
-                lx = (X2 - sx) * np.cos(rot) + (Y2 - sy) * np.sin(rot)
-                ly = -(X2 - sx) * np.sin(rot) + (Y2 - sy) * np.cos(rot)
-                scale = sz * (1 - .45 * t)
-                kite = 1 - (np.abs(lx) / (scale * np.where(lx > 0, 1.7, .7)) + np.abs(ly) / (scale * .45))
-                tall += np.clip(kite * 3, 0, 1) * alive * 1.2
-                tall += np.exp(-np.hypot(X2 - sx, Y2 - sy) / (scale * 1.1)) * alive * .30
-            else:
-                tall += np.exp(-(np.hypot(X2 - sx, Y2 - sy) / (sz * .38)) ** 2) * alive * 1.3
-                tall += np.exp(-np.hypot(X2 - sx, Y2 - sy) / (sz * .9)) * alive * .25
-        tall *= smooth(1.0, .7, np.maximum(np.abs(X2 - cx) / (w * .5), np.abs(Y2 - TALL / 2) / (TALL * .5)))
-        base = 1 - np.exp(-np.clip(tall, 0, 4) * .9)
-        rgb = CORAL * base[..., None] + (WHITE - CORAL) * np.clip((base - .72) / .28, 0, 1)[..., None] * base[..., None]
-        img = Image.fromarray(np.clip(rgb * 255 + .5, 0, 255).astype(np.uint8), "RGB").resize((w, TALL), Image.LANCZOS).convert("RGBA")
-        img.save(OUT / f"hit_spark_{i + 1:02d}.png")
+        # In game the sparks are drawn live by scripts/synk_hit_sparks.gdshader on a quad twice as
+        # tall, with these same shapes and paths, so they glide rather than step frame to frame.
         for name, part in (("hit", pool + spark_light), ("hit_core", pool)):
             light = part
             # Fade to nothing well before the sprite's edges, so its rectangle never shows.
