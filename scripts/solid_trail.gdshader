@@ -26,7 +26,7 @@ uniform bool held = false;
 #include "res://scripts/synk_tone.gdshaderinc"
 varying vec3 source_chip;
 varying float source_layer;
-varying float beam_lead;        // SYNK beam: 0 at the trail's start under its note, 1 from its first piece on
+varying float beam_lead;        // SYNK beam: 0 at the trail's two ends, 1 between its short end pieces
 varying float world_z;
 #include "res://scripts/ssrg_warp.gdshaderinc"
 void vertex(){
@@ -59,9 +59,12 @@ void vertex(){
         // centre, the trail's own width, instead of square to the trail, so on a slanted slide no
         // corner pokes out from under the note ring. make_ribbon adds a short first piece, so
         // the trail is back to its full width before it leaves the ring.
+        // Its far end, under the end marker, is cut the same way.
         bool trail_start=abs(CUSTOM2.y-UV2.x)<0.00001 && abs(CUSTOM2.x-center_x)<0.00001;
-        if(synk_beam && trail_start && abs(second.x)>0.00001)
-            point=center+vec2(UV2.y*width*sign(second.x),0.0);
+        bool trail_end=abs(CUSTOM2.w-UV2.x)<0.00001 && abs(CUSTOM2.z-center_x)<0.00001;
+        vec2 cut_normal=trail_end?first:second;
+        if(synk_beam && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
+            point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && ssrg_warp.x>0.5 && length(CUSTOM0)>0.0){
@@ -140,7 +143,8 @@ void fragment(){
         // on it as the trail's last node (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
-        // It rises out of its note ring: faded in over its first short piece.
+        // It rises out of its note ring and sinks under its end marker: faded over the short
+        // piece at each end.
         opacity*=smoothstep(0.0,1.0,beam_lead);
     }
     // SKD's l1/l2/l3 chips are fully opaque, uniform 6x6 texels. Their source
