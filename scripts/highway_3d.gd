@@ -1563,26 +1563,6 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
-# How far (in half-widths of the note ring) each side of a slide's bend the glass channel starts curving.
-const SYNK_CORNER_ROUND = 3.0
-# A path with every interior corner replaced by a soft curve: from a point up to `radius`
-# before the corner to the same distance after it (never past halfway along either span),
-# drawn as a quadratic curve with the corner as its control point. The path's ends stay put.
-static func rounded_corners(points: Array, radius: float) -> Array:
-	var result: Array = [points[0]]
-	for i in range(1, points.size()-1):
-		var corner: Vector3 = points[i]
-		var before: Vector3 = points[i-1] - corner
-		var after: Vector3 = points[i+1] - corner
-		if before.length() < .0001 or after.length() < .0001 or absf(before.normalized().dot(after.normalized())) > .999:
-			result.append(corner); continue
-		var into = corner + before.normalized()*minf(radius, before.length()*.5)
-		var out = corner + after.normalized()*minf(radius, after.length()*.5)
-		for step in 9:
-			var u = step/8.0
-			result.append(into.lerp(corner,u).lerp(corner.lerp(out,u),u))
-	result.append(points[-1])
-	return result
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
@@ -1660,11 +1640,11 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		count=centers.size()-1;sides=connector_sides(centers)
 	# SYNK mode's glass channel follows the very curve its note travels (SynkChart.lane_at),
 	# sampled finely, so it bends smoothly and the perspective never kinks it between bend points.
-	# Paths of sharp corners (SSRG's) keep their corners, softened, and are cut into short pieces.
+	# Paths of sharp corners (SSRG's) run straight from bend marker to bend marker, each corner
+	# under its marker (make_solid_trail_joints), cut into short pieces.
 	if synk_beam and note.kind=="slide" and note.path.size()>1:
 		var sharp=bool(note.get("ssrg_path",false)) and not note.path.any(func(point): return bool(point.get("curve",false)))
 		if sharp:
-			if centers.size()>2: centers=rounded_corners(centers,212.0*.5*.95*SSRG_UNIT*ssrg_art_scale()*SYNK_CORNER_ROUND)
 			centers=finer_path(centers,SYNK_BEAM_PIECE)
 		else:
 			centers=trail_centers(note,clampi(ceili(duration*SYNK_BEAM_SAMPLES),24,1200),recording)
@@ -1827,8 +1807,6 @@ func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,record
 		# The endpoint is the smaller note cap, rather than a second disc beneath it.
 		if is_equal_approx(float(offset),float(note.duration)): continue
 		if source_long_visuals() or recording:
-			# SYNK mode's glass channel curves through its bends with no marker on them.
-			if game.synk_stage(): continue
 			var cap=make_tail_cap(parent,SynkChart.lane_at(note,float(note.time)+float(offset)),float(offset),palette,recording)
 			cap.name="SlideTurnCap"
 			# SYNK mode marks a bend with its own bright round marker, not a smaller copy of the note.
