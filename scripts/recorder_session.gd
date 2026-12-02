@@ -97,6 +97,26 @@ func snap_time(at: float) -> float:
 	var step = 60.0 / game.chart_bpm() / int(config.get("division", division))
 	return game.chart_offset() + roundf((at - game.chart_offset()) / step) * step
 
+# Soft and Strict snap pull a slide's corners onto the beat grid and onto whole lanes too, not
+# only its two ends, so a zig-zag played on the beat lands on it. Two corners that snap onto the
+# same tick become one (the later); the ends stay where prepare() put them.
+func snap_corners(n: Dictionary, strength: float) -> void:
+	var path: Array = n.path
+	if path.size() < 3: return
+	var duration = float(n.duration)
+	var result: Array = [path[0]]
+	for i in range(1, path.size() - 1):
+		var point: Dictionary = path[i]
+		var at = float(n.time) + float(point.offset)
+		var offset = clampf(lerpf(at, snap_time(at), strength) - float(n.time), .005, duration - .005)
+		var lane = clampf(lerpf(float(point.lane), roundf(float(point.lane)), strength), 0, SynkChart.MAX_LANE)
+		if result.size() > 1 and offset <= float(result[-1].offset) + .001: result.pop_back()
+		if offset <= float(result[-1].offset): continue
+		result.append({"offset": offset, "lane": lane})
+	result.append(path[-1])
+	n.path = result
+	SynkChart.sync_connectors(n)
+
 func spacing_blockers() -> Array:
 	var result: Array = []
 	for note in game.document.notes:
@@ -122,6 +142,7 @@ func prepare(source: Array) -> Array:
 			for point in n.path: point.offset = float(point.offset) * ratio
 			if n.has("checkpoints"):
 				for i in n.checkpoints.size(): n.checkpoints[i] = float(n.checkpoints[i]) * ratio
+			if n.kind == "slide" and strength > 0.0: snap_corners(n, strength)
 		result.append(n)
 	result.sort_custom( func(a, b): return float(a.time) < float(b.time))
 	game.space_authored_notes(result, spacing_blockers())

@@ -2789,6 +2789,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT: pointer_event(-1,event.position/size,event.pressed,not event.pressed,false)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): pointer_event(-1,event.position/size,false,false,false)
 
+# Share of the screen's height, from the top, below which a new touch is taken for a resting palm
+# while recording.
+const RECORD_PALM_EDGE = .96
 func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,from_replay: bool=false) -> void:
 	if mode=="play" and auto_play: return
 	# During a replay, real touches are ignored; the recorded ones arrive with from_replay.
@@ -2808,10 +2811,12 @@ func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,fro
 				arrange_preview.request(preview_at)
 		return
 	var touch_world=field.touch_world_position(p)
+	# Palm guard: the heel of a hand resting on the screen's bottom edge never records a note.
+	var on_bottom_edge = p.y > RECORD_PALM_EDGE
 	p = field.input_position(p)
 	if mode=="record":
 		if not recorder.can_capture(song_time): return
-		if began:
+		if began and not on_bottom_edge:
 			capture.minimum_lane_gap=chord_lane_gap()
 			capture.onset_bounds=recorder.region
 			capture.lane_assist=record_lane_assist
