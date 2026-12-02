@@ -7,7 +7,9 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 //   - Background vignette: a low amber glow in the bottom corners.
 // Both sides share the shapes, mirrored, but run on their own clocks. The ribbons follow
 // the music: the bass swells and brightens them, the mids send a ripple along them, and
-// their bright crests catch on the beat.
+// their bright crests catch on the beat. While a hold or slide is held they answer it: they
+// swell and brighten toward the held trail with a quick shimmer running along them, and while
+// a slide moves they flow the way it goes.
 uniform vec2 vanish = vec2(0.5, 0.1);
 uniform float aspect = 1.7778;
 uniform float beat = 0.0;
@@ -15,6 +17,10 @@ uniform float energy = 0.0;
 uniform float bass = 0.0;    // 0..1, the song's low end right now
 uniform float mids = 0.0;    // 0..1, the song's melody range right now
 uniform float brightness = 1.0;
+uniform float held = 0.0;     // 0..1, a hold or slide is being held
+uniform float held_x = 0.5;   // the held trail's screen x
+uniform float slide = 0.0;    // 0..1, how fast the held slide is moving
+uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbons along
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 #include "res://scripts/synk_tone.gdshaderinc"
 global uniform float synk_time;
@@ -34,12 +40,17 @@ void fragment() {
 	float side = p.x < 0.0 ? 0.0 : 1.0;
 	vec2 q = vec2(abs(p.x), p.y);           // x: out from the centre line, y: down the screen
 	float kick = exp(-beat * 5.0);
-	float lift = 0.60 + 0.35 * energy + 0.85 * bass;
+	// Strongest on the held trail's side of the screen.
+	float near = 0.45 + 0.55 * exp(-abs(at.x - held_x) * aspect * 1.4);
+	float react = held * near;
+	float lift = 0.60 + 0.35 * energy + 0.85 * bass + react * (0.9 + 0.8 * slide);
+	// The slide's motion carries the ribbons along: q.x runs outward, so mirror it per side.
+	float push = (side > 0.5 ? -1.0 : 1.0) * flow;
 
 	vec3 col = vec3(0.0);
 	// Background vignette: amber rising from the bottom corners.
 	float corner = length((at - vec2(side, 1.0)) * vec2(aspect * 0.8, 1.0));
-	col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy);
+	col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy + 0.25 * react);
 
 	// Arc ribbons.
 	for (int i = 0; i < RIBBONS; i++) {
@@ -48,16 +59,18 @@ void fragment() {
 		// The ribbon's path: a slow S-curve across the space beside the highway.
 		float base = 0.05 + 0.24 * hash(n + 2.0) + 0.04 * sin(clock * 0.8);   // kept to the upper part of the screen
 		float wave = 1.6 + 1.8 * hash(n + 3.0);
-		float sway = (0.10 + 0.08 * hash(n + 4.0)) * (1.0 + 0.30 * bass);
-		float path = base + sway * sin(q.x * wave + clock * 2.0) + 0.035 * sin(q.x * wave * 2.6 - clock * 3.1)
-			+ 0.012 * mids * sin(q.x * 13.0 - synk_time * 7.0 + hash(n) * 6.28);
-		float slope = sway * wave * cos(q.x * wave + clock * 2.0);
+		float sway = (0.10 + 0.08 * hash(n + 4.0)) * (1.0 + 0.30 * bass + 0.35 * slide * held);
+		float phase = q.x * wave + clock * 2.0 + push * wave;
+		float path = base + sway * sin(phase) + 0.035 * sin(q.x * wave * 2.6 - clock * 3.1 + push * wave * 2.6)
+			+ 0.012 * mids * sin(q.x * 13.0 - synk_time * 7.0 + hash(n) * 6.28)
+			+ 0.016 * react * sin(q.x * 17.0 - synk_time * 9.0 + hash(n) * 6.28);   // the held shimmer
+		float slope = sway * wave * cos(phase);
 		float d = (q.y - path) / sqrt(1.0 + slope * slope);   // distance from the ribbon
 		// It is lit along one stretch, which drifts out and back.
 		float reach = 0.55 + 0.35 * sin(clock * 1.4 + hash(n + 5.0) * 6.28);
 		float stretch = exp(-pow((q.x - reach) / (0.30 + 0.15 * hash(n + 6.0)), 2.0));
 		float life = pow(0.5 + 0.5 * sin(clock * 1.7 + hash(n + 7.0) * 6.28), 1.4);
-		float line = exp(-pow(d / (0.0028 * (1.0 + 0.9 * bass)), 2.0));
+		float line = exp(-pow(d / (0.0028 * (1.0 + 0.9 * bass + 0.7 * react)), 2.0));
 		// The silk veil hangs off one side of the line and thins out.
 		float hang = hash(n + 8.0) < 0.5 ? d : -d;
 		float veil = exp(-max(hang, 0.0) / (0.05 + 0.05 * hash(n + 9.0))) * step(0.0, hang) * 0.22;
@@ -66,7 +79,7 @@ void fragment() {
 		float glow = stretch * life * lift;
 		col += mix(EMBER, AMBER, stretch) * veil * glow;
 		col += AMBER * line * glow * (0.45 + 0.9 * crest);
-		col += WARM * line * crest * glow * (0.35 + 0.5 * kick);
+		col += WARM * line * crest * glow * (0.35 + 0.5 * kick + 0.6 * react);
 	}
 
 	// Nothing is drawn under the highway.

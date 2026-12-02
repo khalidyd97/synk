@@ -2,11 +2,55 @@ extends Node
 # SYNK mode's stage: the Aura backdrop (synk_stage_aura.gdshader), drawn on the
 # screen-filling quad behind the highway in place of the song artwork and SSRG's stage
 # effects. Silk ribbons of amber light and an amber glow in the bottom corners, on black;
-# they move with the music and grow brighter the longer the combo.
+# they move with the music, grow brighter the longer the combo and answer a held trail.
 const SHADER = preload("res://scripts/synk_stage_aura.gdshader")
 var world: Node3D
 var material: ShaderMaterial
 var energy = 0.0
+# The trail being held right now: the ribbons swell and shimmer toward it, and while a slide
+# moves they flow the way it goes.
+var hold_amount = 0.0     # 0..1, eased in and out
+var hold_x = 0.5          # screen x (0..1) of the held trail at the judgment line
+var slide_amount = 0.0    # 0..1, how fast the held slide is moving, eased
+var flow = 0.0            # how far the slide's motion has pushed the ribbons along
+var last_lane = -1.0
+
+# The lanes of the holds and slides being held right now.
+func held_lanes() -> Array:
+	var game = world.game
+	var lanes: Array = []
+	if not (game.mode == "play" or (game.mode == "paused" and game.paused_mode == "play")): return lanes
+	var now: float = world.render_time()
+	for i in range(world.first_visible_play_index(), game.live.size()):
+		var entry: Dictionary = game.live[i]
+		if float(entry.note.time) > now: break
+		if entry.started and not entry.done and entry.note.kind in ["hold", "slide"]:
+			lanes.append(SynkChart.lane_at(entry.note, now))
+	return lanes
+
+func follow_held(delta: float, view: Vector2) -> void:
+	var lanes = held_lanes()
+	var ease = 1.0 - exp(-maxf(delta, 0.0) * 6.0)
+	var speed = 0.0
+	if lanes.is_empty():
+		last_lane = -1.0
+		hold_amount = lerpf(hold_amount, 0.0, 1.0 - exp(-maxf(delta, 0.0) * 3.0))
+	else:
+		var lane = 0.0
+		for l in lanes: lane += float(l)
+		lane /= lanes.size()
+		var x: Vector2 = world.camera.unproject_position(Vector3(world.lane_world_x(lane), 0, 0)) / view
+		hold_x = x.x if hold_amount < .05 else lerpf(hold_x, x.x, ease)
+		hold_amount = lerpf(hold_amount, 1.0, ease)
+		if last_lane >= 0.0 and delta > 0.0:
+			speed = (lane - last_lane) / delta
+			flow += speed * delta * .35
+		last_lane = lane
+	slide_amount = lerpf(slide_amount, clampf(absf(speed) / 6.0, 0.0, 1.0), ease)
+	material.set_shader_parameter("held", hold_amount)
+	material.set_shader_parameter("held_x", hold_x)
+	material.set_shader_parameter("slide", slide_amount)
+	material.set_shader_parameter("flow", flow)
 
 func update(on: bool, delta: float) -> void:
 	var backdrop: MeshInstance3D = world.cover_backdrop
@@ -40,3 +84,4 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("bass", world.loudness)
 	material.set_shader_parameter("mids", world.loudness_mids)
 	material.set_shader_parameter("brightness", game.features.effect("Background brightness"))
+	follow_held(delta, view)
