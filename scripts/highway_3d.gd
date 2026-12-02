@@ -1561,9 +1561,9 @@ func connector_sides(centers: Array) -> Array:
 		sides.append(miter*minf(4.0,1.0/maxf(.1,miter.dot(second))))
 	return sides
 
-# SYNK mode's beam width as a share of the 212-unit note sprite: the drawn note ring's width.
-const SYNK_BEAM_WIDTH = .95
-# How far (in beam half-widths) each side of a slide's bend the glass channel starts curving.
+# SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
+const SYNK_BEAM_WIDTH = .24
+# How far (in half-widths of the note ring) each side of a slide's bend the glass channel starts curving.
 const SYNK_CORNER_ROUND = 3.0
 # A path with every interior corner replaced by a soft curve: from a point up to `radius`
 # before the corner to the same distance after it (never past halfway along either span),
@@ -1643,7 +1643,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		count=centers.size()-1;sides=connector_sides(centers)
 	# SYNK mode's glass channel bends in soft curves rather than sharp corners.
 	if synk_beam and note.kind=="slide" and centers.size()>2:
-		centers=rounded_corners(centers,half_width*SYNK_CORNER_ROUND)
+		centers=rounded_corners(centers,212.0*.5*.95*SSRG_UNIT*ssrg_art_scale()*SYNK_CORNER_ROUND)
 		count=centers.size()-1; sides=connector_sides(centers)
 	# SYNK mode's beam starts level under its note and ends level under its end marker
 	# (solid_trail.gdshader), fading in and out over a short piece at each end, so a slanted
@@ -1779,8 +1779,8 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 	return offsets
 
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
-# about as wide as its beam, which is as wide as the note.
-const SYNK_CONNECTOR_SCALE=3.2
+# a little wider than its thin beam.
+const SYNK_CONNECTOR_SCALE=1.6
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
 	cap.material_override=shared("synk_connector|%s" % tone, func():
