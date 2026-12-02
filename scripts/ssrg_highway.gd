@@ -562,7 +562,8 @@ static func sustain_finger_x(entry:Dictionary,contacts:Dictionary,fallback:float
 	return float(entry.get("ssrg_effect_x",fallback))
 
 func _process(delta: float) -> void:
-	update_synk_backdrop(active and world.game.synk_mode(), delta)
+	# SYNK mode's stage behind the highway, in the recorder too when SYNK mode is the chosen highway.
+	update_synk_backdrop(active and world.game.synk_stage(), delta)
 	if not active:
 		# The "SSRG" hit style on SYNK's Gold and Neon highways: only the hit art runs.
 		var game = world.game

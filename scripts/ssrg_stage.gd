@@ -342,8 +342,6 @@ func configure(world: Node3D) -> void :
 		piece.material_override.set_shader_parameter("note_shape",shape); piece.material_override.set_shader_parameter("shape_box",world.SYNK_GUIDE_BOX)
 	# SYNK mode adaptive colours: the stage's gold art turned to the cover's main colour.
 	var tone:Vector3=world.synk_tone("stage") if synk else world.SYNK_PLAIN_TONE
-	# The recorder shows SYNK mode's stage without colour: gray rails, bar and lane markers.
-	if synk and world.game.uses_skd_recorder_surface(): tone=Vector3(0,0,.72)
 	for piece in receptors+feedback_marks+rails+rail_overlays+[press]:piece.material_override.set_shader_parameter("tone",tone)
 	# Source gold tier, unless the player picked a judgment band color. SYNK mode's bar
 	# carries its own colours, so it is drawn untinted.
@@ -365,9 +363,8 @@ func configure(world: Node3D) -> void :
 		rail.material_override.set_shader_parameter("tint", rail_tint)
 		rail.material_override.set_shader_parameter("floor_opacity",clampf(float(world.game.highway_opacity),.3,1.6))
 		rail.material_override.set_shader_parameter("floor_tint",world.element_color("track",SYNK_FLOOR if synk else Color.BLACK))
-	# The recorder keeps SYNK mode's rails as plain lines of light, without their glow.
-	var calm = 1.0 if synk and world.game.uses_skd_recorder_surface() else 0.0
-	for piece in rails+rail_overlays: piece.material_override.set_shader_parameter("calm",calm)
+	# The recorder shows SYNK mode's stage just as play does: its colours, rails and glow.
+	for piece in rails+rail_overlays: piece.material_override.set_shader_parameter("calm",0.0)
 	for overlay in rail_overlays:
 		overlay.visible = stock_road and synk
 		overlay.material_override.set_shader_parameter("artwork", rail_art)

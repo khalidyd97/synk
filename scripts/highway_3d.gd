@@ -431,7 +431,7 @@ func synk_toned(role: String, gold: Color) -> Color:
 	return Color.from_hsv(fposmod(gold.h + tone.x, 1.0), clampf(gold.s * tone.y, 0.0, 1.0), minf(gold.v * tone.z, 1.0), gold.a)
 func update_synk_tones() -> void:
 	synk_tones.clear()
-	if game == null or game.highway_style != "synk" or not cover_palette_active or game.uses_recorder_colors(): return
+	if game == null or game.highway_style != "synk" or not cover_palette_active: return
 	var targets = {"tap": colors[0], "hold": colors[1], "flick": colors[2], "stage": colors[0]}
 	for role in targets:
 		var target: Color = targets[role]
@@ -1588,7 +1588,10 @@ static func rounded_corners(points: Array, radius: float) -> Array:
 const SYNK_BEAM_LEAD = 1.4
 func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	var duration = float(note.duration)
-	var source_visual=source_long_visuals() and not recording
+	# The recorder draws captured holds and slides with SYNK mode's glass channel too when SYNK
+	# mode is the chosen highway, so a take looks as it will in play.
+	var recorder_beam=recording and note.kind in ["hold","slide"] and game.synk_stage() and source_long_visuals()
+	var source_visual=source_long_visuals() and (not recording or recorder_beam)
 	var old_source=source_visual and game.old_ssrg_ui()
 	var half_width = TRAIL_HALF*.65
 	# SSRG footage: holds and slides are a thin bar, about 23 px times p wide where the
@@ -1596,12 +1599,12 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	if source_visual: half_width = 116.0*.4*.5*SSRG_UNIT*ssrg_art_scale()
 	if old_source: half_width = 116.0*.48*.5*SSRG_UNIT*ssrg_art_scale()
 	# SYNK mode's hold is a beam of light as wide as the ring it rises from.
-	var synk_beam=source_visual and game.synk_mode()
+	var synk_beam=source_visual and game.synk_stage()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
 	if synk_beam: half_width = 212.0*.5*SYNK_BEAM_WIDTH*SSRG_UNIT*ssrg_art_scale()
 	# Recorder holds and slides share SSRG's look on the flat recorder highway: thin gold ribbon,
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
-	var recorder_slide=recording and note.kind in ["hold","slide"]
+	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
 	if recorder_slide: half_width = 116.0*.4*.5*SSRG_UNIT*game.note_size*1.05
 	var count = clampi(ceili(duration*96),32,1024)
 	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1639,7 +1642,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	elif source_visual and note.kind!="slide":
 		centers=[]
 		for offset in [0.0]+solid_trail_offsets(note):
-			centers.append(Vector3(note_x(float(note.lane)),trail_height(),-float(offset)*travel_speed()))
+			centers.append(Vector3(note_x(float(note.lane)),trail_height(),float(offset)*travel_speed()*(1.0 if recording else -1.0)))
 		count=centers.size()-1;sides=connector_sides(centers)
 	# SYNK mode's glass channel bends in soft curves rather than sharp corners.
 	if synk_beam and note.kind=="slide" and centers.size()>2:
@@ -1658,7 +1661,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		count=centers.size()-1; sides=connector_sides(centers)
 	# Bending road: a straight span is drawn straight between its two ends, so it would cut
 	# across the curve. Split every span into short pieces that each follow the road.
-	if source_visual and game.road_bends and centers.size()>1:
+	if source_visual and game.road_bends and not recording and centers.size()>1:
 		var dense:Array=[centers[0]]
 		for i in range(1,centers.size()):
 			var from: Vector3=centers[i-1]; var to: Vector3=centers[i]
@@ -1800,11 +1803,11 @@ func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,record
 		if is_equal_approx(float(offset),float(note.duration)): continue
 		if source_long_visuals() or recording:
 			# SYNK mode's glass channel curves through its bends with no marker on them.
-			if game.synk_mode() and not recording: continue
+			if game.synk_stage(): continue
 			var cap=make_tail_cap(parent,SynkChart.lane_at(note,float(note.time)+float(offset)),float(offset),palette,recording)
 			cap.name="SlideTurnCap"
 			# SYNK mode marks a bend with its own bright round marker, not a smaller copy of the note.
-			if game.synk_mode() and not recording: use_synk_connector(cap)
+			if game.synk_stage(): use_synk_connector(cap)
 			cap.set_meta("solid_trail_joint",true); cap.set_meta("checkpoint_offset",offset)
 			continue
 		var joint=mesh_node(disc,parent,material)

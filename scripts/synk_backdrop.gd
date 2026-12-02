@@ -83,5 +83,9 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("tone", world.synk_tone("stage"))
 	material.set_shader_parameter("bass", world.loudness)
 	material.set_shader_parameter("mids", world.loudness_mids)
-	material.set_shader_parameter("brightness", game.features.effect("Background brightness"))
+	# The recorder turns the song's artwork off behind the highway, but keeps SYNK mode's stage
+	# at the player's own brightness so the recorder looks like the highway they play on.
+	var brightness: float = game.features.effect("Background brightness")
+	if game.uses_recorder_colors(): brightness = float(game.features.effects.get("Background brightness", 1.0))
+	material.set_shader_parameter("brightness", brightness)
 	follow_held(delta, view)

@@ -189,8 +189,9 @@ func ssrg_skin() -> String:
 	return "synk" if synk_mode() else ("old" if old_ssrg_ui() else "")
 # The note art itself: the recorder's "Realistic notes" wear SYNK mode's notes too when
 # SYNK mode is the chosen highway style.
+# The recorder's ghosts of the existing chart wear SYNK mode's notes too.
 func note_skin() -> String:
-	return "synk" if highway_style=="synk" and uses_recorder_real_notes() else ssrg_skin()
+	return "synk" if highway_style=="synk" and uses_recorder_colors() else ssrg_skin()
 func change_old_ssrg_ui(on: bool) -> void:
 	prefs.set_value("highway","old_ssrg_ui",on);prefs.save("user://preferences.cfg")
 	if field and field.world:
@@ -1944,7 +1945,8 @@ func apply_stage_cover() -> void:
 	# The song's cover glows behind the highway during play and recording.
 	var id=str(song.id)
 	field.world.set_cover(stage_backdrop_for_id(id),Color.WHITE,not has_background(id) and has_album_art(id))
-	var palette=cover_palette_for_id(str(song.id)) if highway_colors=="adaptive" and not uses_recorder_colors() else SynkCoverPalette.fallback()
+	# The recorder takes the cover's colours too when SYNK mode is the chosen highway, as in play.
+	var palette=cover_palette_for_id(str(song.id)) if highway_colors=="adaptive" and (not uses_recorder_colors() or synk_stage()) else SynkCoverPalette.fallback()
 	if highway_style in preload("res://scripts/concept_highway.gd").STYLES and not uses_recorder_colors() and not ssrg_playable_run and not palette.from_cover:
 		palette=preload("res://scripts/concept_highway.gd").palette(highway_style)
 	palette=palette.duplicate(true)
