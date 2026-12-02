@@ -44,7 +44,7 @@ func follow_held(delta: float, view: Vector2) -> void:
 		hold_amount = lerpf(hold_amount, 1.0, ease)
 		if last_lane >= 0.0 and delta > 0.0:
 			speed = (lane - last_lane) / delta
-			flow += speed * delta * .35
+			flow += speed * delta * .15
 		last_lane = lane
 	slide_amount = lerpf(slide_amount, clampf(absf(speed) / 6.0, 0.0, 1.0), ease)
 	material.set_shader_parameter("held", hold_amount)
