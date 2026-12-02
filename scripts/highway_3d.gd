@@ -1586,6 +1586,20 @@ static func rounded_corners(points: Array, radius: float) -> Array:
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
+# SYNK mode's slide beam: samples per second along its curve, and the longest straight piece.
+const SYNK_BEAM_SAMPLES = 120.0
+const SYNK_BEAM_PIECE = .6
+# A path cut into pieces no longer than `piece`, so the highway's perspective bends each smoothly.
+# Repeated points (two rounded bends meeting at the same midpoint) are dropped: the trail
+# shader reads a point equal to its neighbour as the trail's start or end and cuts it level there.
+static func finer_path(points: Array, piece: float) -> Array:
+	var result: Array = [points[0]]
+	for i in range(1, points.size()):
+		var from: Vector3 = result[-1]; var to: Vector3 = points[i]
+		if from.distance_to(to) < .001: continue
+		var steps = clampi(ceili(from.distance_to(to) / piece), 1, 256)
+		for step in range(1, steps+1): result.append(from.lerp(to, float(step)/steps))
+	return result
 func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	var duration = float(note.duration)
 	# The recorder draws captured holds and slides with SYNK mode's glass channel too when SYNK
@@ -1644,21 +1658,30 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		for offset in [0.0]+solid_trail_offsets(note):
 			centers.append(Vector3(note_x(float(note.lane)),trail_height(),float(offset)*travel_speed()*(1.0 if recording else -1.0)))
 		count=centers.size()-1;sides=connector_sides(centers)
-	# SYNK mode's glass channel bends in soft curves rather than sharp corners.
-	if synk_beam and note.kind=="slide" and centers.size()>2:
-		centers=rounded_corners(centers,212.0*.5*.95*SSRG_UNIT*ssrg_art_scale()*SYNK_CORNER_ROUND)
+	# SYNK mode's glass channel follows the very curve its note travels (SynkChart.lane_at),
+	# sampled finely, so it bends smoothly and the perspective never kinks it between bend points.
+	# Paths of sharp corners (SSRG's) keep their corners, softened, and are cut into short pieces.
+	if synk_beam and note.kind=="slide" and note.path.size()>1:
+		var sharp=bool(note.get("ssrg_path",false)) and not note.path.any(func(point): return bool(point.get("curve",false)))
+		if sharp:
+			if centers.size()>2: centers=rounded_corners(centers,212.0*.5*.95*SSRG_UNIT*ssrg_art_scale()*SYNK_CORNER_ROUND)
+			centers=finer_path(centers,SYNK_BEAM_PIECE)
+		else:
+			centers=trail_centers(note,clampi(ceili(duration*SYNK_BEAM_SAMPLES),24,1200),recording)
+		count=centers.size()-1; sides=connector_sides(centers)
+	elif synk_beam and centers.size()>1:
+		centers=finer_path(centers,SYNK_BEAM_PIECE)
 		count=centers.size()-1; sides=connector_sides(centers)
 	# SYNK mode's beam starts level under its note and ends level under its end marker
-	# (solid_trail.gdshader), fading in and out over a short piece at each end, so a slanted
+	# (solid_trail.gdshader), fading in and out over a short length at each end, so a slanted
 	# slide shows no corner poking out from under either.
-	if synk_beam and centers.size()>1:
-		var lead_length=half_width*SYNK_BEAM_LEAD
-		var lead: Vector3=centers[1]-centers[0]
-		if lead.length()>lead_length*2.0: centers.insert(1,centers[0]+lead.normalized()*lead_length)
-		var last=centers.size()-1
-		var tail: Vector3=centers[last-1]-centers[last]
-		if tail.length()>lead_length*2.0: centers.insert(last,centers[last]+tail.normalized()*lead_length)
-		count=centers.size()-1; sides=connector_sides(centers)
+	var beam_along: Array=[]
+	var beam_length=0.0
+	if synk_beam:
+		beam_along.append(0.0)
+		for i in range(1,centers.size()):
+			beam_length+=(centers[i]-centers[i-1]).length(); beam_along.append(beam_length)
+	var lead_length=half_width*SYNK_BEAM_LEAD
 	# Bending road: a straight span is drawn straight between its two ends, so it would cut
 	# across the curve. Split every span into short pieces that each follow the road.
 	if source_visual and game.road_bends and not recording and centers.size()>1:
@@ -1689,7 +1712,9 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				# trail's far end, and the beam's half-width, so the shader can round that end off.
 				# The last value is 0 at the trail's two ends, under its note and its end marker, so
 				# the beam fades in and out there.
-				if synk_beam: st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,0.0 if anchor==0 or anchor==centers.size()-1 else 1.0))
+				if synk_beam:
+					var along: float=beam_along[anchor]
+					st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,clampf(minf(along,beam_length-along)/maxf(lead_length,.0001),0.0,1.0)))
 				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]))
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
