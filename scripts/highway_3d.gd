@@ -1561,6 +1561,8 @@ func connector_sides(centers: Array) -> Array:
 		sides.append(miter*minf(4.0,1.0/maxf(.1,miter.dot(second))))
 	return sides
 
+# SYNK mode's beam width as a share of the 212-unit note sprite: the drawn note ring's width.
+const SYNK_BEAM_WIDTH = .95
 func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	var duration = float(note.duration)
 	var source_visual=source_long_visuals() and not recording
@@ -1570,10 +1572,10 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# note is 148 px times p (0.12 of the 212-unit sprite); drawn a little thicker, at 0.16.
 	if source_visual: half_width = 116.0*.4*.5*SSRG_UNIT*ssrg_art_scale()
 	if old_source: half_width = 116.0*.48*.5*SSRG_UNIT*ssrg_art_scale()
-	# SYNK mode's hold is a beam of light nearly as wide as the ring it rises from.
+	# SYNK mode's hold is a beam of light as wide as the ring it rises from.
 	var synk_beam=source_visual and game.synk_mode()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
-	if synk_beam: half_width = 212.0*.5*.24*SSRG_UNIT*ssrg_art_scale()
+	if synk_beam: half_width = 212.0*.5*SYNK_BEAM_WIDTH*SSRG_UNIT*ssrg_art_scale()
 	# Recorder holds and slides share SSRG's look on the flat recorder highway: thin gold ribbon,
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"]
@@ -1736,8 +1738,9 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 	offsets.sort()
 	return offsets
 
-# How much larger than the tail cap SYNK mode draws a slide's bend marker.
-const SYNK_CONNECTOR_SCALE=1.6
+# How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
+# about as wide as its beam, which is as wide as the note.
+const SYNK_CONNECTOR_SCALE=3.2
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
 	cap.material_override=shared("synk_connector|%s" % tone, func():
@@ -1877,7 +1880,7 @@ func sync_note(key: String, note: Dictionary, visible_keys: Dictionary, recordin
 	if held: notes[key].head_hit=true
 	if notes[key].held != held:
 		notes[key].held = held
-		set_trail_clip(notes[key].node, 0.02 if held else 1000.0)
+		set_trail_clip(notes[key].node, 0.02 if held else 1000.0, held)
 	for alignment_line in notes[key].lines: alignment_line.visible = game.note_lines
 	notes[key].node.position.z = (visible_time-float(note.time))*travel_speed()
 	if recording: notes[key].node.position.z *= -1
@@ -1975,16 +1978,19 @@ func update_finger_beams(delta: float = 0.0) -> void:
 			var lane=SynkCapture.lane(touches[i].position.x)
 			beam.position.x=ssrg_beam_center(ssrg_beam_lane(lane)) if ssrg else clampf(lane_world_x(roundf(lane)),-BEAM_MAX_X,BEAM_MAX_X)
 
-func set_trail_clip(node: Node3D, clip_z: float) -> void:
+func set_trail_clip(node: Node3D, clip_z: float, held: bool = false) -> void:
 	for mesh in node.get_children():
 		if not mesh is GeometryInstance3D: continue
 		var current: Material = mesh.material_override
 		if current == null and mesh is MeshInstance3D and mesh.mesh: current = mesh.mesh.surface_get_material(0)
 		if not current is ShaderMaterial: continue
 		# Unclipped is the shared default, so only a held note needs its own copy.
-		if current.has_meta("shared") and clip_z >= 999.0: continue
+		if current.has_meta("shared") and clip_z >= 999.0 and not held: continue
 		var mat: Material = own_material(mesh)
-		if mat is ShaderMaterial: mat.set_shader_parameter("clip_z",clip_z)
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("clip_z",clip_z)
+			# SYNK mode's beam glows while its hold or slide is held (solid_trail.gdshader).
+			mat.set_shader_parameter("held",held)
 
 # fade=false keeps the note fully visible (missed holds stay gray and scroll past).
 func fade_missed_slide(key: String, age: float, fade_out: bool = true) -> void:

@@ -20,6 +20,9 @@ uniform vec4 source_tint : source_color=vec4(1.0);
 uniform bool synk_beam=false;
 uniform sampler2D beam_profile : source_color, filter_linear, repeat_disable;
 uniform vec3 beam_tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
+// The hold or slide is being held: the beam glows, its heart turning white-hot with a soft
+// light flowing down it toward the judgment line.
+uniform bool held = false;
 #include "res://scripts/synk_tone.gdshaderinc"
 varying vec3 source_chip;
 varying float source_layer;
@@ -117,6 +120,13 @@ void fragment(){
         float glint=step(.93,pick)*smoothstep(.16,0.0,length(spot));
         color=mix(color,vec3(1.0),glint);
         opacity=max(opacity,glint*.9);
+        if(held){
+            float across=abs(UV.x*2.0-1.0);
+            float heart=pow(max(0.0,1.0-across),1.6);
+            float flow=.85+.15*sin(world_z*.9+TIME*14.0);
+            color=mix(color*1.35,vec3(1.0,.97,.9),heart*.55)*flow;
+            opacity=min(1.0,opacity*1.1+heart*.15);
+        }
         // The far end is a plain square cut: the same diamond that marks a slide's bends sits
         // on it as the trail's last node (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
