@@ -21,6 +21,7 @@ uniform float held = 0.0;     // 0..1, a hold or slide is being held
 uniform float held_x = 0.5;   // the held trail's screen x
 uniform float slide = 0.0;    // 0..1, how fast the held slide is moving
 uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbons along
+uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow where the road ends
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 #include "res://scripts/synk_tone.gdshaderinc"
 global uniform float synk_time;
@@ -82,7 +83,17 @@ void fragment() {
 		col += WARM * line * crest * glow * (0.35 + 0.5 * kick + 0.25 * react);
 	}
 
+	// Horizon floor: a sunset glow on the horizon behind the road's far end, with a bright
+	// horizon line across the screen.
+	if (horizon > 0.0) {
+		vec2 h = (at - vanish) * vec2(aspect, 1.0);
+		float sun = exp(-pow(h.y / 0.10, 2.0)) * exp(-pow(h.x / 0.75, 2.0));
+		float line_h = exp(-pow(h.y / 0.006, 2.0)) * exp(-pow(h.x / 1.1, 2.0));
+		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * step(h.y, 0.0);
+		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + WARM * line_h * 0.75 + EMBER * sky * 0.18);
+	}
 	// Nothing is drawn under the highway.
-	ALBEDO = synk_turn(mix(vec3(0.0), col, road_mask(at)), tone) * brightness;
+	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
+	ALBEDO = synk_turn(mix(vec3(0.0), col, mask), tone) * brightness;
 	ALPHA = 1.0;
 }

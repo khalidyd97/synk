@@ -262,6 +262,9 @@ var synk_note_shape = "round"
 # SYNK mode's rail design (Settings > Visual effects > Highway): key -> name in the picker.
 const SYNK_RAIL_DESIGNS = {"kerb":"Kerb","hairline":"Hairline","dashes":"Dashes","beads":"Beads","chevrons":"Chevrons","glass":"Glass","beam":"Beam (first)"}
 var synk_rail_design = "kerb"
+# SYNK mode's highway: "classic" (rails and judgment bar) or "horizon" (Horizon floor).
+const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
+var synk_highway_design = "classic"
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
 var curved_road = false
@@ -534,6 +537,8 @@ func _ready() -> void:
 	if synk_note_shape not in SYNK_NOTE_SHAPES: synk_note_shape="round"
 	synk_rail_design=str(prefs.get_value("gameplay","synk_rail_design","kerb"))
 	if not SYNK_RAIL_DESIGNS.has(synk_rail_design): synk_rail_design="kerb"
+	synk_highway_design=str(prefs.get_value("gameplay","synk_highway_design","classic"))
+	if not SYNK_HIGHWAY_DESIGNS.has(synk_highway_design): synk_highway_design="classic"
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"
@@ -1401,6 +1406,12 @@ func change_prototype(key: String, on: bool) -> void:
 	if key=="road_bends": road_bends=on
 	elif key=="curved_road": curved_road=on
 	prefs.set_value("gameplay",key,on); prefs.save("user://preferences.cfg")
+	if settings_panel: settings_panel.refresh()
+
+func change_synk_highway_design(kind: String) -> void:
+	synk_highway_design=kind if SYNK_HIGHWAY_DESIGNS.has(kind) else "classic"
+	prefs.set_value("gameplay","synk_highway_design",synk_highway_design); prefs.save("user://preferences.cfg")
+	if field and field.world: field.world.refresh_highway_look()
 	if settings_panel: settings_panel.refresh()
 
 func change_synk_rail_design(kind: String) -> void:

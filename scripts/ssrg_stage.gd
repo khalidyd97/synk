@@ -9,6 +9,9 @@ var old_rails: Array = []
 var old_rail_glows: Array = []
 var old_rail_dots: Array = []
 var entrance_shadow: MeshInstance3D
+# SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
+# into a sunset glow, drawn in place of the rails and the judgment bar.
+var horizon_floor: MeshInstance3D
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}
 const TRACK_REACH = 1500.0
@@ -59,6 +62,16 @@ func _init() -> void :
 		add_child(old_glow);old_rail_glows.append(old_glow)
 		var old_dot=make_old_rail_dot(side,UNIT)
 		add_child(old_dot);old_rail_dots.append(old_dot)
+	horizon_floor=MeshInstance3D.new(); horizon_floor.name="HorizonFloor"
+	var floor_plane=PlaneMesh.new(); floor_plane.size=Vector2(1700,800)*UNIT
+	horizon_floor.mesh=floor_plane
+	# From the vanishing point (514 units up the canvas) to well below the judgment line.
+	horizon_floor.position=Vector3(0,.02,-114*UNIT)
+	horizon_floor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	horizon_floor.extra_cull_margin=1000.0
+	var floor_mat=ShaderMaterial.new(); floor_mat.shader=preload("res://scripts/synk_horizon_floor.gdshader")
+	floor_mat.render_priority=-9
+	horizon_floor.material_override=floor_mat; horizon_floor.visible=false; add_child(horizon_floor)
 	press=MeshInstance3D.new(); var plane=PlaneMesh.new()
 	plane.size=Vector2(1156,130)*UNIT; press.mesh=plane
 	press.position=Vector3(-5*UNIT,.035,16*UNIT)
@@ -293,6 +306,15 @@ func update_entrance(world: Node3D) -> void:
 		old_rail_glows[index].material_override.set_shader_parameter("entrance",rail_in)
 		old_rail_dots[index].material_override.set_shader_parameter("entrance",rail_in)
 	press.material_override.set_shader_parameter("entrance",judgment_in)
+	if horizon_floor.visible:
+		var game=world.game
+		var floor_mat: ShaderMaterial=horizon_floor.material_override
+		var beats=(world.render_time()-game.chart_offset())*game.chart_bpm()/60.0
+		floor_mat.set_shader_parameter("travel_seconds",game.note_travel_seconds())
+		floor_mat.set_shader_parameter("beat_now",beats)
+		floor_mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
+		floor_mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
+		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.
@@ -317,6 +339,11 @@ func configure(world: Node3D) -> void :
 	var stock_road = true
 	var old_ui=world.game.old_ssrg_ui()
 	var synk=world.game.synk_stage()
+	# SYNK mode's Horizon floor has no rails and no judgment bar: its floor draws the lanes and
+	# a bowed arc for the line.
+	var horizon=synk and world.game.synk_highway_design=="horizon"
+	horizon_floor.visible=horizon
+	stock_road=stock_road and not horizon
 	press.visible = stock_road
 	press_glow.visible = stock_road
 	var judgment_art:Texture2D=preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png")
@@ -369,6 +396,10 @@ func configure(world: Node3D) -> void :
 		overlay.visible = stock_road and synk
 		overlay.material_override.set_shader_parameter("artwork", rail_art)
 		overlay.material_override.set_shader_parameter("tint", rail_tint)
+	if horizon:
+		var floor_mat: ShaderMaterial=horizon_floor.material_override
+		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
+		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
 	for rail in old_rails:
 		rail.visible=stock_road and old_ui
 	for rail in old_rail_glows:
