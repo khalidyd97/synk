@@ -15,8 +15,8 @@ uniform bool ssrg_ribbon=false;
 uniform float ssrg_half_width=0.0;
 uniform float ssrg_line_x_scale=1.3;
 uniform vec4 source_tint : source_color=vec4(1.0);
-// SYNK mode: holds and slides are a wide beam of light drawn from the supplied beam art's
-// cross-section (assets/synk_mode/trail_profile.png), with a few glints along it.
+// SYNK mode: holds and slides are a glass channel as wide as the note: bright rims, a clear
+// inside and a fine core line (beam_profile is no longer sampled).
 uniform bool synk_beam=false;
 uniform sampler2D beam_profile : source_color, filter_linear, repeat_disable;
 uniform vec3 beam_tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
@@ -122,25 +122,23 @@ void fragment(){
     if(synk_beam && source_art && !joint){
         // One face only: the source's three stacked layers would triple the beam.
         if(source_layer>0.0001) discard;
-        vec4 beam=texture(beam_profile,vec2(UV.x,0.5));
-        color=synk_turn(beam.rgb,beam_tone);
-        opacity=beam.a*.9;
-        // Glints: a few bright specks fixed along the beam, as in the art.
-        vec2 cell=floor(vec2(UV.x*7.0,world_z*1.1));
-        float pick=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
-        vec2 spot=vec2(fract(UV.x*7.0),fract(world_z*1.1))-.5;
-        float glint=step(.93,pick)*smoothstep(.16,0.0,length(spot));
-        color=mix(color,vec3(1.0),glint);
-        opacity=max(opacity,glint*.9);
-        if(held){
-            float across=abs(UV.x*2.0-1.0);
-            float heart=pow(max(0.0,1.0-across),1.6);
-            float flow=.85+.15*sin(world_z*.9+TIME*14.0);
-            color=mix(color*1.35,vec3(1.0,.97,.9),heart*.55)*flow;
-            opacity=min(1.0,opacity*1.1+heart*.15);
-        }
-        // The far end is a plain square cut: the same diamond that marks a slide's bends sits
-        // on it as the trail's last node (make_ribbon in highway_3d.gd).
+        // A glass channel: two thin bright rims, a dim clear inside and a fine light down its
+        // middle. Held, the glass fills with light flowing down it toward the judgment line.
+        float across=abs(UV.x*2.0-1.0);
+        float aa=max(fwidth(across),.002);
+        float rim=exp(-pow((across-.90)/max(.045,aa*1.5),2.0));
+        float rim_glow=exp(-pow((across-.88)/.16,2.0))*.35;
+        float core=exp(-pow(across/max(.05,aa*1.5),2.0));
+        vec3 gold=synk_turn(vec3(1.0,.74,.34),beam_tone);
+        vec3 coral=synk_turn(vec3(1.0,.45,.24),beam_tone);
+        float inside=1.0-smoothstep(.86,.96,across);
+        float flow=.5+.5*sin(world_z*.7+TIME*(held?9.0:3.0));
+        float fill=held?.30+.12*flow:.10;
+        vec3 light=coral*fill*inside+gold*(rim*1.1+rim_glow)+vec3(1.0,.95,.88)*core*(held?.9:.45);
+        if(held) light+=mix(coral,vec3(1.0,.93,.8),.5)*pow(max(0.0,1.0-across),2.0)*.35*(.7+.3*flow);
+        color=light/max(max(light.r,max(light.g,light.b)),1.0);
+        opacity=clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95;
+        // Its far end sits under the round end marker (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
         // It rises out of its note ring and sinks under its end marker: faded over the short

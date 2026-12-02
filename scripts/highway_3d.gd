@@ -1563,6 +1563,26 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: the drawn note ring's width.
 const SYNK_BEAM_WIDTH = .95
+# How far (in beam half-widths) each side of a slide's bend the glass channel starts curving.
+const SYNK_CORNER_ROUND = 3.0
+# A path with every interior corner replaced by a soft curve: from a point up to `radius`
+# before the corner to the same distance after it (never past halfway along either span),
+# drawn as a quadratic curve with the corner as its control point. The path's ends stay put.
+static func rounded_corners(points: Array, radius: float) -> Array:
+	var result: Array = [points[0]]
+	for i in range(1, points.size()-1):
+		var corner: Vector3 = points[i]
+		var before: Vector3 = points[i-1] - corner
+		var after: Vector3 = points[i+1] - corner
+		if before.length() < .0001 or after.length() < .0001 or absf(before.normalized().dot(after.normalized())) > .999:
+			result.append(corner); continue
+		var into = corner + before.normalized()*minf(radius, before.length()*.5)
+		var out = corner + after.normalized()*minf(radius, after.length()*.5)
+		for step in 9:
+			var u = step/8.0
+			result.append(into.lerp(corner,u).lerp(corner.lerp(out,u),u))
+	result.append(points[-1])
+	return result
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
@@ -1621,6 +1641,10 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		for offset in [0.0]+solid_trail_offsets(note):
 			centers.append(Vector3(note_x(float(note.lane)),trail_height(),-float(offset)*travel_speed()))
 		count=centers.size()-1;sides=connector_sides(centers)
+	# SYNK mode's glass channel bends in soft curves rather than sharp corners.
+	if synk_beam and note.kind=="slide" and centers.size()>2:
+		centers=rounded_corners(centers,half_width*SYNK_CORNER_ROUND)
+		count=centers.size()-1; sides=connector_sides(centers)
 	# SYNK mode's beam starts level under its note and ends level under its end marker
 	# (solid_trail.gdshader), fading in and out over a short piece at each end, so a slanted
 	# slide shows no corner poking out from under either.
@@ -1775,6 +1799,8 @@ func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,record
 		# The endpoint is the smaller note cap, rather than a second disc beneath it.
 		if is_equal_approx(float(offset),float(note.duration)): continue
 		if source_long_visuals() or recording:
+			# SYNK mode's glass channel curves through its bends with no marker on them.
+			if game.synk_mode() and not recording: continue
 			var cap=make_tail_cap(parent,SynkChart.lane_at(note,float(note.time)+float(offset)),float(offset),palette,recording)
 			cap.name="SlideTurnCap"
 			# SYNK mode marks a bend with its own bright round marker, not a smaller copy of the note.
