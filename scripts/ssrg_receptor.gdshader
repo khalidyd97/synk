@@ -19,11 +19,12 @@ vec4 glow_bar_mark(vec2 uv){
     vec2 a=vec2(abs(p.x)*MARK_ASPECT,abs(p.y));
     float d=length(vec2(max(a.x-(BAR_HALF_W-BAR_HALF_H),0.0),a.y))-BAR_HALF_H;
     float aa=max(fwidth(d),0.002);
-    float rim=exp(-pow(abs(d)/max(0.035,aa*1.2),2.0));
-    float glow=exp(-pow(max(d,0.0)/0.16,2.0))*0.3;
-    float fill=smoothstep(aa,-aa,d)*0.14;
+    // Faint, like the round markers: a fine pale rim, barely any glow, almost no fill.
+    float rim=exp(-pow(abs(d)/max(0.025,aa*1.1),2.0))*0.6;
+    float glow=exp(-pow(max(d,0.0)/0.12,2.0))*0.1;
+    float fill=smoothstep(aa,-aa,d)*0.05;
     float alpha=clamp(rim+glow*(1.0-rim)+fill,0.0,1.0);
-    vec3 col=mix(vec3(1.0,0.72,0.36),vec3(1.0,0.95,0.86),rim);
+    vec3 col=mix(vec3(1.0,0.62,0.48),vec3(1.0,0.86,0.78),rim/0.6);
     return vec4(col,alpha);
 }
 void fragment(){
