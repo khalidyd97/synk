@@ -14,6 +14,8 @@ var hold_x = 0.5          # screen x (0..1) of the held trail at the judgment li
 var slide_amount = 0.0    # 0..1, how fast the held slide is moving, eased
 var flow = 0.0            # how far the slide's motion has pushed the ribbons along
 var last_lane = -1.0
+var last_count = 0
+var lane_speed = 0.0      # the slide's speed across lanes, smoothed so zigzags don't jerk the waves
 
 # The lanes of the holds and slides being held right now.
 func held_lanes() -> Array:
@@ -30,11 +32,14 @@ func held_lanes() -> Array:
 
 func follow_held(delta: float, view: Vector2) -> void:
 	var lanes = held_lanes()
-	var ease = 1.0 - exp(-maxf(delta, 0.0) * 6.0)
+	var dt = maxf(delta, 0.0)
+	var ease = 1.0 - exp(-dt * 4.0)
+	# The waves follow a smoothed speed (about a third of a second), so a zigzag slide's sharp
+	# turns and a second trail starting or ending don't make them jump.
 	var speed = 0.0
 	if lanes.is_empty():
 		last_lane = -1.0
-		hold_amount = lerpf(hold_amount, 0.0, 1.0 - exp(-maxf(delta, 0.0) * 3.0))
+		hold_amount = lerpf(hold_amount, 0.0, 1.0 - exp(-dt * 3.0))
 	else:
 		var lane = 0.0
 		for l in lanes: lane += float(l)
@@ -42,11 +47,14 @@ func follow_held(delta: float, view: Vector2) -> void:
 		var x: Vector2 = world.camera.unproject_position(Vector3(world.lane_world_x(lane) * world.width_at(1.0), 0, 0)) / view
 		hold_x = x.x if hold_amount < .05 else lerpf(hold_x, x.x, ease)
 		hold_amount = lerpf(hold_amount, 1.0, ease)
-		if last_lane >= 0.0 and delta > 0.0:
-			speed = (lane - last_lane) / delta
-			flow += speed * delta * .15
+		# Only a moving slide counts: when the set of held trails changes, their average jumps.
+		if last_lane >= 0.0 and dt > 0.0 and lanes.size() == last_count:
+			speed = clampf((lane - last_lane) / dt, -12.0, 12.0)
 		last_lane = lane
-	slide_amount = lerpf(slide_amount, clampf(absf(speed) / 6.0, 0.0, 1.0), ease)
+	last_count = lanes.size()
+	lane_speed = lerpf(lane_speed, speed, 1.0 - exp(-dt * 3.0))
+	flow += lane_speed * dt * .12
+	slide_amount = lerpf(slide_amount, clampf(absf(lane_speed) / 6.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5))
 	material.set_shader_parameter("held", hold_amount)
 	material.set_shader_parameter("held_x", hold_x)
 	material.set_shader_parameter("slide", slide_amount)
