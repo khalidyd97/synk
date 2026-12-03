@@ -24,11 +24,13 @@ vec4 glow_bar_mark(vec2 uv){
     float glow=exp(-pow(max(d,0.0)/0.12,2.0))*0.1;
     float fill=smoothstep(aa,-aa,d)*0.05;
     float alpha=clamp(rim+glow*(1.0-rim)+fill,0.0,1.0);
-    vec3 col=mix(vec3(1.0,0.62,0.48),vec3(1.0,0.86,0.78),rim/0.6);
+    // Uncoloured: gray, lifting to white along the rim.
+    vec3 col=mix(vec3(0.72),vec3(0.95),rim/0.6);
     return vec4(col,alpha);
 }
 void fragment(){
     vec4 art=note_design==1?glow_bar_mark(UV):textureGrad(artwork,synk_shape_uv(UV),dFdx(UV),dFdy(UV));
-    ALBEDO=synk_turn(art.rgb,tone)*tint.rgb;
+    // The bar marks stay white/gray: no adaptive colour and no tint.
+    ALBEDO=note_design==1?art.rgb:synk_turn(art.rgb,tone)*tint.rgb;
     ALPHA=art.a*progress*tint.a;
 }
