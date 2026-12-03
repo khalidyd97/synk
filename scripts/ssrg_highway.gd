@@ -264,7 +264,7 @@ func spawn_flick_rise(x: float, flash_scale: float) -> void:
 	var up = world.camera.basis.y.normalized()
 	var origin = flash_point(x)
 	var parent: Node3D = hit_layer if hit_layer != null else self
-	var width = 620.0 * world.SSRG_UNIT * HIT_SCALE * flash_scale * .30
+	var width = 620.0 * world.SSRG_UNIT * HIT_SCALE * flash_scale * .30   # chevrons as wide as the note's
 	var height = maxf(width, minf(flick_splash_reach(origin, up), FLICK_RISE_HEIGHT * world.FIT))
 	var mesh = QuadMesh.new(); mesh.size = Vector2(width, height)
 	var mat = ShaderMaterial.new(); mat.shader = FLICK_RISE_SHADER; mat.render_priority = 9

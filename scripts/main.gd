@@ -269,7 +269,7 @@ var synk_highway_design = "classic"
 const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust","dust_only":"Dust only"}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
-const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Glow bar"}
+const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar"}
 var synk_note_design = "disc"
 func synk_note_design_index() -> int: return maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
 # Prototypes to try in play (Settings > Visual effects > Highway).

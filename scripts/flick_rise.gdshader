@@ -36,9 +36,10 @@ void fragment() {
 		if (k <= 0.0) continue;
 		float e = 1.0 - pow(1.0 - k, 2.6);
 		float at = top * (0.10 + (0.78 - 0.19 * float(i)) * e);
-		float span = 0.66 * (1.0 - 0.30 * e) * (1.0 - 0.10 * float(i));
-		float d = abs(y - at + abs(x) * 0.8);
-		float width = 0.075 * (1.0 - 0.55 * k) + 0.014;
+		// As wide, as thick and as steep as the chevrons on the flick note itself.
+		float span = 0.66 * (1.0 - 0.10 * e);
+		float d = abs(y - at + abs(x) * 0.65);
+		float width = 0.12 * (1.0 - 0.35 * k) + 0.02;
 		float arm = 1.0 - smoothstep(span * 0.7, span, abs(x));
 		float fade = pow(1.0 - k, 1.25) * smoothstep(0.0, 0.08, k);
 		float line = exp(-pow(d / width, 2.0)) * arm * fade;

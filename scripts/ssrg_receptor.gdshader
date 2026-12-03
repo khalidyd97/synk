@@ -12,7 +12,7 @@ uniform int note_design = 0;
 // The lane marker's outline is 102.8 x 43.5 px of its art; the bar note is as wide and its
 // capsule 0.24 of the note's 49.5 px half-height tall, 0.8 of its width long.
 const float MARK_ASPECT = 102.8 / 43.5;
-const float BAR_HALF_H = 0.24 * 49.5 / 43.5;
+const float BAR_HALF_H = 0.264 * 49.5 / 43.5;   // matches the bar notes (half_h in reference_note_body)
 const float BAR_HALF_W = 0.8 * MARK_ASPECT;
 vec4 glow_bar_mark(vec2 uv){
     vec2 p=(uv-shape_box.xy)/shape_box.zw;

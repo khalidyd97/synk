@@ -62,7 +62,7 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming){
     vec2 p=(flat_uv-shape_box.xy)/shape_box.zw;
     // In units of the box's height: the note is SYNK_SHAPE_ASPECT times as wide as tall.
     vec2 a=vec2(abs(p.x)*SYNK_SHAPE_ASPECT,abs(p.y));
-    float half_h=0.24;
+    float half_h=0.264;   // 10% thicker than the first bars
     float half_w=0.8*SYNK_SHAPE_ASPECT;
     float d=length(vec2(max(a.x-(half_w-half_h),0.0),a.y))-half_h;
     float aa=max(fwidth(d),0.002);
