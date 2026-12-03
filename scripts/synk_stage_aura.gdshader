@@ -94,7 +94,7 @@ void fragment() {
 	if (horizon > 0.0) {
 		vec2 h = (at - vanish) * vec2(aspect, 1.0);
 		float sun = exp(-pow(h.y / 0.10, 2.0)) * exp(-pow(h.x / 0.75, 2.0));
-		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * step(h.y, 0.0);
+		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge
 		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + EMBER * sky * 0.18);
 	}
 	// Nothing is drawn under the highway.

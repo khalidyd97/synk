@@ -60,7 +60,7 @@ void fragment() {
 	// Only white light: a faint lift over the whole sheet and two faint diagonal glints. No
 	// rails: nothing marks the edges but where the glass and its lane lines end.
 	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
-	col += vec3(1.0) * glass * (0.025 + 0.03 * far * far);
+	col += vec3(1.0) * glass * (0.06 + 0.03 * far * far);   // a slight white sheet
 	float slant = lane * 0.16 + p * 2.6;
 	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
 	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
