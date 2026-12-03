@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 
-// SYNK stage "Aura", after the highway design guide's upper layers, on black:
+// SYNK stage "Aura", after the highway design guide's upper layers, on black. The player picks
+// the animation (style): the arc ribbons below, sun rings, light dust, aurora or ember skyline.
 //   - Arc ribbons: soft silk ribbons of amber light that flow in slow S-curves beside the
 //     rails, each a fine bright line with a veil trailing off one side.
 //   - Background vignette: a low amber glow in the bottom corners.
@@ -23,6 +24,9 @@ uniform float slide = 0.0;    // 0..1, how fast the held slide is moving
 uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbons along
 uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow where the road ends
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
+// Which animation (main.gd SYNK_BACKDROPS): 0 waves (the arc ribbons), 1 sun rings,
+// 2 light dust, 3 aurora, 4 ember skyline.
+uniform int style = 0;
 #include "res://scripts/synk_tone.gdshaderinc"
 global uniform float synk_time;
 #include "res://scripts/synk_stage_mask.gdshaderinc"
@@ -33,6 +37,7 @@ const vec3 WARM = vec3(1.0, 0.86, 0.62);
 const int RIBBONS = 4;
 
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float hash2(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
 
 void fragment() {
 	// True screen position (0..1, y down), whatever the backdrop quad's size.
@@ -61,6 +66,7 @@ void fragment() {
 	float rside = across ? 0.0 : side;
 	if (across) push = flow;
 	for (int i = 0; i < RIBBONS; i++) {
+		if (style != 0) break;
 		float n = float(i) * 9.1 + 2.0;
 		float clock = synk_time * (0.10 + 0.06 * hash(n)) + hash(n + 1.0) * 40.0 + rside * 5.3;
 		// The ribbon's path: a slow S-curve across the space beside the highway.
@@ -87,6 +93,80 @@ void fragment() {
 		col += mix(EMBER, AMBER, stretch) * veil * glow;
 		col += AMBER * line * glow * (0.45 + 0.9 * crest);
 		col += WARM * line * crest * glow * (0.35 + 0.5 * kick + 0.25 * react);
+	}
+
+	// 1 Sun rings: thin rings of light grow slowly out from the sunset behind the road's far
+	// end and fade as they reach the edges. A beat kicks them brighter, and a held trail lights
+	// them up on its side of the screen.
+	if (style == 1) {
+		float r = length(p * vec2(1.0, 1.5));
+		for (int k = 0; k < 6; k++) {
+			float age = fract(synk_time * 0.09 + float(k) / 6.0);
+			float radius = 0.04 + age * 1.9;
+			float width = 0.0025 + 0.010 * age;
+			float ring = exp(-pow((r - radius) / width, 2.0));
+			float haze = exp(-pow((r - radius) / (width * 9.0), 2.0)) * 0.18;
+			float fade = smoothstep(0.0, 0.08, age) * pow(1.0 - age, 1.6);
+			col += mix(AMBER, WARM, 1.0 - age) * (ring + haze) * fade * lift * (0.55 + 0.6 * kick);
+		}
+		col += AMBER * exp(-r / 0.22) * (0.18 + 0.10 * kick);
+	}
+
+	// 2 Light dust: tiny warm specks drift toward you out of the road's far end, as if
+	// travelling down it. They brighten on the beat and with the bass.
+	if (style == 2) {
+		for (int l = 0; l < 5; l++) {
+			float z = fract(synk_time * 0.10 + float(l) * 0.2);
+			float scale = mix(9.0, 0.9, z);
+			vec2 g = p * scale + float(l) * 17.3;
+			vec2 cell = floor(g);
+			vec2 f = fract(g) - 0.5;
+			vec2 o = vec2(hash2(cell), hash2(cell + 3.7)) - 0.5;
+			float d = length(f - o * 0.7) / scale;
+			float size = 0.0015 + 0.0045 * z;
+			float speck = exp(-pow(d / size, 2.0)) + exp(-pow(d / (size * 5.0), 2.0)) * 0.12;
+			float shown = step(hash2(cell + 9.1), 0.45) * smoothstep(0.0, 0.25, z) * smoothstep(1.0, 0.8, z);
+			col += mix(EMBER, WARM, z) * speck * shown * lift * (0.7 + 0.6 * kick);
+		}
+		col += EMBER * exp(-length(p) / 0.3) * 0.10;
+	}
+
+	// 3 Aurora: soft curtains of coral and amber light hang across the top of the screen and
+	// ripple slowly. They flicker brighter on the beat, and a slide pushes their folds along.
+	if (style == 3) {
+		float x = at.x * aspect;
+		for (int c = 0; c < 2; c++) {
+			float n = float(c) * 7.7 + 1.0;
+			float t = synk_time * (0.18 + 0.05 * float(c)) + n;
+			float line_y = 0.22 + 0.10 * float(c) + 0.05 * sin(x * 1.3 + t * 0.7) + 0.025 * sin(x * 3.1 - t * 1.1 + flow);
+			float folds = pow(0.5 + 0.5 * sin(x * (8.0 + 3.0 * float(c)) + 2.0 * sin(x * 1.7 + t) + t * 1.4 + flow * 3.0), 3.0);
+			float v = line_y - at.y;   // above the curtain's foot
+			float curtain = exp(-max(-v, 0.0) / 0.012) * exp(-max(v, 0.0) / (0.16 + 0.08 * folds));
+			vec3 tint = mix(vec3(1.0, 0.42, 0.24), AMBER, 0.5 + 0.5 * sin(x * 0.9 + t * 0.5 + n));
+			col += tint * curtain * (0.18 + 0.55 * folds) * lift * (0.75 + 0.5 * kick);
+		}
+	}
+
+	// 4 Ember skyline: a dark skyline of blocks along the middle of the screen, outlined in
+	// warm light against a glowing sky, its windows lighting up with the music.
+	if (style == 4) {
+		float x = at.x * aspect * 6.0;
+		float id = floor(x);
+		float base = 0.56;
+		float top = base - (0.06 + 0.24 * pow(hash(id + 3.0), 1.6));
+		float inside = step(top, at.y) * step(at.y, base);
+		float sky_glow = exp(-max(base - at.y, 0.0) / 0.20) * step(at.y, base);
+		col += mix(EMBER, AMBER, 0.4) * sky_glow * (0.35 + 0.12 * bass) * (1.0 - inside);
+		col *= 1.0 - inside;
+		float edge = exp(-abs(at.y - top) / 0.0025) * step(at.y, base + 0.001);
+		float cut = fract(x);
+		float wall = exp(-min(cut, 1.0 - cut) / 0.01) * inside;
+		col += AMBER * (edge * (0.7 + 0.6 * kick) + wall * 0.25) * lift;
+		vec2 w = vec2(fract(x * 4.0), fract(at.y * 55.0));
+		float window = step(0.3, w.x) * step(w.x, 0.7) * step(0.3, w.y) * step(w.y, 0.75) * inside * step(top + 0.012, at.y);
+		float lit = step(0.72 - 0.25 * mids, hash2(vec2(floor(x * 4.0), floor(at.y * 55.0)) + floor(synk_time * 0.7 + hash(id) * 5.0)));
+		col += WARM * window * lit * 0.55;
+		col += EMBER * 0.08 * step(base, at.y) * exp(-(at.y - base) / 0.2);
 	}
 
 	// Horizon floor: a sunset glow on the horizon behind the road's far end (no line across

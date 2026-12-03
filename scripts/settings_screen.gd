@@ -245,6 +245,8 @@ var rail_design_input: OptionButton
 var rail_design_row: Control
 var highway_design_input: OptionButton
 var highway_design_row: Control
+var backdrop_input: OptionButton
+var backdrop_row: Control
 var note_thickness_input: OptionButton
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
@@ -504,6 +506,16 @@ func build_highway(items: VBoxContainer) -> void:
     add_control(highway_design_row,highway_design_input)
     preload("res://scripts/modal_input.gd").register(highway_design_input.get_popup())
     highway_design_input.item_selected.connect(func(index): game.change_synk_highway_design(game.SYNK_HIGHWAY_DESIGNS.keys()[index]))
+    backdrop_row=row(items,"Background","SYNK mode: the animation on the stage behind the highway.")
+    backdrop_input=OptionButton.new()
+    for key in game.SYNK_BACKDROPS: backdrop_input.add_item(game.SYNK_BACKDROPS[key])
+    backdrop_input.add_theme_font_size_override("font_size",21); backdrop_input.get_popup().add_theme_font_size_override("font_size",21)
+    backdrop_input.get_popup().add_theme_constant_override("v_separation",16)
+    backdrop_input.add_theme_stylebox_override("normal",highway_picker_style)
+    for state in ["focus","hover","pressed"]: backdrop_input.add_theme_stylebox_override(state,highway_picker_focus)
+    add_control(backdrop_row,backdrop_input)
+    preload("res://scripts/modal_input.gd").register(backdrop_input.get_popup())
+    backdrop_input.item_selected.connect(func(index): game.change_synk_backdrop(game.SYNK_BACKDROPS.keys()[index]))
     rail_design_row=row(items,"Rail design","SYNK mode: the look of the two rails beside the road.")
     rail_design_input=OptionButton.new()
     for key in game.SYNK_RAIL_DESIGNS: rail_design_input.add_item(game.SYNK_RAIL_DESIGNS[key])
@@ -682,6 +694,8 @@ func refresh() -> void:
     if trail_style_input: trail_style_input.select(1 if game.trail_style=="solid" else 0)
     if rail_design_input: rail_design_input.select(game.SYNK_RAIL_DESIGNS.keys().find(game.synk_rail_design))
     if highway_design_row: highway_design_row.visible=game.highway_style=="synk"
+    if backdrop_row: backdrop_row.visible=game.highway_style=="synk"
+    if backdrop_input: backdrop_input.select(game.SYNK_BACKDROPS.keys().find(game.synk_backdrop_style))
     if highway_design_input: highway_design_input.select(game.SYNK_HIGHWAY_DESIGNS.keys().find(game.synk_highway_design))
     # The Horizon floor has no rails.
     if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"

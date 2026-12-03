@@ -97,4 +97,5 @@ func update(on: bool, delta: float) -> void:
 	if game.uses_recorder_colors(): brightness = float(game.features.effects.get("Background brightness", 1.0))
 	material.set_shader_parameter("brightness", brightness)
 	material.set_shader_parameter("horizon", 1.0 if game.synk_highway_design == "horizon" else 0.0)
+	material.set_shader_parameter("style", maxi(0, game.SYNK_BACKDROPS.keys().find(game.synk_backdrop_style)))
 	follow_held(delta, view)

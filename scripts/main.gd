@@ -265,6 +265,9 @@ var synk_rail_design = "kerb"
 # SYNK mode's highway: "classic" (rails and judgment bar) or "horizon" (Horizon floor).
 const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
 var synk_highway_design = "classic"
+# SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
+const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline"}
+var synk_backdrop_style = "waves"
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
 var curved_road = false
@@ -539,6 +542,8 @@ func _ready() -> void:
 	if not SYNK_RAIL_DESIGNS.has(synk_rail_design): synk_rail_design="kerb"
 	synk_highway_design=str(prefs.get_value("gameplay","synk_highway_design","classic"))
 	if not SYNK_HIGHWAY_DESIGNS.has(synk_highway_design): synk_highway_design="classic"
+	synk_backdrop_style=str(prefs.get_value("gameplay","synk_backdrop_style","waves"))
+	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="waves"
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"
@@ -1412,6 +1417,11 @@ func change_synk_highway_design(kind: String) -> void:
 	synk_highway_design=kind if SYNK_HIGHWAY_DESIGNS.has(kind) else "classic"
 	prefs.set_value("gameplay","synk_highway_design",synk_highway_design); prefs.save("user://preferences.cfg")
 	if field and field.world: field.world.refresh_highway_look()
+	if settings_panel: settings_panel.refresh()
+
+func change_synk_backdrop(kind: String) -> void:
+	synk_backdrop_style=kind if SYNK_BACKDROPS.has(kind) else "waves"
+	prefs.set_value("gameplay","synk_backdrop_style",synk_backdrop_style); prefs.save("user://preferences.cfg")
 	if settings_panel: settings_panel.refresh()
 
 func change_synk_rail_design(kind: String) -> void:
