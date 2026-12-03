@@ -412,7 +412,8 @@ func update_countdown_sweep(remaining:float) -> void:
 # flashes drift off the line and look tilted) and draws in front of the track.
 const FLASH_PULL = 3.0
 func flash_point(x: float) -> Vector3:
-	var on_line = Vector3(x, .035, 0)
+	# x is across the unspread road; the Horizon floor's lanes sit wider at the line.
+	var on_line = Vector3(x*world.width_at(1.0), .035, 0)
 	return on_line + Vector3.UP*FLASH_PULL if world.game.uses_ssrg_gameplay() else on_line + (world.camera.global_position - on_line).normalized() * FLASH_PULL
 
 # The recording confirms the packaged def_c_trans 2x footprint is used at full size.
@@ -691,7 +692,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 	for lane in SynkChart.LANES:
 		ring_materials[lane].set_shader_parameter("strength", float(strengths[lane]))
 		rings[lane].visible = used_lanes.has(lane) or strengths[lane] > 0.0
-		rings[lane].position.x = world.note_x(lane)
+		rings[lane].position.x = world.note_x(lane)*world.width_at(1.0)
 	# Press lines: one thin light up the lane under each finger.
 	var touches: Array = game.pointers.values() if playing else []
 	for i in press_lines.size():

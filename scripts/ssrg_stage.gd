@@ -240,7 +240,7 @@ func update(world: Node3D) -> void :
 	for slot in targets:
 		var target: Dictionary = targets[slot]
 		var receptor: MeshInstance3D = receptors[slot]
-		receptor.position.x = world.note_x(target.lane)
+		receptor.position.x = world.note_x(target.lane)*world.width_at(1.0)
 		receptor.rotation = world.camera.rotation
 		receptor.material_override.set_shader_parameter("progress", target.progress)
 		receptor.show()
@@ -266,7 +266,7 @@ func update_touch_feedback(world:Node3D) -> void:
 		if contact and age>=.22:continue
 		if index>=feedback_marks.size():break
 		var mark:MeshInstance3D=feedback_marks[index];index+=1
-		mark.position=Vector3(world.note_x(SynkChart.lane_at(entry.note,game.song_time)),.25,0)
+		mark.position=Vector3(world.note_x(SynkChart.lane_at(entry.note,game.song_time))*world.width_at(1.0),.25,0)
 		mark.rotation=world.camera.rotation
 		var pop=clampf(age/.22,0.0,1.0) if contact else 0.0
 		mark.scale=Vector3.ONE*(1.0+pop*.18)
@@ -340,7 +340,7 @@ func configure(world: Node3D) -> void :
 	var old_ui=world.game.old_ssrg_ui()
 	var synk=world.game.synk_stage()
 	# SYNK mode's Horizon floor has no rails and no judgment bar: its floor draws the lanes and
-	# a bowed arc for the line.
+	# a straight line of light for the judgment line.
 	var horizon=synk and world.game.synk_highway_design=="horizon"
 	horizon_floor.visible=horizon
 	stock_road=stock_road and not horizon

@@ -39,7 +39,7 @@ func follow_held(delta: float, view: Vector2) -> void:
 		var lane = 0.0
 		for l in lanes: lane += float(l)
 		lane /= lanes.size()
-		var x: Vector2 = world.camera.unproject_position(Vector3(world.lane_world_x(lane), 0, 0)) / view
+		var x: Vector2 = world.camera.unproject_position(Vector3(world.lane_world_x(lane) * world.width_at(1.0), 0, 0)) / view
 		hold_x = x.x if hold_amount < .05 else lerpf(hold_x, x.x, ease)
 		hold_amount = lerpf(hold_amount, 1.0, ease)
 		if last_lane >= 0.0 and delta > 0.0:
@@ -75,7 +75,7 @@ func update(on: bool, delta: float) -> void:
 	# The rails' lines on screen, so the stage never draws under the highway between them.
 	for side in [-1, 1]:
 		var far: Vector2 = world.camera.unproject_position(Vector3(side * 27.0 * world.SSRG_UNIT, 0, -492.0 * world.SSRG_UNIT)) / view
-		var near: Vector2 = world.camera.unproject_position(Vector3(side * 607.5 * world.SSRG_UNIT, 0, 86.0 * world.SSRG_UNIT)) / view
+		var near: Vector2 = world.camera.unproject_position(Vector3(side * 607.5 * world.SSRG_UNIT * (1.0 + world.road_spread), 0, 86.0 * world.SSRG_UNIT)) / view
 		material.set_shader_parameter("road_left" if side < 0 else "road_right", Vector4(far.x, far.y, near.x, near.y))
 	material.set_shader_parameter("aspect", view.x / view.y)
 	material.set_shader_parameter("beat", fposmod(beats, 1.0))

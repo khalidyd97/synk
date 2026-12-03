@@ -7,14 +7,14 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_dis
 //   - lane lines that fade out toward the sides and into the distance, no rails
 //   - lines across the floor on every beat, passing beneath the notes toward the player
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
-//   - a slightly bowed arc of light as the judgment line
+//   - a straight line of light as the judgment line
 #include "res://scripts/ssrg_warp.gdshaderinc"
 #include "res://scripts/synk_tone.gdshaderinc"
 uniform float lane_step = 1.0;          // world units between lane centres (highway_3d SSRG_STEP)
 uniform float travel_seconds = 1.0;     // how long a note takes from the far end to the line
 uniform float beat_now = 0.0;           // the song's beat at the judgment line
 uniform float beats_per_second = 2.0;
-uniform float bow = 0.12;               // how far below the line the arc's ends dip, in world units
+uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
@@ -64,7 +64,7 @@ void fragment() {
 	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / 6.8, 6.0));
 	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z, 0.0);
 
-	// The judgment line: a gently bowed arc of light, its ends dipping toward the player.
+	// The judgment line: a straight line of light (bow above 0 dips its ends toward the player).
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
 	float dz = canvas.z - arc_z;
 	float zaa = max(fwidth(canvas.z), 0.0005);

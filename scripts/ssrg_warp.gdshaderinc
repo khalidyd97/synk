@@ -26,10 +26,14 @@ global uniform float ssrg_flare;
 const float SSRG_FLARE_FAR = .068;   // the road's width at the far end, against its width at the line
 // Width scale of the road at canvas height q (0 far end, 1 judgment line). Lanes and notes
 // sit at x times this; sizes keep q.
+// Horizon floor: above 0, how much wider the road is (0.3 = 30%). The same factor all the way
+// up, so the lanes stay straight lines into the vanishing point. Mirrored by width_at().
+global uniform float ssrg_spread;
 float ssrg_width(float q){
-    if(ssrg_flare<=0.0) return q;
-    if(q>=1.0) return 1.0+(q-1.0)*(1.0-SSRG_FLARE_FAR)*ssrg_flare;
-    return SSRG_FLARE_FAR+(1.0-SSRG_FLARE_FAR)*pow(max(q,0.0),ssrg_flare);
+    float spread=1.0+ssrg_spread;
+    if(ssrg_flare<=0.0) return q*spread;
+    if(q>=1.0) return (1.0+(q-1.0)*(1.0-SSRG_FLARE_FAR)*ssrg_flare)*spread;
+    return (SSRG_FLARE_FAR+(1.0-SSRG_FLARE_FAR)*pow(max(q,0.0),ssrg_flare))*spread;
 }
 float ssrg_progress(float z){ return max(1.0+z/ssrg_warp.w,0.0); }
 // Height on the canvas for a chart progress p.

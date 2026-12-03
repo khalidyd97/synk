@@ -122,6 +122,8 @@ func touch_world_position(p: Vector2) -> Vector3:
 	if hit!=null and game.uses_ssrg_gameplay():hit.x+=world.ssrg_shake_x
 	# Bending road: the lanes have moved with the road, so measure the finger from the road.
 	if hit!=null: hit.x-=world.bend_at(1.0)
+	# Horizon floor: the lanes spread wider toward the player, so measure across the road.
+	if hit!=null and world.road_spread>0.0: hit.x/=world.width_at(clampf(1.0+hit.z/world.SSRG_STAGE_DISTANCE,0.0,1.6))
 	return hit if hit!=null else Vector3(0,.035,0)
 
 func input_position(p: Vector2) -> Vector2:
@@ -146,6 +148,7 @@ func input_position(p: Vector2) -> Vector2:
 		hit=Plane(Vector3.UP,0).intersects_ray(origin,direction)
 	if hit!=null and game.uses_ssrg_gameplay():hit.x+=world.ssrg_shake_x
 	if hit!=null: hit.x-=world.bend_at(1.0)
+	if hit!=null and world.road_spread>0.0: hit.x/=world.width_at(clampf(1.0+hit.z/world.SSRG_STAGE_DISTANCE,0.0,1.6))
 	# SYNK's band now follows the road taper. Resolve its cross-section back
 	# to the centerline so a lane keeps the same hit area across the full band.
 	if on_pad and world.uses_projected_highway() and not game.uses_skd_stage():

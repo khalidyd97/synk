@@ -195,7 +195,7 @@ func ssrg_canvas_height() -> float:
 	var aspect=maxf(.1,view.x/maxf(1.0,view.y))
 	# Keep the reference canvas on phones. Narrow landscape screens/tablets
 	# must still fit the full outer note sprites and their touch rectangles.
-	var playable_width=12.0*62.71392+212.0*game.gameplay_note_size()+32.0
+	var playable_width=12.0*62.71392*(1.0+horizon_spread())+212.0*game.gameplay_note_size()+32.0
 	if not game.uses_skd_stage():playable_width=(FRAME_HALF_WIDTH*2.0+NOTE_WIDTH*game.note_size)/SSRG_UNIT+32.0
 	return maxf(SSRG_UI_HEIGHT,playable_width/aspect)
 # Even Correct-mode view: the same stage, but time maps linearly to height and size, from
@@ -221,6 +221,8 @@ func update_ssrg_warp() -> void:
 	RenderingServer.global_shader_parameter_set("ssrg_bend",bend)
 	road_flare=FLARE if curved_road_on() else 0.0
 	RenderingServer.global_shader_parameter_set("ssrg_flare",road_flare)
+	road_spread=horizon_spread()
+	RenderingServer.global_shader_parameter_set("ssrg_spread",road_spread)
 	var shift=bend_at(1.0)
 	if ssrg_theme:
 		if ssrg_theme.original_stage: ssrg_theme.original_stage.position.x=shift
@@ -246,11 +248,22 @@ var road_flare = 0.0
 func curved_road_on() -> bool:
 	return game != null and game.curved_road and game.uses_skd_stage() and not game.old_ssrg_ui() \
 		and not game.uses_skd_recorder_surface() and uses_projected_highway() and not even_view()
+# Horizon floor: the road is HORIZON_SPREAD wider, the same factor all the way up, so the
+# lanes spread wider at the judgment line and still run straight into the vanishing point. Note sizes and
+# heights are unchanged; the camera is unchanged too, except that narrow screens zoom out
+# just enough to keep the outer lanes on screen.
+const HORIZON_SPREAD = .3
+var road_spread = 0.0
+func horizon_spread() -> float:
+	if game == null or game.synk_highway_design != "horizon" or not game.synk_stage(): return 0.0
+	if not uses_projected_highway() or even_view(): return 0.0
+	return HORIZON_SPREAD
 # Mirrors ssrg_width() in ssrg_warp.gdshaderinc.
 func width_at(q: float) -> float:
-	if road_flare<=0.0: return q
-	if q>=1.0: return 1.0+(q-1.0)*(1.0-FLARE_FAR)*road_flare
-	return FLARE_FAR+(1.0-FLARE_FAR)*pow(maxf(q,0.0),road_flare)
+	var spread=1.0+road_spread
+	if road_flare<=0.0: return q*spread
+	if q>=1.0: return (1.0+(q-1.0)*(1.0-FLARE_FAR)*road_flare)*spread
+	return (FLARE_FAR+(1.0-FLARE_FAR)*pow(maxf(q,0.0),road_flare))*spread
 func bend_state() -> Vector4:
 	if game == null or not game.road_bends or not game.uses_skd_stage() or game.mode not in ["play","paused"] or not uses_projected_highway() or even_view():
 		return Vector4(0,0,1,1)
