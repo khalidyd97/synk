@@ -106,5 +106,6 @@ void fragment() {
 	col *= mix(1.0, 0.35, smoothstep(bar_half, bar_half + 0.6, dz) * (1.0 - near_edge));
 
 	ALBEDO = synk_turn(col, tone) * reveal;
-	ALPHA = glass * reveal;   // solid black under the road; its lines and light are added on top
+	// A little see-through: the stage behind shows faintly through the road; the bar stays opaque.
+	ALPHA = glass * mix(0.8, 1.0, inside_bar) * reveal;
 }
