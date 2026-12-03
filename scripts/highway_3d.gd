@@ -1587,7 +1587,7 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
-const SYNK_THIN_LINE_WIDTH = .045   # the Glow bar design's hold line, as a share of the note's width
+const SYNK_THIN_LINE_WIDTH = .06   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
@@ -1818,6 +1818,7 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
 # a little wider than its thin beam.
 const SYNK_CONNECTOR_SCALE=1.6
+const SYNK_GLOW_BAR_CONNECTOR_SCALE=.75   # with Glow bar notes: a small bead on the thin line
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
 	cap.material_override=shared("synk_connector|%s" % tone, func():
@@ -1825,7 +1826,7 @@ func use_synk_connector(cap: MeshInstance3D) -> void:
 		m.set_shader_parameter("artwork",preload("res://assets/synk_mode/connector.png")); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	cap.scale=Vector3.ONE*SYNK_CONNECTOR_SCALE
+	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_note_design=="glow_bar" else SYNK_CONNECTOR_SCALE)
 func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,recording: bool,half_width: float) -> void:
 	var offsets=solid_trail_offsets(note)
 	var material=shared("joint|%s" % trail_color(palette), func():
