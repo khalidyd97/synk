@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled;
 uniform sampler2D rail_art : source_color, filter_linear, repeat_disable;
+uniform float strength = 1.0;   // the Horizon floor uses a lighter shade
 #include "res://scripts/ssrg_warp.gdshaderinc"
 varying float canvas_q;
 void vertex(){
@@ -22,5 +23,5 @@ void fragment() {
     if (rail_uv.y < 0.0 || rail_uv.y > 1.0) within_rails = 0.0;
     float fade = 1.0 - smoothstep(0.0, 0.34, depth);
     ALBEDO = vec3(0.0);
-    ALPHA = 0.94 * fade * within_rails;
+    ALPHA = 0.94 * fade * within_rails * strength;
 }

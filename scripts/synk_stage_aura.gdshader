@@ -94,6 +94,8 @@ void fragment() {
 	}
 	// Nothing is drawn under the highway.
 	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
+	// Horizon floor: the stage stays faintly visible under the road instead of a black shadow.
+	mask = max(mask, horizon * 0.4);
 	ALBEDO = synk_turn(mix(vec3(0.0), col, mask), tone) * brightness;
 	ALPHA = 1.0;
 }
