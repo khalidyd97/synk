@@ -266,7 +266,7 @@ var synk_rail_design = "kerb"
 const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
 var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
-const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline"}
+const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust"}
 var synk_backdrop_style = "waves"
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false

@@ -25,7 +25,7 @@ uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbo
 uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow where the road ends
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // Which animation (main.gd SYNK_BACKDROPS): 0 waves (the arc ribbons), 1 sun rings,
-// 2 light dust, 3 aurora, 4 ember skyline.
+// 2 light dust, 3 aurora, 4 ember skyline, 5 sun rings and light dust together.
 uniform int style = 0;
 #include "res://scripts/synk_tone.gdshaderinc"
 global uniform float synk_time;
@@ -98,7 +98,7 @@ void fragment() {
 	// 1 Sun rings: thin rings of light grow slowly out from the sunset behind the road's far
 	// end and fade as they reach the edges. A beat kicks them brighter, and a held trail lights
 	// them up on its side of the screen.
-	if (style == 1) {
+	if (style == 1 || style == 5) {
 		float r = length(p * vec2(1.0, 1.5));
 		for (int k = 0; k < 6; k++) {
 			float age = fract(synk_time * 0.09 + float(k) / 6.0);
@@ -114,7 +114,7 @@ void fragment() {
 
 	// 2 Light dust: tiny warm specks drift toward you out of the road's far end, as if
 	// travelling down it. They brighten on the beat and with the bass.
-	if (style == 2) {
+	if (style == 2 || style == 5) {
 		for (int l = 0; l < 5; l++) {
 			float z = fract(synk_time * 0.10 + float(l) * 0.2);
 			float scale = mix(9.0, 0.9, z);
