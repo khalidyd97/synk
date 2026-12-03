@@ -102,6 +102,17 @@ void fragment() {
 	col += CORAL * middle * inside_bar * (0.08 + 0.18 * pulse);
 	col += GOLD * near_edge * 0.55;
 
+	// The rails: a fine line of light along each edge of the road, warming from gold far away to
+	// cream near the player in step with the glow, with a soft halo spilling off the road. A short
+	// bright spark runs down each rail on every beat, with the notes.
+	float rd = abs(side - edge);
+	float rail_core = exp(-pow(rd / (aa * 1.3), 2.0));
+	float rail_halo = exp(-pow(rd / 0.45, 2.0));
+	float rail_len = smoothstep(0.02, 0.35, q) * smoothstep(1.25, 0.95, q);
+	float spark = exp(-pow(bd / 0.06, 2.0)) * smoothstep(0.15, 0.6, q);
+	vec3 rail_col = mix(GOLD, CREAM, rise);
+	col += rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
+
 	ALBEDO = synk_turn(col, tone) * reveal;
 	// A little see-through far away: the stage behind shows faintly through the road; the glow
 	// toward the player and the bar are opaque.
