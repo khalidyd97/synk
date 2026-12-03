@@ -1,16 +1,16 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled;
 
-// SYNK mode's "Horizon floor" highway (ssrg_stage.gd): a clear glass road running into a
+// SYNK mode's "Horizon floor" highway (ssrg_stage.gd): a solid black road running into a
 // sunset glow, in place of the rails and the judgment bar. Drawn on the flat stage canvas
 // under the notes, with the same projection and camera as the rest of the SKD stage:
 //   - lane lines that fade out toward the sides and into the distance, no rails
 //   - lines across the floor on every beat, passing beneath the notes toward the player
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
-//   - a clear glass judgment bar across the road, edged in light
-//   - clear glass over the road, like Apple's: no tint, the stage behind shows straight through,
-//     lit only by a faint white lift and two faint diagonal glints; no rails along its edges
-// Additive: it only adds light, so the stage behind is never darkened or coloured.
+//   - a judgment bar across the road, a touch brighter, edged in gold on the near side
+//   - a solid black road with no rails, lit only by two faint diagonal glints
+// Premultiplied: the road itself is solid black and hides the stage behind it; its lines and
+// light, and anything drawn beyond its edges, are added on top.
 #include "res://scripts/ssrg_warp.gdshaderinc"
 #include "res://scripts/synk_tone.gdshaderinc"
 uniform float lane_step = 1.0;          // world units between lane centres (highway_3d SSRG_STEP)
@@ -56,11 +56,9 @@ void fragment() {
 	float reflect = exp(-pow(lane / (2.2 + 3.0 * far), 2.0)) * (0.02 + 0.12 * pow(far, 2.0));
 	col += CORAL * reflect;
 
-	// Clear glass, like Apple's: no colour of its own, the stage behind shows straight through.
-	// Only white light: a faint lift over the whole sheet and two faint diagonal glints. No
-	// rails: nothing marks the edges but where the glass and its lane lines end.
+	// The road: solid black (ALPHA below), lit only by two faint diagonal glints. No rails:
+	// nothing marks its edges but where the black and its lane lines end.
 	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
-	col += vec3(1.0) * glass * (0.06 + 0.03 * far * far);   // a slight white sheet
 	float slant = lane * 0.16 + p * 2.6;
 	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
 	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
@@ -99,5 +97,5 @@ void fragment() {
 	col *= mix(1.0, 0.35, smoothstep(bar_half, bar_half + 0.6, dz) * (1.0 - near_edge));
 
 	ALBEDO = synk_turn(col, tone) * reveal;
-	ALPHA = 1.0;
+	ALPHA = glass * reveal;   // solid black under the road; its lines and light are added on top
 }
