@@ -103,6 +103,7 @@ void fragment() {
 	col += GOLD * near_edge * 0.55;
 
 	ALBEDO = synk_turn(col, tone) * reveal;
-	// A little see-through: the stage behind shows faintly through the road; the bar is opaque.
-	ALPHA = glass * mix(0.8, 1.0, inside_bar) * reveal;
+	// A little see-through far away: the stage behind shows faintly through the road; the glow
+	// toward the player and the bar are opaque.
+	ALPHA = glass * mix(0.8, 1.0, max(inside_bar, rise)) * reveal;
 }
