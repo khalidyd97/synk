@@ -91,8 +91,8 @@ void fragment() {
 	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
 	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
 	float halo = exp(-pow(dz / (bar_half * 3.0), 2.0)) * reach;
-	col *= mix(1.0, 0.45, inside_bar);   // the floor's lines show only faintly through the bar
-	col += vec3(1.0) * inside_bar * (0.06 + 0.05 * pulse);   // clear, a touch brighter than the road
+	// Filled: a solid warm band over the road, the floor's lines hidden beneath it.
+	col = mix(col, CREAM * (0.26 + 0.08 * pulse), inside_bar);
 	col += CORAL * middle * (0.08 + 0.18 * pulse);
 	col += GOLD * near_edge * 0.55;
 	// Beyond the bar, toward the player, the floor falls away into the dark.
