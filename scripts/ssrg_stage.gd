@@ -369,6 +369,8 @@ func configure(world: Node3D) -> void :
 	var shape:int=world.game.synk_note_shape_index() if synk else 0
 	for piece in receptors+feedback_marks:
 		piece.material_override.set_shader_parameter("note_shape",shape); piece.material_override.set_shader_parameter("shape_box",world.SYNK_GUIDE_BOX)
+		# The Glow bar note design draws the markers as bar outlines.
+		piece.material_override.set_shader_parameter("note_design",world.game.synk_note_design_index() if synk else 0)
 	# SYNK mode adaptive colours: the stage's gold art turned to the cover's main colour.
 	var tone:Vector3=world.synk_tone("stage") if synk else world.SYNK_PLAIN_TONE
 	for piece in receptors+feedback_marks+rails+rail_overlays+[press]:piece.material_override.set_shader_parameter("tone",tone)
