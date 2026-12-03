@@ -83,7 +83,7 @@ void fragment() {
 
 	// A glow up the road toward the player: clear at the middle of the highway, building to its
 	// brightest at the bottom, brighter down the middle than at the sides, the lines showing through.
-	float rise = smoothstep(0.5, 1.0, q);
+	float rise = smoothstep(0.2, 1.0, q);
 	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
 	col = mix(col, CREAM * 0.26 * centre * (1.0 + 0.2 * pulse), glass * rise * rise * 0.8);
 
