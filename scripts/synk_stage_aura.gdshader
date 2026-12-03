@@ -54,9 +54,12 @@ void fragment() {
 	float push = (side > 0.5 ? -1.0 : 1.0) * flow;
 
 	vec3 col = vec3(0.0);
+	// 6 Dust only: nothing on the stage but the light dust, on black: no corner glow, no
+	// sunset on the horizon, no glow where the dust comes from.
+	bool bare = style == 6;
 	// Background vignette: amber rising from the bottom corners.
 	float corner = length((at - vec2(side, 1.0)) * vec2(aspect * 0.8, 1.0));
-	col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy + 0.10 * react);
+	if (!bare) col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy + 0.10 * react);
 
 	// Arc ribbons. Beside the classic highway they are mirrored on the two sides and lit along
 	// one stretch each. With the Horizon floor they run unbroken across the whole screen, from
@@ -114,7 +117,7 @@ void fragment() {
 
 	// 2 Light dust: tiny warm specks drift toward you out of the road's far end, as if
 	// travelling down it. They brighten on the beat and with the bass.
-	if (style == 2 || style == 5) {
+	if (style == 2 || style == 5 || bare) {
 		for (int l = 0; l < 5; l++) {
 			float z = fract(synk_time * 0.10 + float(l) * 0.2);
 			float scale = mix(9.0, 0.9, z);
@@ -128,7 +131,7 @@ void fragment() {
 			float shown = step(hash2(cell + 9.1), 0.45) * smoothstep(0.0, 0.25, z) * smoothstep(1.0, 0.8, z);
 			col += mix(EMBER, WARM, z) * speck * shown * lift * (0.7 + 0.6 * kick);
 		}
-		col += EMBER * exp(-length(p) / 0.3) * 0.10;
+		if (!bare) col += EMBER * exp(-length(p) / 0.3) * 0.10;
 	}
 
 	// 3 Aurora: soft curtains of coral and amber light hang across the top of the screen and
@@ -171,7 +174,7 @@ void fragment() {
 
 	// Horizon floor: a sunset glow on the horizon behind the road's far end (no line across
 	// the screen).
-	if (horizon > 0.0) {
+	if (horizon > 0.0 && !bare) {
 		vec2 h = (at - vanish) * vec2(aspect, 1.0);
 		float sun = exp(-pow(h.y / 0.10, 2.0)) * exp(-pow(h.x / 0.75, 2.0));
 		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge

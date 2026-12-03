@@ -266,8 +266,8 @@ var synk_rail_design = "kerb"
 const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
 var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
-const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust"}
-var synk_backdrop_style = "waves"
+const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust","dust_only":"Dust only"}
+var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
 const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Glow bar"}
 var synk_note_design = "disc"
@@ -546,8 +546,8 @@ func _ready() -> void:
 	if not SYNK_RAIL_DESIGNS.has(synk_rail_design): synk_rail_design="kerb"
 	synk_highway_design=str(prefs.get_value("gameplay","synk_highway_design","classic"))
 	if not SYNK_HIGHWAY_DESIGNS.has(synk_highway_design): synk_highway_design="classic"
-	synk_backdrop_style=str(prefs.get_value("gameplay","synk_backdrop_style","waves"))
-	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="waves"
+	synk_backdrop_style=str(prefs.get_value("gameplay","synk_backdrop_style","dust_only"))
+	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="dust_only"
 	synk_note_design=str(prefs.get_value("gameplay","synk_note_design","disc"))
 	if not SYNK_NOTE_DESIGNS.has(synk_note_design): synk_note_design="disc"
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
@@ -1432,7 +1432,7 @@ func change_synk_note_design(kind: String) -> void:
 	if settings_panel: settings_panel.refresh()
 
 func change_synk_backdrop(kind: String) -> void:
-	synk_backdrop_style=kind if SYNK_BACKDROPS.has(kind) else "waves"
+	synk_backdrop_style=kind if SYNK_BACKDROPS.has(kind) else "dust_only"
 	prefs.set_value("gameplay","synk_backdrop_style",synk_backdrop_style); prefs.save("user://preferences.cfg")
 	if settings_panel: settings_panel.refresh()
 
