@@ -98,8 +98,9 @@ void fragment() {
 	// brighter down the middle, the lines just visible through it.
 	float toward = clamp((dz + bar_half) / (2.0 * bar_half), 0.0, 1.0);
 	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
-	vec3 fill = CREAM * mix(0.07, 0.24, toward * toward) * centre * (1.0 + 0.3 * pulse);
-	col = mix(col, fill, inside_bar * 0.85);
+	// No dark band at its far side: the road carries on into the bar and the fill fades in over it.
+	vec3 fill = CREAM * 0.24 * centre * (1.0 + 0.3 * pulse);
+	col = mix(col, fill, inside_bar * 0.85 * smoothstep(0.0, 1.0, toward));
 	col += CORAL * middle * (0.08 + 0.18 * pulse);
 	col += GOLD * near_edge * 0.55;
 	// Beyond the bar, toward the player, the floor falls away into the dark.
