@@ -12,7 +12,7 @@ var entrance_shadow: MeshInstance3D
 # SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
 # into a sunset glow, drawn in place of the rails and the judgment bar.
 var horizon_floor: MeshInstance3D
-const GLOW_BAR_JUDGMENT_HALF = .42   # the Horizon judgment bar's half depth with Glow bar notes
+const GLOW_BAR_JUDGMENT_HALF = .441   # the Horizon judgment bar's half depth with Glow bar notes
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}
 const TRACK_REACH = 1500.0
