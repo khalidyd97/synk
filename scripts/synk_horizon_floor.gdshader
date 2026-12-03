@@ -62,6 +62,8 @@ void fragment() {
 	float slant = lane * 0.16 + p * 2.6;
 	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
 	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
+	// A slight white tint over the whole road, so it reads as a pale surface instead of pure black.
+	col += vec3(0.07) * glass;
 
 	// Lane lines between the thirteen lanes, fading out toward the sides and into the distance.
 	float edge_fade = exp(-pow(side / 5.4, 2.0));
