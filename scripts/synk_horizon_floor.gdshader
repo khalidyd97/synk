@@ -14,6 +14,9 @@ uniform float lane_step = 1.0;          // world units between lane centres (hig
 uniform float travel_seconds = 1.0;     // how long a note takes from the far end to the line
 uniform float beat_now = 0.0;           // the song's beat at the judgment line
 uniform float beats_per_second = 2.0;
+uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
+                                        // the outer lanes' centres (6) by more than half a lane, so
+                                        // lane 1 and 13 notes sit inside the road
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
@@ -51,24 +54,24 @@ void fragment() {
 	float edge_fade = exp(-pow(side / 5.4, 2.0));
 	float boundary = abs(fract(lane) - 0.5);
 	float aa = max(fwidth(lane), 0.0005);
-	float lane_line = exp(-pow(boundary / (aa * 1.1), 2.0)) * step(side, 6.5);
+	float lane_line = exp(-pow(boundary / (aa * 1.1), 2.0)) * step(side, 6.0);
 	col += GOLD * lane_line * 0.20 * edge_fade * smoothstep(0.0, 0.25, q) * smoothstep(1.2, 0.9, q);
 	// The two outermost lines are a little brighter, so the play area still reads.
-	float outer = exp(-pow((side - 6.5) / (aa * 1.4), 2.0));
-	col += GOLD * outer * 0.16 * smoothstep(0.0, 0.3, q) * smoothstep(1.2, 0.9, q);
+	float outer = exp(-pow((side - edge) / (aa * 1.4), 2.0));
+	col += GOLD * outer * 0.24 * smoothstep(0.0, 0.3, q) * smoothstep(1.2, 0.9, q);
 
 	// A line across the floor on every beat, travelling toward the player with the notes.
 	float beat = beat_now + ahead * beats_per_second;
 	float bd = abs(fract(beat + 0.5) - 0.5);
 	float baa = max(fwidth(beat), 0.0005);
-	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / 6.8, 6.0));
+	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / (edge + 0.3), 6.0));
 	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z, 0.0);
 
 	// The judgment line: a straight line of light (bow above 0 dips its ends toward the player).
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
 	float dz = canvas.z - arc_z;
 	float zaa = max(fwidth(canvas.z), 0.0005);
-	float reach = smoothstep(7.6, 6.6, side);
+	float reach = smoothstep(edge + 1.1, edge + 0.1, side);
 	float arc_core = exp(-pow(dz / (zaa * 1.4), 2.0));
 	float arc_glow = exp(-pow(dz / (zaa * 16.0), 2.0));
 	col += CREAM * arc_core * 1.1 * reach;
