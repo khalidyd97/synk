@@ -34,7 +34,7 @@ var hits: Array = []
 # explosive splash in the flick's up direction.
 var flick_sparks: Array = []
 const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its own, shorter or equal
-const FLICK_SPARK_COUNT = 26
+const FLICK_SPARK_COUNT = 13   # halved: half as many shards
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
 # SYNK mode draws its hit flash this much larger than SSRG's.
@@ -444,7 +444,7 @@ func make_hit() -> Dictionary:
 	return h
 
 # One spark quad per spark of tools/make_synk_mode_art.py hit(), shared by every flash.
-const SPARK_COUNT = 16
+const SPARK_COUNT = 8   # halved: half as many shards
 var shared_spark_multimesh: MultiMesh
 func spark_multimesh() -> MultiMesh:
 	if shared_spark_multimesh == null:
