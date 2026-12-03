@@ -252,7 +252,7 @@ func curved_road_on() -> bool:
 # lanes spread wider at the judgment line and still run straight into the vanishing point. Note sizes and
 # heights are unchanged; the camera is unchanged too, except that narrow screens zoom out
 # just enough to keep the outer lanes on screen.
-const HORIZON_SPREAD = 0.0   # back to the standard width; .3 was 30% wider
+const HORIZON_SPREAD = .05   # 5% wider than the standard road
 var road_spread = 0.0
 func horizon_spread() -> float:
 	if game == null or game.synk_highway_design != "horizon" or not game.synk_stage(): return 0.0
