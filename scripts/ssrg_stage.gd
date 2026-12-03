@@ -355,11 +355,11 @@ func configure(world: Node3D) -> void :
 	var bar_depth=SYNK_BAR_DEPTH if synk else 130.0
 	(press.mesh as PlaneMesh).size=Vector2(1156,bar_depth)*BAR_UNIT
 	press.position.z=(-49.0+bar_depth*.5)*BAR_UNIT
-	entrance_shadow.visible=not old_ui
 	var rail_art:Texture2D=SYNK_RAILS.get(world.game.synk_rail_design,SYNK_RAILS.kerb) if synk else preload("res://assets/ssrg/imported/rail_original.png")
 	entrance_shadow.material_override.set_shader_parameter("rail_art",rail_art)
-	# Horizon floor: only a light shade where the road comes out of the distance.
-	entrance_shadow.material_override.set_shader_parameter("strength",.35 if horizon else 1.0)
+	# Horizon floor: no shade where the road comes out of the distance; the glass stays clear.
+	entrance_shadow.material_override.set_shader_parameter("strength",1.0)
+	entrance_shadow.visible=not old_ui and not horizon
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
