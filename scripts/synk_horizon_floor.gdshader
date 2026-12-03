@@ -63,7 +63,9 @@ void fragment() {
 	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
 	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
 	// A slight white tint over the whole road, so it reads as a pale surface instead of pure black.
-	col += vec3(0.07) * glass;
+	// Brightest near the player and down the middle, falling to black into the distance and
+	// toward the edges, so the surface has depth instead of a flat grey.
+	col += vec3(0.075) * glass * smoothstep(0.1, 1.0, q) * (1.0 - 0.6 * smoothstep(1.0, edge, side));
 
 	// Lane lines between the thirteen lanes, fading out toward the sides and into the distance.
 	float edge_fade = exp(-pow(side / 5.4, 2.0));
@@ -92,7 +94,12 @@ void fragment() {
 	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
 	float halo = exp(-pow(dz / (bar_half * 3.0), 2.0)) * reach;
 	// Filled: a solid warm band over the road, the floor's lines hidden beneath it.
-	col = mix(col, CREAM * (0.26 + 0.08 * pulse), inside_bar);
+	// Frosted rather than flat: dim at its far side, brightening toward the player, a little
+	// brighter down the middle, the lines just visible through it.
+	float toward = clamp((dz + bar_half) / (2.0 * bar_half), 0.0, 1.0);
+	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
+	vec3 fill = CREAM * mix(0.07, 0.24, toward * toward) * centre * (1.0 + 0.3 * pulse);
+	col = mix(col, fill, inside_bar * 0.85);
 	col += CORAL * middle * (0.08 + 0.18 * pulse);
 	col += GOLD * near_edge * 0.55;
 	// Beyond the bar, toward the player, the floor falls away into the dark.
