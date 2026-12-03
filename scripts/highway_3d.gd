@@ -1587,6 +1587,7 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
+const SYNK_THIN_LINE_WIDTH = .045   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
@@ -1620,6 +1621,9 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var synk_beam=source_visual and game.synk_stage()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
 	if synk_beam: half_width = 212.0*.5*SYNK_BEAM_WIDTH*SSRG_UNIT*ssrg_art_scale()
+	# The Glow bar note design's holds and slides are a super thin line of light instead.
+	var thin_line=synk_beam and game.synk_note_design=="glow_bar"
+	if thin_line: half_width = 212.0*.5*SYNK_THIN_LINE_WIDTH*SSRG_UNIT*ssrg_art_scale()
 	# Recorder holds and slides share SSRG's look on the flat recorder highway: thin gold ribbon,
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
@@ -1734,11 +1738,12 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var solid=game.trail_style=="solid" or source_visual or recorder_slide
 	var trail_material: ShaderMaterial
 	if solid:
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam], func():
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
 			m.set_shader_parameter("synk_beam",synk_beam)
+			m.set_shader_parameter("thin_line",thin_line); m.set_shader_parameter("line_glow",synk_bar_glow(palette))
 			if synk_beam: m.set_shader_parameter("beam_profile",preload("res://assets/synk_mode/trail_profile.png")); m.set_shader_parameter("beam_tone",synk_tone("hold"))
 			m.set_shader_parameter("old_ssrg_art",old_source)
 			# SKD submits every linked section as its own RenderLongLine call.  Keeping

@@ -63,18 +63,18 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming){
     // In units of the box's height: the note is SYNK_SHAPE_ASPECT times as wide as tall.
     vec2 a=vec2(abs(p.x)*SYNK_SHAPE_ASPECT,abs(p.y));
     float half_h=0.24;
-    float half_w=0.84*SYNK_SHAPE_ASPECT;
+    float half_w=0.8*SYNK_SHAPE_ASPECT;
     float d=length(vec2(max(a.x-(half_w-half_h),0.0),a.y))-half_h;
     float aa=max(fwidth(d),0.002);
     float body=smoothstep(aa,-aa,d);
     // White-hot through the middle, the glow colour showing at its rim.
     float depth=clamp(-d/half_h,0.0,1.0);
-    vec3 face=mix(bar_glow*1.15+0.15,vec3(1.0,0.98,0.94),smoothstep(0.05,0.55,depth));
-    // The halo: a soft spill all around, wider along the bar's length, growing as it comes.
-    // Gaussian, so it has faded out well before the edges of the note's quad.
-    float out_x=max(a.x-half_w,0.0)/(0.2+0.04*coming);
-    float out_y=max(a.y-half_h,0.0)/(0.26+0.10*coming);
-    float halo=exp(-out_x*out_x-out_y*out_y)*(0.45+0.35*coming);
+    vec3 face=mix(min(bar_glow*1.3+0.2,vec3(1.0)),vec3(1.0,0.98,0.94),smoothstep(0.05,0.55,depth));
+    // The halo follows the capsule's own outline: a tight bright glow and a wider soft one,
+    // both gone before the edges of the note's quad, so it never shows a box.
+    float out_d=max(d,0.0);
+    float halo=(0.6*exp(-pow(out_d/(0.12+0.04*coming),2.0))+0.28*exp(-pow(out_d/(0.26+0.06*coming),2.0)))*(0.6+0.4*coming);
+    halo*=smoothstep(1.03,0.9,abs(p.x))*smoothstep(1.17,1.0,abs(p.y));
     float alpha=max(body,halo*(1.0-body));
     vec3 color=mix(bar_glow*1.1,face,body/max(alpha,0.001));
     return vec4(color,alpha);

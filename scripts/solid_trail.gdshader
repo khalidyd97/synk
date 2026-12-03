@@ -18,6 +18,10 @@ uniform vec4 source_tint : source_color=vec4(1.0);
 // SYNK mode: holds and slides are a glass channel as wide as the note: bright rims, a clear
 // inside and a fine core line (beam_profile is no longer sampled).
 uniform bool synk_beam=false;
+// The Glow bar note design: the beam is a super thin line, white-hot down its middle with
+// `line_glow` at its edges, solid all along so it reads clearly however thin it is.
+uniform bool thin_line=false;
+uniform vec3 line_glow : source_color = vec3(1.0,.76,.23);
 uniform sampler2D beam_profile : source_color, filter_linear, repeat_disable;
 uniform vec3 beam_tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // The hold or slide is being held: the beam glows, its heart turning white-hot with a soft
@@ -139,6 +143,11 @@ void fragment(){
         color=light/max(max(light.r,max(light.g,light.b)),1.0);
         // Solid across its whole width, not see-through: only the edge just outside the rims fades.
         opacity=max(inside*.95,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
+        if(thin_line){
+            float hot=1.0-smoothstep(.15,.85,across);
+            color=mix(min(line_glow*1.2+.1,vec3(1.0)),vec3(1.0,.98,.93),hot*(held?1.0:.85));
+            opacity=1.0-smoothstep(1.0-aa*2.0,1.0,across);
+        }
         // Its far end sits under the round end marker (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
