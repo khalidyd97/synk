@@ -11,6 +11,10 @@ uniform float opacity = 1.0;
 // The quad's height over its width.
 uniform float aspect = 3.0;
 uniform float seed = 0.0;
+// The chevrons' half-width and stroke, in half-widths of the quad: sized like the flick
+// note's own arrows (the painted ones, or the Bar design's slimmer drawn ones).
+uniform float arrow_span = 0.66;
+uniform float arrow_width = 0.12;
 
 float hash(float n) { return fract(sin(n * 127.1 + seed * 311.7) * 43758.5453); }
 
@@ -37,9 +41,9 @@ void fragment() {
 		float e = 1.0 - pow(1.0 - k, 2.6);
 		float at = top * (0.10 + (0.78 - 0.19 * float(i)) * e);
 		// As wide, as thick and as steep as the chevrons on the flick note itself.
-		float span = 0.66 * (1.0 - 0.10 * e);
+		float span = arrow_span * (1.0 - 0.10 * e);
 		float d = abs(y - at + abs(x) * 0.65);
-		float width = 0.12 * (1.0 - 0.35 * k) + 0.02;
+		float width = arrow_width * (1.0 - 0.35 * k) + arrow_width * 0.17;
 		float arm = 1.0 - smoothstep(span * 0.7, span, abs(x));
 		// The glow round each chevron hugs it and tapers off past its tips, so it never fills
 		// a box.

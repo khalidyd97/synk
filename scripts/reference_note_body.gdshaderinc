@@ -55,7 +55,7 @@ uniform float wall_from_uv = 0.0;
 const int WALL_STEPS = 8;
 // SYNK mode note design: 0 the painted art, 1 the Glow bar: a white-hot capsule across the
 // note's width with a halo of `bar_glow` around it, drawn here instead of the art. (A flick
-// keeps its chevrons from the art above the disc.)
+// gets its arrows drawn here too: synk_bar_arrows.)
 uniform int note_design = 0;
 uniform vec3 bar_glow : source_color = vec3(1.0, 0.54, 0.16);
 vec4 synk_glow_bar(vec2 flat_uv, float coming){
@@ -77,6 +77,36 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming){
     halo*=smoothstep(1.03,0.9,abs(p.x))*smoothstep(1.17,1.0,abs(p.y));
     float alpha=max(body,halo*(1.0-body));
     vec3 color=mix(bar_glow*1.1,face,body/max(alpha,0.001));
+    return vec4(color,alpha);
+}
+// The Bar design's flick arrows: three chevrons above the bar, drawn as smooth round-ended
+// strokes (crisp at any size, unlike the painted frames), white-hot with the flick's glow
+// round them, bobbing upward together. In the square flick frame, in units of half the bar's
+// width, measured up from the bar's centre.
+float chevron_dist(vec2 q, float apex, float span){
+    // Distance to one chevron: two strokes from its apex down to each tip.
+    vec2 a=vec2(0.0,apex); vec2 b=vec2(span,apex-0.62*span);
+    vec2 pa=vec2(abs(q.x),q.y)-a; vec2 ba=b-a;
+    float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);
+    return length(pa-ba*h);
+}
+vec4 synk_bar_arrows(vec2 flat_uv, float coming){
+    vec2 q=vec2(flat_uv.x-shape_box.x,shape_box.y-flat_uv.y)/shape_box.z;
+    float bob=0.05*sin(synk_time*10.0);
+    float core=0.0; float glow=0.0;
+    for(int i=0;i<3;i++){
+        float apex=0.62+0.27*float(i)+bob;
+        float span=0.56-0.04*float(i);
+        float d=chevron_dist(q,apex,span);
+        float aa=max(fwidth(d),0.002);
+        float w=0.05;
+        float body=smoothstep(w+aa,w-aa,d);
+        core=max(core,body);
+        glow=max(glow,(0.55*exp(-pow(d/0.09,2.0))+0.25*exp(-pow(d/0.2,2.0)))*(0.6+0.4*coming)*(1.0-0.2*float(i)));
+    }
+    float alpha=max(core,glow*(1.0-core));
+    vec3 hot=mix(min(bar_glow*1.3+0.2,vec3(1.0)),vec3(1.0,0.98,0.95),0.85);
+    vec3 color=mix(bar_glow*1.1,hot,core/max(alpha,0.001));
     return vec4(color,alpha);
 }
 void fragment(){
@@ -132,9 +162,15 @@ void fragment(){
         // Near the line the note is never dimmed by the brightness setting.
         burn=coming;
     }
-    if(note_design==1 && !(shape_keep_above>0.5 && flat_uv.y<0.52)){
+    if(note_design==1){
         float coming=pow(clamp(1.0+centre_z/approach_span,0.0,1.0),1.6);
         vec4 bar=synk_glow_bar(flat_uv,coming);
+        // A flick's arrows are drawn too, in place of its painted chevrons.
+        if(shape_keep_above>0.5){
+            vec4 up=synk_bar_arrows(flat_uv,coming);
+            float a=bar.a+up.a*(1.0-bar.a);
+            bar=vec4((bar.rgb*bar.a+up.rgb*up.a*(1.0-bar.a))/max(a,0.001),a);
+        }
         color=bar.rgb; alpha=bar.a; gray=dot(color,vec3(0.299,0.587,0.114));
         burn=1.0;
     }

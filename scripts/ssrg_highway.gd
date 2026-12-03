@@ -269,6 +269,9 @@ func spawn_flick_rise(x: float, flash_scale: float) -> void:
 	var mesh = QuadMesh.new(); mesh.size = Vector2(width, height)
 	var mat = ShaderMaterial.new(); mat.shader = FLICK_RISE_SHADER; mat.render_priority = 9
 	mat.set_shader_parameter("glow", hit_tint("flick")); mat.set_shader_parameter("aspect", height / width); mat.set_shader_parameter("seed", randf() * 100.0)
+	# Bar notes draw slimmer arrows than the painted flick: the released chevrons match them.
+	if world.game.synk_note_design == "glow_bar":
+		mat.set_shader_parameter("arrow_span", .45); mat.set_shader_parameter("arrow_width", .055)
 	var node = world.mesh_node(mesh, parent, mat)
 	node.rotation = world.camera.rotation
 	flick_flares.append({"node": node, "material": mat, "age": 0.0, "base": origin, "up": up, "height": height, "rise": true})
