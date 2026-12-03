@@ -41,9 +41,12 @@ void fragment() {
 		float d = abs(y - at + abs(x) * 0.65);
 		float width = 0.12 * (1.0 - 0.35 * k) + 0.02;
 		float arm = 1.0 - smoothstep(span * 0.7, span, abs(x));
+		// The glow round each chevron hugs it and tapers off past its tips, so it never fills
+		// a box.
+		float glow_arm = exp(-pow(abs(x) / span, 4.0));
 		float fade = pow(1.0 - k, 1.25) * smoothstep(0.0, 0.08, k);
 		float line = exp(-pow(d / width, 2.0)) * arm * fade;
-		light += line * (1.0 - 0.14 * float(i)) + exp(-d / (width * 4.5)) * arm * fade * 0.22;
+		light += line * (1.0 - 0.14 * float(i)) + exp(-pow(d / (width * 3.0), 2.0)) * glow_arm * fade * 0.22;
 		hot += line;
 	}
 	// Embers carried up beside the chevrons.
@@ -57,7 +60,7 @@ void fragment() {
 		hot += ember * 0.6 * gone;
 	}
 	// No box: fade out before every edge of the quad, and rise out of the flash below.
-	light *= smoothstep(1.0, 0.72, abs(x)) * smoothstep(top, top * 0.86, y) * smoothstep(0.0, 0.22, y);
+	light *= smoothstep(1.0, 0.6, abs(x)) * smoothstep(top, top * 0.75, y) * smoothstep(0.0, 0.22, y);
 	ALBEDO = mix(glow, vec3(1.0), clamp(hot * 0.85, 0.0, 1.0) * 0.8);
 	ALPHA = clamp(light, 0.0, 1.0) * opacity;
 }
