@@ -9,7 +9,7 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_dis
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
 //   - a clear glass judgment bar across the road, edged in light
 //   - clear glass over the road, like Apple's: no tint, the stage behind shows straight through,
-//     lit by bright specular rims, a soft sheen inside each edge and two faint diagonal glints
+//     lit only by a faint white lift and two faint diagonal glints; no rails along its edges
 // Additive: it only adds light, so the stage behind is never darkened or coloured.
 #include "res://scripts/ssrg_warp.gdshaderinc"
 #include "res://scripts/synk_tone.gdshaderinc"
@@ -57,19 +57,13 @@ void fragment() {
 	col += CORAL * reflect;
 
 	// Clear glass, like Apple's: no colour of its own, the stage behind shows straight through.
-	// Only white light: a bright specular rim along each edge, a soft sheen just inside it where
-	// the glass would curve like a lens, a faint lift over the whole sheet, and two faint
-	// diagonal glints.
+	// Only white light: a faint lift over the whole sheet and two faint diagonal glints. No
+	// rails: nothing marks the edges but where the glass and its lane lines end.
 	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
-	float in_from_edge = max(edge - side, 0.0);
-	float lens = exp(-in_from_edge / 0.7);
 	col += vec3(1.0) * glass * (0.025 + 0.03 * far * far);
 	float slant = lane * 0.16 + p * 2.6;
 	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
 	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
-	float rim = exp(-pow((side - (edge - 0.10)) / 0.07, 2.0));
-	col += vec3(1.0) * rim * glass * (0.25 + 0.30 * q);
-	col += vec3(1.0) * glass * lens * 0.08;
 
 	// Lane lines between the thirteen lanes, fading out toward the sides and into the distance.
 	float edge_fade = exp(-pow(side / 5.4, 2.0));
@@ -77,9 +71,6 @@ void fragment() {
 	float aa = max(fwidth(lane), 0.0005);
 	float lane_line = exp(-pow(boundary / (aa * 1.1), 2.0)) * step(side, 6.0);
 	col += GOLD * lane_line * 0.20 * edge_fade * smoothstep(0.0, 0.25, q) * smoothstep(1.2, 0.9, q);
-	// The two outermost lines are a little brighter, so the play area still reads.
-	float outer = exp(-pow((side - edge) / (aa * 1.4), 2.0));
-	col += GOLD * outer * 0.24 * smoothstep(0.0, 0.3, q) * smoothstep(1.2, 0.9, q);
 
 	// A line across the floor on every beat, travelling toward the player with the notes.
 	float beat = beat_now + ahead * beats_per_second;
@@ -89,7 +80,7 @@ void fragment() {
 	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z - bar_center, -bar_half);
 
 	// The judgment bar: a band of clear glass, a touch brighter than the road, centred on the line
-	// notes are judged at. A bright cream edge along its far side, a thinner gold edge along its
+	// notes are judged at. No white line along its far side; a thin gold edge along its
 	// near side, and a soft coral glow through its middle that kicks on the beat. Its ends stop
 	// at the road's edges. (bow above 0 dips its ends toward the player.)
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
@@ -97,14 +88,12 @@ void fragment() {
 	float zaa = max(fwidth(canvas.z), 0.0005);
 	float reach = smoothstep(edge + 0.25, edge - 0.05, side);
 	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
-	float far_edge = exp(-pow((dz + bar_half) / (zaa * 1.4), 2.0)) * reach;
 	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
 	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
 	float halo = exp(-pow(dz / (bar_half * 3.0), 2.0)) * reach;
 	col *= mix(1.0, 0.45, inside_bar);   // the floor's lines show only faintly through the bar
 	col += vec3(1.0) * inside_bar * (0.06 + 0.05 * pulse);   // clear, a touch brighter than the road
 	col += CORAL * middle * (0.08 + 0.18 * pulse);
-	col += CREAM * far_edge * 1.0;
 	col += GOLD * near_edge * 0.55;
 	// Beyond the bar, toward the player, the floor falls away into the dark.
 	col *= mix(1.0, 0.35, smoothstep(bar_half, bar_half + 0.6, dz) * (1.0 - near_edge));
