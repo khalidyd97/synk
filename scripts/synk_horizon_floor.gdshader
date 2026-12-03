@@ -20,9 +20,9 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
                                         // the outer lanes' centres (6) by more than half a lane, so
                                         // lane 1 and 13 notes sit inside the road
-uniform float bar_center = -0.1;       // the bar's middle, toward the player from the judged line: the
+uniform float bar_center = 0.23;       // the bar's middle, toward the player from the judged line: the
                                         // centre of the lane's hit ring as it is drawn on the floor
-uniform float bar_half = 1.7;         // half the judgment bar's depth on the floor, in world units: a
+uniform float bar_half = 0.88;         // half the judgment bar's depth on the floor, in world units: a
                                         // little taller than a note at the line
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
@@ -81,10 +81,16 @@ void fragment() {
 	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / (edge + 0.3), 6.0));
 	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z - bar_center, -bar_half);
 
-	// The judgment bar: a band of clear glass, a touch brighter than the road, centred on the line
-	// notes are judged at. No white line along its far side; a thin gold edge along its
-	// near side, and a soft coral glow through its middle that kicks on the beat. Its ends stop
-	// at the road's edges. (bow above 0 dips its ends toward the player.)
+	// A glow up the road toward the player: clear at the middle of the highway, building to its
+	// brightest at the bottom, brighter down the middle than at the sides, the lines showing through.
+	float rise = smoothstep(0.5, 1.0, q);
+	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
+	col = mix(col, CREAM * 0.26 * centre * (1.0 + 0.2 * pulse), glass * rise * rise * 0.8);
+
+	// The judgment bar at the bottom: a solid warm band on the line notes are judged at, the size of
+	// a note there, centred on the hit rings. No line along its far side; a thin gold edge along its
+	// near side and a soft coral glow through its middle that kicks on the beat. Its ends stop at
+	// the road's edges. (bow above 0 dips its ends toward the player.)
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
 	float dz = canvas.z - arc_z - bar_center;
 	float zaa = max(fwidth(canvas.z), 0.0005);
@@ -92,21 +98,11 @@ void fragment() {
 	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
 	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
 	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
-	float halo = exp(-pow(dz / (bar_half * 3.0), 2.0)) * reach;
-	// Filled: a solid warm band over the road, the floor's lines hidden beneath it.
-	// Frosted rather than flat: dim at its far side, brightening toward the player, a little
-	// brighter down the middle, the lines just visible through it.
-	float toward = clamp((dz + bar_half) / (2.0 * bar_half), 0.0, 1.0);
-	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
-	// No dark band at its far side: the road carries on into the bar and the fill fades in over it.
-	vec3 fill = CREAM * 0.24 * centre * (1.0 + 0.3 * pulse);
-	col = mix(col, fill, inside_bar * 0.85 * smoothstep(0.0, 1.0, toward));
-	col += CORAL * middle * (0.08 + 0.18 * pulse);
+	col = mix(col, CREAM * 0.36 * centre * (1.0 + 0.25 * pulse), inside_bar * 0.9);
+	col += CORAL * middle * inside_bar * (0.08 + 0.18 * pulse);
 	col += GOLD * near_edge * 0.55;
-	// Beyond the bar, toward the player, the floor falls away into the dark.
-	col *= mix(1.0, 0.35, smoothstep(bar_half, bar_half + 0.6, dz) * (1.0 - near_edge));
 
 	ALBEDO = synk_turn(col, tone) * reveal;
-	// A little see-through: the stage behind shows faintly through the road; the bar stays opaque.
+	// A little see-through: the stage behind shows faintly through the road; the bar is opaque.
 	ALPHA = glass * mix(0.8, 1.0, inside_bar) * reveal;
 }
