@@ -20,9 +20,9 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
                                         // the outer lanes' centres (6) by more than half a lane, so
                                         // lane 1 and 13 notes sit inside the road
-uniform float bar_center = 0.23;       // the bar's middle, toward the player from the judged line: the
+uniform float bar_center = -0.1;       // the bar's middle, toward the player from the judged line: the
                                         // centre of the lane's hit ring as it is drawn on the floor
-uniform float bar_half = 1.25;         // half the judgment bar's depth on the floor, in world units: a
+uniform float bar_half = 1.7;         // half the judgment bar's depth on the floor, in world units: a
                                         // little taller than a note at the line
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
