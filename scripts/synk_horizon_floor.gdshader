@@ -18,7 +18,9 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
                                         // the outer lanes' centres (6) by more than half a lane, so
                                         // lane 1 and 13 notes sit inside the road
-uniform float bar_half = 0.85;         // half the judgment bar's depth on the floor, in world units: a
+uniform float bar_center = 0.23;       // the bar's middle, toward the player from the judged line: the
+                                        // centre of the lane's hit ring as it is drawn on the floor
+uniform float bar_half = 0.88;         // half the judgment bar's depth on the floor, in world units: a
                                         // little taller than a note at the line
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
@@ -95,14 +97,14 @@ void fragment() {
 	float bd = abs(fract(beat + 0.5) - 0.5);
 	float baa = max(fwidth(beat), 0.0005);
 	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / (edge + 0.3), 6.0));
-	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z, -bar_half);
+	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z - bar_center, -bar_half);
 
 	// The judgment bar: a band of brighter frosted glass across the road, centred on the line
 	// notes are judged at. A bright cream edge along its far side, a thinner gold edge along its
 	// near side, and a soft coral glow through its middle that kicks on the beat. Its ends stop
 	// at the road's edges. (bow above 0 dips its ends toward the player.)
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
-	float dz = canvas.z - arc_z;
+	float dz = canvas.z - arc_z - bar_center;
 	float zaa = max(fwidth(canvas.z), 0.0005);
 	float reach = smoothstep(edge + 0.25, edge - 0.05, side);
 	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
