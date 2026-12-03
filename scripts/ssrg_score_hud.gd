@@ -15,7 +15,7 @@ func _ready() -> void:
 	visible=false
 func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
-	if visible:queue_redraw()
+	if visible:follow_lost_life(_delta);queue_redraw()
 func hud_layout() -> Dictionary:
 	# Supplied 1564x720 reference: gauge starts at x176, score at x206.
 	# Anchor to the full stage, then convert into this safe-area control.
@@ -72,52 +72,79 @@ func _draw() -> void:
 	if value.length()>6:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(origin+Vector2(99,105)*unit,Vector2(16,19)*unit),false,color)
 
 	if presentation and presentation.active:draw_source_extras(presentation,origin,unit,color)
-# SYNK mode's life bar: one solid slanted bar, a coral to amber gradient, a cream outline,
-# a bright leading edge, LIFE and the percentage above it, and a red pulse when low.
-const SYNK_SLANT=7.0
+# SYNK mode's HUD, drawn to match the Horizon road: a round pause button ringed in light like
+# the hit rings, and life as a line of light like the rails: a faint track with tick marks, the
+# lit part warming from coral to cream toward a bright head, and a pale trail that shows life
+# just lost before it drains away. LIFE and the percentage sit above it; low life turns it red.
 const SYNK_CORAL=Color("ff6b3d")
 const SYNK_AMBER=Color("ffc36b")
 const SYNK_CREAM=Color("fff1dc")
 const SYNK_DANGER=Color("ff2d4a")
+var lost_life=-1.0     # the trail of life just lost, draining down to the life left
+var screens:Control
 # With adaptive colours the gold follows the song cover (the danger red stays).
 func toned(gold:Color) -> Color:
 	return game.field.world.synk_toned("stage",gold)
+func synk_life_fraction(presentation:Node,active:bool) -> float:
+	return clampf(float(presentation.life)/100.0,0,1) if active else clampf(float(game.score_panel.shown_energy),0,1)
+func follow_lost_life(delta:float) -> void:
+	if not game.synk_mode():return
+	var presentation=game.ssrg_presentation
+	var life=synk_life_fraction(presentation,presentation and presentation.active)
+	if lost_life<life or game.mode!="play" and game.mode!="paused":lost_life=life
+	elif game.mode=="play":lost_life=maxf(life,lost_life-delta*.35)
+func draw_synk_pause(origin:Vector2,unit:float,alpha:float) -> void:
+	if not is_instance_valid(screens):screens=game.ui.find_child("SSRGPresentationScreens",true,false)
+	if screens==null or not screens.pause_icon.visible:return
+	var pressed=screens.pause_icon.get_draw_mode()==BaseButton.DRAW_PRESSED
+	var c=origin+Vector2(44,63)*unit
+	var r=27.0*unit*(.92 if pressed else 1.0)
+	var cream:Color=toned(SYNK_CREAM);var amber:Color=toned(SYNK_AMBER)
+	draw_circle(c,r+6*unit,Color(amber,.07*alpha))
+	draw_circle(c,r,Color(.05,.035,.04,.62*alpha))
+	draw_arc(c,r,0,TAU,64,Color(amber,.22*alpha),6*unit,true)
+	draw_arc(c,r,0,TAU,64,Color(cream,(1.0 if pressed else .85)*alpha),maxf(1.0,1.8*unit),true)
+	# Two rounded bars.
+	var w=5.0*unit;var h=16.0*unit
+	for x in [-6.0,6.0]:
+		var top=c+Vector2(x*unit,-h*.5+w*.5);var bottom=c+Vector2(x*unit,h*.5-w*.5)
+		var tint=Color(cream,alpha)
+		draw_rect(Rect2(top-Vector2(w*.5,0),Vector2(w,bottom.y-top.y)),tint)
+		draw_circle(top,w*.5,tint);draw_circle(bottom,w*.5,tint)
 func draw_synk_life(presentation:Node,active:bool,origin:Vector2,unit:float,alpha:float) -> void:
-	var life=clampf(float(presentation.life)/100.0,0,1) if active else clampf(float(game.score_panel.shown_energy),0,1)
-	var at=origin+Vector2(85,38)*unit
-	var bar=Vector2(282,20)*unit
-	var slant=SYNK_SLANT*unit
+	draw_synk_pause(origin,unit,alpha)
+	var life=synk_life_fraction(presentation,active)
+	var lost=maxf(life,lost_life)
 	var low=life<.25
-	var pulse=(.5+.5*sin(game.field.world.animation_time*9.0)) if low else 0.0
-	# Plate and outline.
-	var plate=PackedVector2Array([at+Vector2(slant,0),at+Vector2(bar.x+slant,0),at+Vector2(bar.x,bar.y),at+Vector2(0,bar.y)])
-	draw_colored_polygon(plate,Color(.07,.05,.09,.82*alpha))
-	var outline=plate.duplicate();outline.append(plate[0])
-	draw_polyline(outline,Color(SYNK_DANGER if low else toned(SYNK_CREAM),(.45+.4*pulse)*alpha),maxf(1.0,1.6*unit),true)
-	# The fill: one solid slanted bar, coral at the left warming to amber at the right.
-	var inset=3.0*unit
-	var inner=Vector2(bar.x-2*inset,bar.y-2*inset)
-	var filled=inner.x*life
-	if filled>0.5:
-		var top=at+Vector2(inset+slant*(1-inset/bar.y),inset);var bottom=at+Vector2(inset+slant*(inset/bar.y),bar.y-inset)
-		var from:Color=toned(SYNK_CORAL);var to:Color=toned(SYNK_CORAL).lerp(toned(SYNK_AMBER),life)
-		if low:
-			from=SYNK_DANGER.lerp(toned(SYNK_CREAM),pulse*.35);to=from
-		from.a=alpha;to.a=alpha
-		draw_polygon(PackedVector2Array([top,top+Vector2(filled,0),bottom+Vector2(filled,0),bottom]),PackedColorArray([from,to,to,from]))
-		# A bright leading edge, and a soft sheen along the top half.
-		var edge=minf(filled,3.0*unit)
-		draw_colored_polygon(PackedVector2Array([top+Vector2(filled-edge,0),top+Vector2(filled,0),bottom+Vector2(filled,0),bottom+Vector2(filled-edge,0)]),Color(toned(SYNK_CREAM),.7*alpha))
-		var mid_shift=Vector2(-slant*.5*(inner.y/bar.y),inner.y*.5)
-		var clear=Color(1,1,1,0);var sheen=Color(1,1,1,.16*alpha)
-		draw_polygon(PackedVector2Array([top,top+Vector2(filled,0),top+Vector2(filled,0)+mid_shift,top+mid_shift]),PackedColorArray([sheen,sheen,clear,clear]))
-		# Soft glow line along the top of the lit part.
-		draw_line(at+Vector2(slant+inset,-1.5*unit),at+Vector2(slant+inset+filled,-1.5*unit),Color(toned(SYNK_AMBER) if not low else SYNK_DANGER,.35*alpha),2.0*unit)
-	# LIFE and the percentage, above the bar. (SYNK mode has no rave, so no fever gauge.)
+	var time:float=game.field.world.animation_time
+	var pulse=(.5+.5*sin(time*9.0)) if low else 0.0
+	var left=origin.x+96*unit;var right=origin.x+374*unit;var y=origin.y+66*unit
+	var length=right-left
+	var cream:Color=toned(SYNK_CREAM);var amber:Color=toned(SYNK_AMBER);var coral:Color=toned(SYNK_CORAL)
+	# The track, with a tick every tenth.
+	draw_line(Vector2(left,y),Vector2(right,y),Color(cream,.13*alpha),maxf(1.0,3*unit),true)
+	for i in range(1,10):
+		var x=left+length*i/10.0
+		draw_line(Vector2(x,y-4*unit),Vector2(x,y+4*unit),Color(cream,(.28 if i==5 else .14)*alpha),maxf(1.0,1.2*unit),true)
+	# Life just lost: a pale trail draining away.
+	if lost>life+.002:
+		draw_line(Vector2(left+length*life,y),Vector2(left+length*lost,y),Color(1,.92,.85,.5*alpha),maxf(1.0,3*unit),true)
+	# The lit part: a glow under a fine line, coral at the start warming to cream at its head.
+	var head=Vector2(left+length*life,y)
+	if life>.002:
+		var start:Color=SYNK_DANGER if low else coral
+		var end:Color=SYNK_DANGER.lerp(cream,.35*pulse) if low else amber.lerp(cream,.5)
+		for layer in [[11.0,.10],[6.0,.22],[3.0,1.0]]:
+			var a:Color=start;var e:Color=end;a.a=alpha*layer[1]*.7;e.a=alpha*layer[1]
+			draw_polyline_colors(PackedVector2Array([Vector2(left,y),head]),PackedColorArray([a,e]),maxf(1.0,layer[0]*unit),true)
+		var glow=.8+.2*sin(time*3.0)
+		draw_circle(head,9*unit,Color(SYNK_DANGER if low else amber,.22*glow*alpha))
+		draw_circle(head,3.6*unit,Color(1,.97,.92,alpha))
+	# LIFE and the percentage, above the line.
 	var font:Font=game.GAME_FONT
 	var size_px=maxi(10,roundi(13*unit))
-	spaced(font,at+Vector2(slant,-6*unit),"LIFE",size_px,4*unit,Color(toned(SYNK_CREAM),.85*alpha))
-	draw_string(font,at+Vector2(slant+bar.x-60*unit,-6*unit),"%d%%" % roundi(life*100),HORIZONTAL_ALIGNMENT_RIGHT,60*unit,size_px,Color(SYNK_DANGER if low else toned(SYNK_AMBER),alpha))
+	spaced(font,Vector2(left,y-13*unit),"LIFE",size_px,4*unit,Color(cream,.85*alpha))
+	draw_string(font,Vector2(right-60*unit,y-13*unit),"%d%%" % roundi(life*100),HORIZONTAL_ALIGNMENT_RIGHT,60*unit,size_px,Color(SYNK_DANGER if low else amber,alpha))
 
 # Text with extra space between its letters, drawn from its left end.
 func spaced(font:Font,at:Vector2,text:String,px:int,gap:float,tint:Color) -> float:

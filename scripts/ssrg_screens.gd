@@ -86,6 +86,8 @@ func _process(delta:float) -> void:
 	# SYNK mode has its own pause button: a dark glass tile with a coral-to-amber rim.
 	var icon:Texture2D=SYNK_PAUSE if game.synk_mode() else SSRG_PAUSE
 	if pause_icon.texture_normal!=icon:pause_icon.texture_normal=icon
+	# SYNK mode's pause button is drawn by the score HUD (a ring of light); this stays as its touch area.
+	pause_icon.self_modulate.a=0.0 if game.synk_mode() else 1.0
 	# SYNK mode adaptive colours: the gold button follows the song cover.
 	if pause_icon.material==null:
 		pause_icon.material=ShaderMaterial.new();pause_icon.material.shader=preload("res://scripts/synk_tone_canvas.gdshader")
