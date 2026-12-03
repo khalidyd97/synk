@@ -1342,12 +1342,14 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	var skin:String=game.note_skin()
 	var art := ssrg_cap_artwork(palette,tail,phase,skin)
 	# Note thickness: extra quad height under the art, as a share of the art's height.
-	var wall=0.0 if tail else synk_note_wall()
+	# SYNK mode note design: 1 draws a glowing bar in place of the disc art (no side wall).
+	var design:int=game.synk_note_design_index() if skin=="synk" else 0
+	var wall=0.0 if tail or design==1 else synk_note_wall()
 	# SYNK mode adaptive colours: the gold art turned to this note type's colour.
 	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
 	var shape:int=game.synk_note_shape_index() if skin=="synk" and not tail else 0
-	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d" % [palette,tail,skin,wall,tone,shape], func():
+	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d" % [palette,tail,skin,wall,tone,shape,design], func():
 		var m = ShaderMaterial.new(); m.shader = preload("res://scripts/reference_note.gdshader")
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
 		m.set_meta("ssrg_palette",palette);m.set_meta("ssrg_tail",tail);m.set_meta("ssrg_skin",skin)
@@ -1355,6 +1357,7 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 		if skin=="synk": m.set_shader_parameter("approach_vibrance",1.0)
 		m.set_shader_parameter("wall",wall)
 		m.set_shader_parameter("note_shape",shape); m.set_shader_parameter("shape_box",SYNK_NOTE_BOX)
+		m.set_shader_parameter("note_design",design); m.set_shader_parameter("bar_glow",synk_bar_glow(palette))
 		m.set_shader_parameter("core_tint",Color("4fc8ff") if palette==0 else Color("ffc23a"))
 		# Flicks share the source puck silhouette, but use a vivid rose treatment so
 		# they cannot be mistaken for blue taps during a fast approach.
@@ -1382,6 +1385,12 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	head.extra_cull_margin=TRACK_LENGTH+SSRG_STAGE_DISTANCE
 	ssrg_billboards.append(weakref(head))
 	return head
+
+# The Glow bar note design's halo colour per note type (tap, hold, flick, slide), turned
+# with the adaptive colours like the disc art.
+const SYNK_BAR_GLOWS = [Color("ff8a2a"), Color("ffc23a"), Color("ff5a7a"), Color("ffc23a")]
+func synk_bar_glow(palette: int) -> Color:
+	return synk_toned(["tap","hold","flick","hold"][clampi(palette,0,3)], SYNK_BAR_GLOWS[clampi(palette,0,3)])
 
 # SYNK mode's note thickness setting, as wall depth in px of the 212 px wide disc art.
 const SYNK_NOTE_WALL_PX = [0.0, 7.5, 13.5, 21.0]
@@ -1456,10 +1465,11 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 	var projected = uses_projected_highway()
 	var synk = game.synk_mode()
 	# The flick's disc is 623 px wide in its 768 px frame.
-	var wall = synk_note_wall(768.0, 623.0)
+	var design: int = game.synk_note_design_index() if synk else 0
+	var wall = 0.0 if design == 1 else synk_note_wall(768.0, 623.0)
 	var tone: Vector3 = synk_tone("flick") if synk else SYNK_PLAIN_TONE
 	var shape: int = game.synk_note_shape_index() if synk else 0
-	return shared("flick_frame|%s|%d|%s|%s|%s|%d" % [projected, frame, synk, wall, tone, shape], func():
+	return shared("flick_frame|%s|%d|%s|%s|%s|%d|%d" % [projected, frame, synk, wall, tone, shape, design], func():
 		var material = ShaderMaterial.new()
 		material.shader = preload("res://scripts/synk_canvas_note.gdshader") if projected else preload("res://scripts/reference_note.gdshader")
 		material.render_priority = 3
@@ -1468,6 +1478,7 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 		material.set_shader_parameter("hue_shift",tone.x); material.set_shader_parameter("saturation_scale",tone.y); material.set_shader_parameter("value_scale",tone.z)
 		# The disc takes the note shape; the chevrons above it keep theirs.
 		material.set_shader_parameter("note_shape",shape); material.set_shader_parameter("shape_box",SYNK_FLICK_BOX); material.set_shader_parameter("shape_keep_above",1.0)
+		material.set_shader_parameter("note_design",design); material.set_shader_parameter("bar_glow",synk_bar_glow(2))
 		# Only the disc gets a side wall, not the chevrons above it.
 		material.set_shader_parameter("wall",wall); material.set_shader_parameter("wall_from_uv",400.0/768.0)
 		# Rows above y=380 of the 768 px frame hold only the chevron and its sparks.

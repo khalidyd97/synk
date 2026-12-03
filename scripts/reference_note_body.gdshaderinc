@@ -53,6 +53,32 @@ uniform float wall = 0.0;
 uniform float wall_from_uv = 0.0;
 #include "res://scripts/synk_note_shape.gdshaderinc"
 const int WALL_STEPS = 8;
+// SYNK mode note design: 0 the painted art, 1 the Glow bar: a white-hot capsule across the
+// note's width with a halo of `bar_glow` around it, drawn here instead of the art. (A flick
+// keeps its chevrons from the art above the disc.)
+uniform int note_design = 0;
+uniform vec3 bar_glow : source_color = vec3(1.0, 0.54, 0.16);
+vec4 synk_glow_bar(vec2 flat_uv, float coming){
+    vec2 p=(flat_uv-shape_box.xy)/shape_box.zw;
+    // In units of the box's height: the note is SYNK_SHAPE_ASPECT times as wide as tall.
+    vec2 a=vec2(abs(p.x)*SYNK_SHAPE_ASPECT,abs(p.y));
+    float half_h=0.24;
+    float half_w=0.84*SYNK_SHAPE_ASPECT;
+    float d=length(vec2(max(a.x-(half_w-half_h),0.0),a.y))-half_h;
+    float aa=max(fwidth(d),0.002);
+    float body=smoothstep(aa,-aa,d);
+    // White-hot through the middle, the glow colour showing at its rim.
+    float depth=clamp(-d/half_h,0.0,1.0);
+    vec3 face=mix(bar_glow*1.15+0.15,vec3(1.0,0.98,0.94),smoothstep(0.05,0.55,depth));
+    // The halo: a soft spill all around, wider along the bar's length, growing as it comes.
+    // Gaussian, so it has faded out well before the edges of the note's quad.
+    float out_x=max(a.x-half_w,0.0)/(0.2+0.04*coming);
+    float out_y=max(a.y-half_h,0.0)/(0.26+0.10*coming);
+    float halo=exp(-out_x*out_x-out_y*out_y)*(0.45+0.35*coming);
+    float alpha=max(body,halo*(1.0-body));
+    vec3 color=mix(bar_glow*1.1,face,body/max(alpha,0.001));
+    return vec4(color,alpha);
+}
 void fragment(){
     if((ssrg_warp.x>0.5?centre_z:world_z)>clip_z) discard;
     vec2 uv=vec2(UV.x,UV.y*(1.0+wall));
@@ -105,6 +131,12 @@ void fragment(){
         alpha=max(alpha,glow);
         // Near the line the note is never dimmed by the brightness setting.
         burn=coming;
+    }
+    if(note_design==1 && !(shape_keep_above>0.5 && flat_uv.y<0.52)){
+        float coming=pow(clamp(1.0+centre_z/approach_span,0.0,1.0),1.6);
+        vec4 bar=synk_glow_bar(flat_uv,coming);
+        color=bar.rgb; alpha=bar.a; gray=dot(color,vec3(0.299,0.587,0.114));
+        burn=1.0;
     }
     if(wall>0.0){
         // Deepest layer first, so nearer layers of the wall cover it; the top face goes on last.

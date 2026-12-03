@@ -248,6 +248,7 @@ var highway_design_row: Control
 var backdrop_input: OptionButton
 var backdrop_row: Control
 var note_thickness_input: OptionButton
+var note_design_input: OptionButton
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
 const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit feedback and particle intensity.","stage":"Choose your stage atmosphere. Combine effects freely.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
@@ -609,6 +610,16 @@ func build_notes(items: VBoxContainer) -> void:
     add_control(trail,trail_style_input)
     preload("res://scripts/modal_input.gd").register(trail_style_input.get_popup())
     trail_style_input.item_selected.connect(func(index): game.change_trail_style("solid" if index==1 else "neon"))
+    var design=row(items,"Note design","SYNK mode: the painted disc, or a white-hot bar with a warm glow.")
+    note_design_input=OptionButton.new()
+    for key in game.SYNK_NOTE_DESIGNS: note_design_input.add_item(game.SYNK_NOTE_DESIGNS[key])
+    note_design_input.add_theme_font_size_override("font_size",21); note_design_input.get_popup().add_theme_font_size_override("font_size",21)
+    note_design_input.get_popup().add_theme_constant_override("v_separation",16)
+    note_design_input.add_theme_stylebox_override("normal",picker_style)
+    for state in ["focus","hover","pressed"]: note_design_input.add_theme_stylebox_override(state,focus)
+    add_control(design,note_design_input)
+    preload("res://scripts/modal_input.gd").register(note_design_input.get_popup())
+    note_design_input.item_selected.connect(func(index): game.change_synk_note_design(game.SYNK_NOTE_DESIGNS.keys()[index]))
     var thickness=row(items,"Note thickness","SYNK mode: give the note discs a solid edge. Applies from the next song.")
     note_thickness_input=OptionButton.new()
     for name in ["Flat","Slim","Medium","Chunky"]: note_thickness_input.add_item(name)
@@ -700,6 +711,7 @@ func refresh() -> void:
     # The Horizon floor has no rails.
     if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"
     if note_thickness_input: note_thickness_input.select(game.note_thickness)
+    if note_design_input: note_design_input.select(game.synk_note_design_index())
     for key in hit_style_buttons: hit_style_buttons[key].set_selected(key==game.hit_style)
     if hit_size_input: hit_size_input.sync_value(game.hit_size*100)
     for value in render_scale_buttons: render_scale_buttons[value].set_selected(is_equal_approx(value,game.render_scale()))

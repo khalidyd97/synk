@@ -268,6 +268,10 @@ var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
 const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust"}
 var synk_backdrop_style = "waves"
+# SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
+const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Glow bar"}
+var synk_note_design = "disc"
+func synk_note_design_index() -> int: return maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
 var curved_road = false
@@ -544,6 +548,8 @@ func _ready() -> void:
 	if not SYNK_HIGHWAY_DESIGNS.has(synk_highway_design): synk_highway_design="classic"
 	synk_backdrop_style=str(prefs.get_value("gameplay","synk_backdrop_style","waves"))
 	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="waves"
+	synk_note_design=str(prefs.get_value("gameplay","synk_note_design","disc"))
+	if not SYNK_NOTE_DESIGNS.has(synk_note_design): synk_note_design="disc"
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"
@@ -1417,6 +1423,12 @@ func change_synk_highway_design(kind: String) -> void:
 	synk_highway_design=kind if SYNK_HIGHWAY_DESIGNS.has(kind) else "classic"
 	prefs.set_value("gameplay","synk_highway_design",synk_highway_design); prefs.save("user://preferences.cfg")
 	if field and field.world: field.world.refresh_highway_look()
+	if settings_panel: settings_panel.refresh()
+
+func change_synk_note_design(kind: String) -> void:
+	synk_note_design=kind if SYNK_NOTE_DESIGNS.has(kind) else "disc"
+	prefs.set_value("gameplay","synk_note_design",synk_note_design); prefs.save("user://preferences.cfg")
+	field.world.clear_notes(); field.world.refresh_highway_look()
 	if settings_panel: settings_panel.refresh()
 
 func change_synk_backdrop(kind: String) -> void:
