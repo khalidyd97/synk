@@ -79,7 +79,7 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming){
     vec3 color=mix(bar_glow*1.1,face,body/max(alpha,0.001));
     return vec4(color,alpha);
 }
-// The Bar design's flick arrows: three chevrons above the bar, drawn as smooth round-ended
+// The Bar design's flick arrows: two chevrons above the bar, drawn as smooth round-ended
 // strokes (crisp at any size, unlike the painted frames), white-hot with the flick's glow
 // round them, bobbing upward together. In the square flick frame, in units of half the bar's
 // width, measured up from the bar's centre.
@@ -94,8 +94,8 @@ vec4 synk_bar_arrows(vec2 flat_uv, float coming){
     vec2 q=vec2(flat_uv.x-shape_box.x,shape_box.y-flat_uv.y)/shape_box.z;
     float bob=0.05*sin(synk_time*10.0);
     float core=0.0; float glow=0.0;
-    for(int i=0;i<3;i++){
-        float apex=0.62+0.27*float(i)+bob;
+    for(int i=0;i<2;i++){
+        float apex=0.66+0.3*float(i)+bob;
         float span=0.56-0.04*float(i);
         float d=chevron_dist(q,apex,span);
         float aa=max(fwidth(d),0.002);

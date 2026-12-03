@@ -15,6 +15,7 @@ uniform float seed = 0.0;
 // note's own arrows (the painted ones, or the Bar design's slimmer drawn ones).
 uniform float arrow_span = 0.66;
 uniform float arrow_width = 0.12;
+uniform int arrows = 3;   // how many chevrons are released: as many as the note shows
 
 float hash(float n) { return fract(sin(n * 127.1 + seed * 311.7) * 43758.5453); }
 
@@ -35,6 +36,7 @@ void fragment() {
 	light += exp(-pow(x / 0.03, 2.0)) * smoothstep(reach, reach * 0.4, y) * gone * gone * 0.8;
 	// The chevrons, each leaving a little after the one before and stopping a little lower.
 	for (int i = 0; i < 3; i++) {
+		if (i >= arrows) break;
 		float wait = float(i) * 0.13;
 		float k = clamp((age - wait) / (1.0 - wait), 0.0, 1.0);
 		if (k <= 0.0) continue;
