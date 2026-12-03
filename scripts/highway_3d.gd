@@ -1587,7 +1587,7 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
-const SYNK_THIN_LINE_WIDTH = .06   # the Glow bar design's hold line, as a share of the note's width
+const SYNK_THIN_LINE_WIDTH = .08   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
 const SYNK_BEAM_LEAD = 1.4
