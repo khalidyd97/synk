@@ -53,23 +53,29 @@ void fragment() {
 	float corner = length((at - vec2(side, 1.0)) * vec2(aspect * 0.8, 1.0));
 	col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy + 0.10 * react);
 
-	// Arc ribbons.
+	// Arc ribbons. Beside the classic highway they are mirrored on the two sides and lit along
+	// one stretch each. With the Horizon floor they run unbroken across the whole screen, from
+	// edge to edge, and pass behind the clear glass road.
+	bool across = horizon > 0.5;
+	float rx = across ? p.x + 2.0 : q.x;
+	float rside = across ? 0.0 : side;
+	if (across) push = flow;
 	for (int i = 0; i < RIBBONS; i++) {
 		float n = float(i) * 9.1 + 2.0;
-		float clock = synk_time * (0.10 + 0.06 * hash(n)) + hash(n + 1.0) * 40.0 + side * 5.3;
+		float clock = synk_time * (0.10 + 0.06 * hash(n)) + hash(n + 1.0) * 40.0 + rside * 5.3;
 		// The ribbon's path: a slow S-curve across the space beside the highway.
 		float base = 0.05 + 0.24 * hash(n + 2.0) + 0.04 * sin(clock * 0.8);   // kept to the upper part of the screen
 		float wave = 1.6 + 1.8 * hash(n + 3.0);
 		float sway = (0.10 + 0.08 * hash(n + 4.0)) * (1.0 + 0.30 * bass + 0.15 * slide * held);
-		float phase = q.x * wave + clock * 2.0 + push * wave;
-		float path = base + sway * sin(phase) + 0.035 * sin(q.x * wave * 2.6 - clock * 3.1 + push * wave * 2.6)
-			+ 0.012 * mids * sin(q.x * 13.0 - synk_time * 7.0 + hash(n) * 6.28)
-			+ 0.006 * react * sin(q.x * 17.0 - synk_time * 9.0 + hash(n) * 6.28);   // the held shimmer
+		float phase = rx * wave + clock * 2.0 + push * wave;
+		float path = base + sway * sin(phase) + 0.035 * sin(rx * wave * 2.6 - clock * 3.1 + push * wave * 2.6)
+			+ 0.012 * mids * sin(rx * 13.0 - synk_time * 7.0 + hash(n) * 6.28)
+			+ 0.006 * react * sin(rx * 17.0 - synk_time * 9.0 + hash(n) * 6.28);   // the held shimmer
 		float slope = sway * wave * cos(phase);
 		float d = (q.y - path) / sqrt(1.0 + slope * slope);   // distance from the ribbon
 		// It is lit along one stretch, which drifts out and back.
 		float reach = 0.55 + 0.35 * sin(clock * 1.4 + hash(n + 5.0) * 6.28);
-		float stretch = exp(-pow((q.x - reach) / (0.30 + 0.15 * hash(n + 6.0)), 2.0));
+		float stretch = across ? 1.0 : exp(-pow((q.x - reach) / (0.30 + 0.15 * hash(n + 6.0)), 2.0));
 		float life = pow(0.5 + 0.5 * sin(clock * 1.7 + hash(n + 7.0) * 6.28), 1.4);
 		float line = exp(-pow(d / (0.0028 * (1.0 + 0.9 * bass + 0.25 * react)), 2.0));
 		// The silk veil hangs off one side of the line and thins out.
