@@ -8,6 +8,7 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_dis
 //   - lines across the floor on every beat, passing beneath the notes toward the player
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
 //   - a straight line of light as the judgment line
+//   - a sheet of glass over the road: faint frost, two diagonal glints and bevelled edges
 #include "res://scripts/ssrg_warp.gdshaderinc"
 #include "res://scripts/synk_tone.gdshaderinc"
 uniform float lane_step = 1.0;          // world units between lane centres (highway_3d SSRG_STEP)
@@ -25,6 +26,7 @@ uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 const vec3 CORAL = vec3(1.0, 0.42, 0.24);
 const vec3 GOLD = vec3(1.0, 0.72, 0.33);
 const vec3 CREAM = vec3(1.0, 0.93, 0.82);
+const vec3 ICE = vec3(0.78, 0.84, 1.0);
 
 varying vec3 canvas;
 
@@ -49,6 +51,17 @@ void fragment() {
 	float reflect = exp(-pow(lane / (2.2 + 3.0 * far), 2.0)) * (0.05 + 0.30 * pow(far, 2.0));
 	col += CORAL * reflect;
 	col += CORAL * 0.035 * exp(-pow(side / 7.0, 2.0)) * smoothstep(1.15, 0.6, q);
+
+	// A sheet of glass between the two edges: a faint cool frost over the whole road, brighter
+	// at a glancing angle far away, with two soft diagonal glints of light across it and a
+	// bevelled rim just inside each edge.
+	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
+	col += ICE * glass * (0.045 + 0.06 * far * far);
+	float slant = lane * 0.16 + p * 2.6;
+	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.07 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.05;
+	col += CREAM * glass * glint * smoothstep(0.2, 0.55, q);
+	float bevel = exp(-pow((side - (edge - 0.22)) / 0.10, 2.0));
+	col += ICE * bevel * glass * 0.10;
 
 	// Lane lines between the thirteen lanes, fading out toward the sides and into the distance.
 	float edge_fade = exp(-pow(side / 5.4, 2.0));
