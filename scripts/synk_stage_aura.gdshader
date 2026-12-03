@@ -101,6 +101,8 @@ void fragment() {
 	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
 	// Horizon floor: no shadow under the glass road; the stage shows through it.
 	mask = max(mask, horizon);
+	// Horizon floor (trial): a plain black stage behind the glass road, no waves or glow.
+	if (horizon > 0.5) col = vec3(0.0);
 	ALBEDO = synk_turn(mix(vec3(0.0), col, mask), tone) * brightness;
 	ALPHA = 1.0;
 }
