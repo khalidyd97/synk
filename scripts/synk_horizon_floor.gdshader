@@ -7,7 +7,7 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_dis
 //   - lane lines that fade out toward the sides and into the distance, no rails
 //   - lines across the floor on every beat, passing beneath the notes toward the player
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
-//   - a straight line of light as the judgment line
+//   - a frosted glass judgment bar across the road, edged in light
 //   - a sheet of frosted glass over the road: mottled frost, two diagonal glints, bevelled edges
 #include "res://scripts/ssrg_warp.gdshaderinc"
 #include "res://scripts/synk_tone.gdshaderinc"
@@ -18,6 +18,7 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
                                         // the outer lanes' centres (6) by more than half a lane, so
                                         // lane 1 and 13 notes sit inside the road
+uniform float bar_half = 0.4;          // half the judgment bar's depth on the floor, in world units
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
@@ -93,19 +94,31 @@ void fragment() {
 	float bd = abs(fract(beat + 0.5) - 0.5);
 	float baa = max(fwidth(beat), 0.0005);
 	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / (edge + 0.3), 6.0));
-	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z, 0.0);
+	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z, -bar_half);
 
-	// The judgment line: a straight line of light (bow above 0 dips its ends toward the player).
+	// The judgment bar: a band of brighter frosted glass across the road, centred on the line
+	// notes are judged at. A bright cream edge along its far side, a thinner gold edge along its
+	// near side, and a soft coral glow through its middle that kicks on the beat. Its ends stop
+	// at the road's edges. (bow above 0 dips its ends toward the player.)
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
 	float dz = canvas.z - arc_z;
 	float zaa = max(fwidth(canvas.z), 0.0005);
-	float reach = smoothstep(edge + 1.1, edge + 0.1, side);
-	float arc_core = exp(-pow(dz / (zaa * 1.4), 2.0));
-	float arc_glow = exp(-pow(dz / (zaa * 16.0), 2.0));
-	col += CREAM * arc_core * 1.1 * reach;
-	col += CORAL * arc_glow * (0.35 + 0.25 * pulse) * reach;
-	// Beyond the line, toward the player, the floor falls away into the dark.
-	col *= mix(1.0, 0.35, smoothstep(0.0, 0.6, dz) * (1.0 - arc_core));
+	float reach = smoothstep(edge + 0.25, edge - 0.05, side);
+	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
+	float far_edge = exp(-pow((dz + bar_half) / (zaa * 1.4), 2.0)) * reach;
+	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
+	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
+	float halo = exp(-pow(dz / (bar_half * 3.0), 2.0)) * reach;
+	float bar_frost = frost_noise(vec2(lane * 2.2, dz * 9.0) + 11.0);
+	col *= mix(1.0, 0.45, inside_bar);   // the floor's lines show only faintly through the bar
+	col += ICE * inside_bar * (0.12 + 0.05 * bar_frost);
+	col += CORAL * inside_bar * (0.10 + 0.12 * pulse);
+	col += CORAL * middle * (0.22 + 0.25 * pulse);
+	col += CORAL * halo * 0.08;
+	col += CREAM * far_edge * 1.0;
+	col += GOLD * near_edge * 0.55;
+	// Beyond the bar, toward the player, the floor falls away into the dark.
+	col *= mix(1.0, 0.35, smoothstep(bar_half, bar_half + 0.6, dz) * (1.0 - near_edge));
 
 	ALBEDO = synk_turn(col, tone) * reveal;
 	ALPHA = 1.0;
