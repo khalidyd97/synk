@@ -4,8 +4,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 // SYNK mode's "Horizon floor" highway (ssrg_stage.gd): a solid black road running into a
 // sunset glow, in place of the rails and the judgment bar. Drawn on the flat stage canvas
 // under the notes, with the same projection and camera as the rest of the SKD stage:
-//   - lane lines that fade out toward the sides and into the distance, no rails
-//   - lines across the floor on every beat, passing beneath the notes toward the player
+//   - no grid: no lane lines and no beat lines across the floor
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
 //   - a judgment bar across the road, a touch brighter, edged in gold on the near side
 //   - a solid black road with no rails, lit only by two faint diagonal glints
@@ -67,19 +66,12 @@ void fragment() {
 	// toward the edges, so the surface has depth instead of a flat grey.
 	col += vec3(0.075) * glass * smoothstep(0.1, 1.0, q) * (1.0 - 0.6 * smoothstep(1.0, edge, side));
 
-	// Lane lines between the thirteen lanes, fading out toward the sides and into the distance.
-	float edge_fade = exp(-pow(side / 5.4, 2.0));
-	float boundary = abs(fract(lane) - 0.5);
+	// No grid: no lane lines between the lanes and no lines across on the beat, just the road.
 	float aa = max(fwidth(lane), 0.0005);
-	float lane_line = exp(-pow(boundary / (aa * 1.1), 2.0)) * step(side, 6.0);
-	col += GOLD * lane_line * 0.20 * edge_fade * smoothstep(0.0, 0.25, q) * smoothstep(1.2, 0.9, q);
 
-	// A line across the floor on every beat, travelling toward the player with the notes.
+	// Where each beat is on the road (the rails' sparks run with it).
 	float beat = beat_now + ahead * beats_per_second;
 	float bd = abs(fract(beat + 0.5) - 0.5);
-	float baa = max(fwidth(beat), 0.0005);
-	float beat_line = exp(-pow(bd / (baa * 1.2), 2.0)) * exp(-pow(side / (edge + 0.3), 6.0));
-	col += GOLD * beat_line * 0.13 * smoothstep(0.02, 0.3, q) * step(canvas.z - bar_center, -bar_half);
 
 	// A glow up the road toward the player: clear at the middle of the highway, building to its
 	// brightest at the bottom, brighter down the middle than at the sides, the lines showing through.
