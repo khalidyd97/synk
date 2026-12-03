@@ -54,7 +54,8 @@ void fragment(){
         // Pointing along its flight: mostly up, leaning out to its side.
         float lx = offset.x * cos(rot) + offset.y * sin(rot);
         float ly = -offset.x * sin(rot) + offset.y * cos(rot);
-        float shape = 1.0 - (abs(lx) / (scale * (lx > 0.0 ? 1.7 : .7)) + abs(ly) / (scale * .45));
+        // Slim shards: about half as wide as they were.
+        float shape = 1.0 - (abs(lx) / (scale * (lx > 0.0 ? 1.7 : .7)) + abs(ly) / (scale * .24));
         light = clamp(shape * 3.0, 0.0, 1.0) * alive * 1.2 + exp(-dist / (scale * 1.1)) * alive * .30;
     } else {
         light = exp(-pow(dist / (scale * .38), 2.0)) * alive * 1.3 + exp(-dist / (scale * .9)) * alive * .25;

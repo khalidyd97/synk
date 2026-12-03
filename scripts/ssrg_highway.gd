@@ -171,7 +171,7 @@ func take_flick_spark(parent: Node3D) -> Dictionary:
 		if is_instance_valid(spare.node): return spare
 	if flick_spark_mesh == null:
 		flick_spark_mesh = QuadMesh.new()
-		flick_spark_mesh.size = Vector2(0.38, FLICK_SPARK_MAX_LENGTH / 1.3) * world.FIT
+		flick_spark_mesh.size = Vector2(0.26, FLICK_SPARK_MAX_LENGTH / 1.3) * world.FIT   # slim streaks
 	var mat = ShaderMaterial.new(); mat.shader = FLICK_SPARK_SHADER; mat.render_priority = 9
 	var node = world.mesh_node(flick_spark_mesh, parent, mat)
 	node.visible = false
