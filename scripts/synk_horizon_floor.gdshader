@@ -18,7 +18,8 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
                                         // the outer lanes' centres (6) by more than half a lane, so
                                         // lane 1 and 13 notes sit inside the road
-uniform float bar_half = 0.4;          // half the judgment bar's depth on the floor, in world units
+uniform float bar_half = 0.85;         // half the judgment bar's depth on the floor, in world units: a
+                                        // little taller than a note at the line
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
