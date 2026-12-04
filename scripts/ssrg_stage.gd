@@ -12,7 +12,13 @@ var entrance_shadow: MeshInstance3D
 # SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
 # into a sunset glow, drawn in place of the rails and the judgment bar.
 var horizon_floor: MeshInstance3D
-const GLOW_BAR_JUDGMENT_HALF = .55   # the Horizon judgment bar's half depth with Glow bar notes
+# The Horizon judgment bar's half depth at 100% note size, per note design: measured on screen so
+# the bar is a little taller than the note (glow included) sitting on the line. (The Bar keeps
+# its roomier .55.) The whole bar scales with Note size, like the notes and their markers.
+const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98}
+func judgment_bar_half(world) -> float:
+	var design:String=world.game.synk_note_design if world.game.synk_mode() else "disc"
+	return float(JUDGMENT_BAR_HALF.get(design,1.08))*world.ssrg_art_scale()
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}
 const TRACK_REACH = 1500.0
@@ -317,8 +323,8 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("beat_now",beats)
 		floor_mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
 		floor_mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
-		# With Glow bar notes the judgment bar is only as tall as their bar-shaped hit marks.
-		floor_mat.set_shader_parameter("bar_half",GLOW_BAR_JUDGMENT_HALF if game.synk_drawn_note_design() else 0.88)
+		# The judgment bar covers the notes: as tall as the chosen design, at the chosen Note size.
+		floor_mat.set_shader_parameter("bar_half",judgment_bar_half(world))
 		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
