@@ -123,7 +123,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if kind!="special" and world.game.synk_mode() and not synk_frames.is_empty(): frames=synk_frames
 	h.frames=frames
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
-	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
+	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
 	if world.game.ssrg_playable_run and not sustain_entry.is_empty():x=sustain_finger_x(sustain_entry,world.game.pointers,x)
@@ -379,6 +379,8 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 		# It grows to its peak and plays back again, particles and all, so a slide reads as one
 		# flowing flash instead of a trail of bursts each spraying out on its own.
 		hits[hits.size()-1].pulse = true
+		# Sliding throws no shards: only the bloom follows the finger across the lanes.
+		hits[hits.size()-1].no_sparks = true
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -672,7 +674,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 			h.material.set_shader_parameter("core_alpha",0.0 if bloom_gone else 1.0)
 			var spark_t = float(h.spark_age)*SPARK_FPS/10.0
 			var spark_mat: ShaderMaterial = h.spark_material
-			h.spark_node.visible = spark_t < 1.0
+			h.spark_node.visible = spark_t < 1.0 and not h.get("no_sparks",false)
 			spark_mat.set_shader_parameter("t",spark_t)
 			for key in ["tint","recolor","opacity"]: spark_mat.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
