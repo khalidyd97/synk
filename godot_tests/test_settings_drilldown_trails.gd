@@ -62,7 +62,7 @@ func run() -> void:
     for joint in joints:
         check(joint.material_override.get_shader_parameter("desaturate")==1.0 and joint.material_override.get_shader_parameter("ghost_fade")<1,"Solid joints fade and gray with a missed note")
     g.set_mode("record"); g.arranging=true; g.song_time=5.1
-    var joint_offset=.95; var radius=w.TRAIL_HALF*.65*g.hold_trail_width*1.5
+    var joint_offset=.95; var radius=w.TRAIL_HALF*.65*w.TRAIL_THICKNESS*g.hold_trail_width*1.5
     var joint_edge=Vector3(w.lane_x(SynkChart.lane_at(slide,slide.time+joint_offset))+radius*.9,w.trail_height()+.015,(slide.time+joint_offset-g.song_time)*w.travel_speed())
     var touch=w.camera.unproject_position(joint_edge)/Vector2(g.field.viewport.size)
     check(g.arrange_note_distance(slide,touch)<.09,"Solid joint discs remain selectable across their full face")

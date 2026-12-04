@@ -35,7 +35,7 @@ func run() -> void:
 				var material=child.get_active_material(0)
 				if material.shader.resource_path.ends_with("solid_trail.gdshader"):
 					matched=true
-					assert(is_equal_approx(material.get_shader_parameter("ssrg_half_width"),116.0*.4*.5*scale*world.SSRG_UNIT),"Connectors scale with the pucks")
+					assert(is_equal_approx(material.get_shader_parameter("ssrg_half_width"),116.0*.4*.5*scale*world.SSRG_UNIT*world.TRAIL_THICKNESS),"Connectors scale with the pucks")
 					assert(not material.get_shader_parameter("joined_source"),"SKD renders each linked hold section independently")
 		assert(matched,"Hold connector material inspected")
 		holder.queue_free()

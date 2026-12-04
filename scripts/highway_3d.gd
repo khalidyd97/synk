@@ -15,6 +15,8 @@ const LANE_WIDTH = 62.71392*(9.75/512.0)
 const PAD_HALF_WIDTH = HIGHWAY_HALF_WIDTH
 const FRAME_HALF_WIDTH = HIGHWAY_HALF_WIDTH
 const TRAIL_HALF = .8*NOTE_SCALE
+# Every hold and slide trail (all styles and note designs) is drawn this much thicker.
+const TRAIL_THICKNESS = 1.15
 const TAIL_CAP_SIZE = .65
 # How far below the hit flash art its mirrored glow extends, as a fraction of the art height.
 # The glowing band of Hold_Note_Pink.png spans u .225 to .68; using exactly that slice keeps
@@ -1631,6 +1633,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
 	if recorder_slide: half_width = 116.0*.4*.5*SSRG_UNIT*game.note_size*1.05
+	half_width *= TRAIL_THICKNESS
 	var count = clampi(ceili(duration*96),32,1024)
 	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)

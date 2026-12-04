@@ -2458,7 +2458,7 @@ func arrange_note_distance(n: Dictionary, p: Vector2) -> float:
 
 	var centers = world.trail_centers(n, clampi(ceili(float(n.duration) * 32), 16, 256), true)
 	var sides = world.trail_sides(centers)
-	var half_width = world.TRAIL_HALF * 0.65
+	var half_width = world.TRAIL_HALF * 0.65 * world.TRAIL_THICKNESS
 	var pointer = p * viewport_size
 	for i in centers.size() - 1:
 		var a: Vector3 = centers[i] + origin; var b: Vector3 = centers[i + 1] + origin
