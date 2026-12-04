@@ -11,7 +11,10 @@ const float SYNK_LENS_HALF_H = 0.34;       // the lens at its widest, in the mid
 const float SYNK_BRACKET_HALF_H = 0.34;
 const float SYNK_BRACKET_STROKE = 0.075;   // half the brackets' stroke
 const float SYNK_SHARD_HALF_H = 0.48;
-const float SYNK_DISC_HALF_H = 0.46;     // the glow disc: a flat oval as wide as the bar
+// The glow disc: a true circle lying on the road, as wide as the bar. The note is drawn
+// SYNK_SHAPE_ASPECT (2.08) times as wide as tall, the same squash the painted disc has, so a
+// height of 0.8 against the bar's 0.8 x 2.08 half-width makes it exactly round on the road.
+const float SYNK_DISC_HALF_H = 0.8;
 float synk_segment(vec2 p, vec2 a, vec2 b){
     vec2 pa=p-a; vec2 ba=b-a;
     return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0));
@@ -48,8 +51,8 @@ float synk_design_sd(int design, vec2 a, float half_w, float k, float close){
         return d*sign(a.x*b.y+a.y*b.x-b.x*b.y);
     }
     if(design==5){
-        // Glow disc: the round note seen on the road, a flat oval (a close approximation of
-        // the distance to an ellipse).
+        // Glow disc: a circle on the road, seen in perspective (a close approximation of the
+        // distance to that ellipse).
         vec2 r=vec2(half_w,SYNK_DISC_HALF_H*k);
         float k0=length(a/r); float k1=length(a/(r*r));
         // It breaks down at the very middle: blend there into a plain scaled distance.
