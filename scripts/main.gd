@@ -904,8 +904,10 @@ func build_ui() -> void:
 	correct_zoom_label = label(record_tools, "1×", 0.228, 0.035, 0.288, 0.095, 18);correct_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var zoom_in = button(record_tools, "+", 0.291, 0.03, 0.341, 0.1, func(): change_correct_zoom(1), "tool")
 	correct_snap = bool(prefs.get_value("editor", "correct_snap", false))
+	grid_free = bool(prefs.get_value("editor", "grid_free", false))
+	if grid_free: correct_snap = false
 	correct_snap_button = button(record_tools, "", 0.355, 0.03, 0.455, 0.1, toggle_correct_snap, "tool")
-	correct_snap_button.tooltip_text = "Moved notes land on the recorder's grid"
+	correct_snap_button.tooltip_text = "Snap on: moved notes land on the grid. Snap off: slide points still follow the grid. Grid off: nothing snaps"
 	zoom_out.tooltip_text = "Zoom out: see more of the take";zoom_in.tooltip_text = "Zoom in: notes sit further apart, so moves are finer"
 	correct_zoom_controls = [zoom_caption, zoom_out, correct_zoom_label, zoom_in, correct_snap_button]
 	for node in correct_zoom_controls: node.visible = false
@@ -1688,11 +1690,20 @@ var record_lane_assist = false
 func change_record_lane_assist(on: bool) -> void:
 	record_lane_assist = on
 	prefs.set_value("editor", "lane_assist", on);prefs.save("user://preferences.cfg")
+# Grid off: nothing in correct mode snaps. Moved notes go exactly where they are dropped
+# (no pull to the grid or to other notes) and slide points take any time and any spot
+# between lanes, also on the SKD surface.
+var grid_free = false
 var correct_snap_button: Button
+# The snap button cycles Snap on -> Snap off -> Grid off.
 func toggle_correct_snap() -> void:
-	correct_snap = not correct_snap
-	prefs.set_value("editor", "correct_snap", correct_snap);prefs.save("user://preferences.cfg")
-	refresh_correct_zoom()
+	if correct_snap: correct_snap = false; grid_free = false
+	elif not grid_free: grid_free = true
+	else: grid_free = false; correct_snap = true
+	save_grid_choice()
+func save_grid_choice() -> void:
+	prefs.set_value("editor", "correct_snap", correct_snap);prefs.set_value("editor", "grid_free", grid_free);prefs.save("user://preferences.cfg")
+	refresh_correct_zoom();refresh_arrange_controls()
 func recorder_grid_step() -> float:
 	return 60.0 / maxf(1.0, float(chart_bpm())) / maxf(1.0, float(recorder.division))
 func snap_to_recorder_grid(at: float) -> float:
@@ -1748,7 +1759,7 @@ func nudge_arrange_note(steps: int, lanes: int) -> void:
 
 func refresh_correct_zoom() -> void:
 	if correct_zoom_label == null: return
-	if correct_snap_button: correct_snap_button.text = "SNAP: ON" if correct_snap else "SNAP: OFF";correct_snap_button.set_selected(correct_snap)
+	if correct_snap_button: correct_snap_button.text = "GRID: OFF" if grid_free else ("SNAP: ON" if correct_snap else "SNAP: OFF");correct_snap_button.set_selected(correct_snap)
 	correct_zoom_label.text = ("%d×" if is_equal_approx(correct_zoom, roundf(correct_zoom)) else "%.1f×") % correct_zoom
 	correct_zoom_controls[1].disabled = correct_zoom <= CORRECT_ZOOMS[0]
 	correct_zoom_controls[3].disabled = correct_zoom >= CORRECT_ZOOMS[-1]
@@ -3780,6 +3791,7 @@ func chart_empty_point() -> float:
 
 func snap_recorder_move(at: float, latest: float, moving: Dictionary = {}) -> float:
 	var result = clampf(at, 0, maxf(0, latest))
+	if grid_free: return result
 	var closest = 0.1
 
 	for source in [document.notes, capture.notes]:
@@ -3876,14 +3888,21 @@ var ready_point = -1.0
 # (whole lanes and sixteenth-note timing). Remembered between sessions.
 var slide_snap = "free"
 func cycle_slide_snap() -> void:
+	# The SKD surface has one grid: the button turns it on and off.
+	if uses_skd_recorder_surface():
+		grid_free = not grid_free
+		if grid_free: correct_snap = false
+		save_grid_choice();return
 	var order = ["free", "lanes", "beats"]
 	slide_snap = order[(order.find(slide_snap) + 1) % order.size()]
 	prefs.set_value("editor", "slide_snap", slide_snap);prefs.save("user://preferences.cfg")
 	refresh_arrange_controls()
 func snap_slide_lane(lane: float) -> float:
 	# SKD charts address discrete channels; fractional lanes are a SYNK-only authoring aid.
+	if grid_free: return clampf(lane, 0, SynkChart.MAX_LANE)
 	return clampf(roundf(lane) if uses_skd_recorder_surface() or slide_snap != "free" else snappedf(lane, 0.05), 0, SynkChart.MAX_LANE)
 func snap_slide_time(at: float) -> float:
+	if grid_free: return at
 	if not uses_skd_recorder_surface() and slide_snap != "beats": return at
 	# A source slide is a sequence of chart-tick nodes. Use the recorder's visible
 	# grid division so the authored connector and the displayed beat line are identical.

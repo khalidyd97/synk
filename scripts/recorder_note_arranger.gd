@@ -115,17 +115,16 @@ func _process(_delta: float) -> void :
 	var slide = note.kind == "slide"
 	var skd_nodes=game.uses_skd_recorder_surface()
 	plate.visible = expanded;inner_plate.visible = expanded
-	# On the SKD grid snapping is fixed, so there is nothing to choose.
-	snap_button.visible = expanded and not skd_nodes
+	# On the SKD surface the button turns its grid on and off.
+	snap_button.visible = expanded
 	for b in extra_buttons: b.visible = expanded
 	delete_point_button.visible = slide and expanded
 	delete_point_button.disabled = selected_point_index <= 0 or not writable
 	for operation in shape_buttons:
 		shape_buttons[operation].visible = slide and expanded and (not skd_nodes or operation=="straighten")
 		shape_buttons[operation].disabled = not writable or (note.path.size() <= 2 if operation == "smooth" else note.path.size() == 2)
-	snap_button.text = "SKD GRID" if skd_nodes else {"free": "SNAP · OFF", "lanes": "SNAP · LANES", "beats": "SNAP · BEATS"}[game.slide_snap]
-	snap_button.disabled=skd_nodes
-	snap_button.set_selected(skd_nodes or game.slide_snap != "free")
+	snap_button.text = "GRID · OFF" if game.grid_free else ("SKD GRID" if skd_nodes else {"free": "SNAP · OFF", "lanes": "SNAP · LANES", "beats": "SNAP · BEATS"}[game.slide_snap])
+	snap_button.set_selected(not game.grid_free and (skd_nodes or game.slide_snap != "free"))
 	# Curve: the selected bend point, or every bend when none is selected.
 	var inner = inner_points(note)
 	curve_button.visible = slide and expanded and not skd_nodes
