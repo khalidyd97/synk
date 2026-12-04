@@ -642,6 +642,7 @@ func _ready() -> void:
 	floating_text_input=preload("res://scripts/floating_text_input.gd").new()
 	floating_text_input.game=self; add_child(floating_text_input)
 	ensure_android_debug_flick_chart()
+	ensure_new_notes_demo_chart()
 	features.activate_song()
 	for scope in [settings_panel,studio,sync_helper,record_tools]: preload("res://scripts/interface_life.gd").mount(scope)
 	queue_song_metadata()
@@ -1569,6 +1570,30 @@ func ensure_android_debug_flick_chart() -> void:
 		prefs.set_value("charts","eclipse","lv30")
 		prefs.set_value("debug","flick_lv30_selected",true)
 		prefs.save("user://preferences.cfg")
+
+# A playable chart with every new note type (note_variants.gd), seeded once as an Eclipse
+# chart: Lv 29, or the highest free level when the player already has a Lv 29. A later
+# version of the demo replaces only its own file, never a chart the player made.
+const NEW_NOTES_DEMO_TITLE = "Eclipse · New Notes Demo"
+const NEW_NOTES_DEMO_VERSION = 1
+func ensure_new_notes_demo_chart(any_platform: bool = false) -> void:
+	if not any_platform and OS.get_name() not in ["Android","iOS"]: return
+	if int(prefs.get_value("debug","new_notes_demo_version",0))>=NEW_NOTES_DEMO_VERSION: return
+	var Levels=preload("res://scripts/chart_levels.gd")
+	var slot=""
+	for level in range(29,0,-1):
+		var path=Levels.chart_path("eclipse",Levels.key(level))
+		if not FileAccess.file_exists(path): slot=Levels.key(level); break
+		var raw=JSON.parse_string(FileAccess.get_file_as_string(path))
+		if raw is Dictionary and str(raw.get("title",""))==NEW_NOTES_DEMO_TITLE: slot=Levels.key(level); break
+	if slot.is_empty(): return
+	var settings={"bpm":128.0,"beat_offset":0.0,"verse2":-1.0,"bridge":-1.0,"bookmarks":[]}
+	var payload={"version":SynkChart.FORMAT_VERSION,"song_id":"eclipse","chart_name":slot,"title":NEW_NOTES_DEMO_TITLE,"bpm":128.0,"beat_offset":0.0,"chart_settings":settings,"notes":SynkVariantSamples.all_in_one().notes}
+	if SynkLibrary.atomic_write(Levels.chart_path("eclipse",slot),payload)!=OK: return
+	prefs.set_value("charts","eclipse",slot)
+	prefs.set_value("debug","new_notes_demo_version",NEW_NOTES_DEMO_VERSION)
+	prefs.set_value("debug","new_notes_demo_slot",slot)
+	prefs.save("user://preferences.cfg")
 
 func audio_time() -> float:
 	if audio.stream_paused:return maxf(0,audio.get_playback_position())

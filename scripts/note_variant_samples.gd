@@ -40,6 +40,22 @@ static func group(index: int) -> Dictionary:
 		4: return risk_and_reward()
 	return {}
 
+# All four groups back to back in one chart, every group starting on a beat of Eclipse's
+# 128 BPM demo track, with one bar of rest between groups.
+static func all_in_one() -> Dictionary:
+	var notes: Array = []; var captions: Array = []
+	var start_beat = 4.0
+	for index in range(1, 5):
+		var sample = group(index)
+		var shift = start_beat*BEAT - 3.0
+		for n in sample.notes:
+			var copy: Dictionary = n.duplicate(true); copy.time = float(copy.time) + shift; notes.append(copy)
+		for c in sample.captions:
+			var cap: Dictionary = c.duplicate(); cap.at = float(cap.at) + shift; captions.append(cap)
+		start_beat = ceilf((float(sample.end) + shift)/BEAT) + 2.0
+	notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
+	return {"name":"New notes demo","notes":notes,"captions":captions,"end":start_beat*BEAT}
+
 static func timing_twists() -> Dictionary:
 	var notes: Array = []; var captions: Array = []
 	var t = 3.0

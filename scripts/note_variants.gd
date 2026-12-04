@@ -266,6 +266,11 @@ func badge_distance(name: String, p: Vector2) -> float:
 	return 1.0
 
 # Adds a variant's marks to a freshly built note node and recolours its head.
+# A shader parameter the note never set reads as null: use the shader's default then.
+func shader_float(m: ShaderMaterial, name: String, fallback: float) -> float:
+	var value = m.get_shader_parameter(name)
+	return float(value) if value != null else fallback
+
 func decorate(world: Node, node: Node3D, note: Dictionary) -> void:
 	var kind = of(note)
 	if kind == "" or not world.uses_projected_highway(): return
@@ -282,8 +287,8 @@ func decorate(world: Node, node: Node3D, note: Dictionary) -> void:
 			if not m is ShaderMaterial or m.shader == null: continue
 			var code: String = m.shader.code
 			if code.contains("reference_note_body"):
-				m.set_shader_parameter("hue_shift", float(m.get_shader_parameter("hue_shift"))+delta)
-				m.set_shader_parameter("saturation_scale", float(m.get_shader_parameter("saturation_scale"))*saturation)
+				m.set_shader_parameter("hue_shift", shader_float(m, "hue_shift", 0.0)+delta)
+				m.set_shader_parameter("saturation_scale", shader_float(m, "saturation_scale", 1.0)*saturation)
 				m.set_shader_parameter("core_tint", tint)
 				m.set_shader_parameter("bar_glow", tint)
 				if child == head: parts.head_material = m
