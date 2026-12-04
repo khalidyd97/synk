@@ -53,27 +53,41 @@ uniform float wall = 0.0;
 uniform float wall_from_uv = 0.0;
 #include "res://scripts/synk_note_shape.gdshaderinc"
 const int WALL_STEPS = 8;
-// SYNK mode note design: 0 the painted art, 1 the Glow bar: a white-hot capsule across the
-// note's width with a halo of `bar_glow` around it, drawn here instead of the art. (A flick
-// gets its arrows drawn here too: synk_bar_arrows.)
+// SYNK mode note design: 0 the painted art; 1 Bar, 2 Lens, 3 Brackets, 4 Shard, drawn here
+// instead of the art (synk_note_designs), white-hot with a halo of `bar_glow` round them. (A
+// flick gets its arrows drawn here too: synk_bar_arrows.)
 uniform int note_design = 0;
 uniform vec3 bar_glow : source_color = vec3(1.0, 0.54, 0.16);
-vec4 synk_glow_bar(vec2 flat_uv, float coming){
+#include "res://scripts/synk_note_designs.gdshaderinc"
+vec4 synk_glow_bar(vec2 flat_uv, float coming, float close){
     vec2 p=(flat_uv-shape_box.xy)/shape_box.zw;
     // In units of the box's height: the note is SYNK_SHAPE_ASPECT times as wide as tall.
     vec2 a=vec2(abs(p.x)*SYNK_SHAPE_ASPECT,abs(p.y));
-    float half_h=0.264;   // 10% thicker than the first bars
     float half_w=0.8*SYNK_SHAPE_ASPECT;
-    float d=length(vec2(max(a.x-(half_w-half_h),0.0),a.y))-half_h;
+    float d=synk_design_sd(note_design,a,half_w,1.0,close);
     float aa=max(fwidth(d),0.002);
     float body=smoothstep(aa,-aa,d);
     // White-hot through the middle, the glow colour showing at its rim.
-    float depth=clamp(-d/half_h,0.0,1.0);
+    float depth=clamp(-d/synk_design_depth(note_design,1.0),0.0,1.0);
     vec3 face=mix(min(bar_glow*1.3+0.2,vec3(1.0)),vec3(1.0,0.98,0.94),smoothstep(0.05,0.55,depth));
-    // The halo follows the capsule's own outline: a tight bright glow and a wider soft one,
+    if(note_design==4){
+        // Shard: lit facets, the upper ones catching the light, a bright ridge along its length
+        // and down its middle, and a hot rim; gold far away, cream near the line.
+        float facet=p.y<0.0?(p.x<0.0?1.0:0.86):(p.x<0.0?0.66:0.54);
+        vec3 base=mix(min(bar_glow*1.25+0.1,vec3(1.0)),vec3(1.0,0.95,0.86),0.35+0.5*coming);
+        float ridge=exp(-pow(p.y/0.035,2.0))*0.55+exp(-pow(a.x/0.05,2.0))*0.3;
+        float rim=exp(-pow(d/0.035,2.0))*0.5;
+        face=min(base*facet+vec3(ridge+rim),vec3(1.0));
+    }
+    // The halo follows the design's own outline: a tight bright glow and a wider soft one,
     // both gone before the edges of the note's quad, so it never shows a box.
     float out_d=max(d,0.0);
     float halo=(0.6*exp(-pow(out_d/(0.12+0.04*coming),2.0))+0.28*exp(-pow(out_d/(0.26+0.06*coming),2.0)))*(0.6+0.4*coming);
+    if(note_design==3){
+        // Brackets: the frame fills with a warm light as it closes on the line.
+        float inside=smoothstep(0.01,-0.01,max(a.x-half_w+SYNK_BRACKET_STROKE,a.y-SYNK_BRACKET_HALF_H));
+        halo=max(halo,inside*close*close*0.5);
+    }
     halo*=smoothstep(1.03,0.9,abs(p.x))*smoothstep(1.17,1.0,abs(p.y));
     float alpha=max(body,halo*(1.0-body));
     vec3 color=mix(bar_glow*1.1,face,body/max(alpha,0.001));
@@ -162,9 +176,11 @@ void fragment(){
         // Near the line the note is never dimmed by the brightness setting.
         burn=coming;
     }
-    if(note_design==1){
+    if(note_design>=1){
         float coming=pow(clamp(1.0+centre_z/approach_span,0.0,1.0),1.6);
-        vec4 bar=synk_glow_bar(flat_uv,coming);
+        // Brackets close over the last stretch before the line.
+        float close=pow(clamp(1.0+centre_z/30.0,0.0,1.0),1.5);
+        vec4 bar=synk_glow_bar(flat_uv,coming,close);
         // A flick's arrows are drawn too, in place of its painted chevrons.
         if(shape_keep_above>0.5){
             vec4 up=synk_bar_arrows(flat_uv,coming);

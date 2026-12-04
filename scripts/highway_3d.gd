@@ -1344,7 +1344,7 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	# Note thickness: extra quad height under the art, as a share of the art's height.
 	# SYNK mode note design: 1 draws a glowing bar in place of the disc art (no side wall).
 	var design:int=game.synk_note_design_index() if skin=="synk" else 0
-	var wall=0.0 if tail or design==1 else synk_note_wall()
+	var wall=0.0 if tail or design>0 else synk_note_wall()
 	# SYNK mode adaptive colours: the gold art turned to this note type's colour.
 	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
@@ -1466,7 +1466,7 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 	var synk = game.synk_mode()
 	# The flick's disc is 623 px wide in its 768 px frame.
 	var design: int = game.synk_note_design_index() if synk else 0
-	var wall = 0.0 if design == 1 else synk_note_wall(768.0, 623.0)
+	var wall = 0.0 if design > 0 else synk_note_wall(768.0, 623.0)
 	var tone: Vector3 = synk_tone("flick") if synk else SYNK_PLAIN_TONE
 	var shape: int = game.synk_note_shape_index() if synk else 0
 	return shared("flick_frame|%s|%d|%s|%s|%s|%d|%d" % [projected, frame, synk, wall, tone, shape, design], func():
@@ -1622,7 +1622,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
 	if synk_beam: half_width = 212.0*.5*SYNK_BEAM_WIDTH*SSRG_UNIT*ssrg_art_scale()
 	# The Glow bar note design's holds and slides are a super thin line of light instead.
-	var thin_line=synk_beam and game.synk_note_design=="glow_bar"
+	var thin_line=synk_beam and game.synk_drawn_note_design()
 	if thin_line: half_width = 212.0*.5*SYNK_THIN_LINE_WIDTH*SSRG_UNIT*ssrg_art_scale()
 	# Recorder holds and slides share SSRG's look on the flat recorder highway: thin gold ribbon,
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
@@ -1826,7 +1826,7 @@ func use_synk_connector(cap: MeshInstance3D) -> void:
 		m.set_shader_parameter("artwork",preload("res://assets/synk_mode/connector.png")); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_note_design=="glow_bar" else SYNK_CONNECTOR_SCALE)
+	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else SYNK_CONNECTOR_SCALE)
 func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,recording: bool,half_width: float) -> void:
 	var offsets=solid_trail_offsets(note)
 	var material=shared("joint|%s" % trail_color(palette), func():

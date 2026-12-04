@@ -316,7 +316,7 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
 		floor_mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
 		# With Glow bar notes the judgment bar is only as tall as their bar-shaped hit marks.
-		floor_mat.set_shader_parameter("bar_half",GLOW_BAR_JUDGMENT_HALF if game.synk_note_design=="glow_bar" else 0.88)
+		floor_mat.set_shader_parameter("bar_half",GLOW_BAR_JUDGMENT_HALF if game.synk_drawn_note_design() else 0.88)
 		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
