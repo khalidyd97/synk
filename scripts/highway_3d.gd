@@ -1487,8 +1487,9 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 
 # Width of the square flick frame quad (the 636 px disc spans its 768 px frame).
 func flick_note_width() -> float:
-	var disc_width = 212.0 * SSRG_UNIT * ssrg_art_scale() if game.uses_ssrg_gameplay() else NOTE_WIDTH
-	return disc_width * game.gameplay_note_size() * 768.0 / 636.0
+	# ssrg_art_scale() already holds the note size setting; apply it once, like every other note.
+	var disc_width = 212.0 * SSRG_UNIT * ssrg_art_scale() if game.uses_ssrg_gameplay() else NOTE_WIDTH * game.gameplay_note_size()
+	return disc_width * 768.0 / 636.0
 
 func make_animated_flick(parent: Node3D, lane: float) -> void:
 	var size = game.gameplay_note_size()

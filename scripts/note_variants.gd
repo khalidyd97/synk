@@ -315,13 +315,13 @@ func decorate(world: Node, node: Node3D, note: Dictionary) -> void:
 		"shift":
 			for child in node.get_children(): child.visible = false
 			# As wide as the road (the projection scales it with the lanes).
-			var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()*game.gameplay_note_size()
+			var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()
 			var road = (world.note_x(float(SynkChart.MAX_LANE))-world.note_x(0.0))*.92
 			parts.band = add_badge(world, node, "shift", float(SynkChart.MAX_LANE)*.5, 0.0, road/base*.25, tint, Vector2.ZERO, Vector2(4.0,1.0))
 	node.set_meta("variant_parts", parts)
 
 func add_badge(world: Node, parent: Node3D, name: String, lane: float, offset: float, size: float, tint: Color, lift: Vector2 = Vector2.ZERO, aspect: Vector2 = Vector2.ONE) -> MeshInstance3D:
-	var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()*game.gameplay_note_size()
+	var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()
 	var quad = QuadMesh.new(); quad.size = Vector2(base*size*aspect.x, base*size*aspect.y)
 	var m = ShaderMaterial.new(); m.shader = preload("res://scripts/reference_note.gdshader")
 	m.set_shader_parameter("artwork", badge(name)); m.set_shader_parameter("approach_glow", false)
@@ -362,7 +362,7 @@ func animate(world: Node, node: Node3D, entry: Dictionary) -> void:
 		"dir":
 			var arrow: MeshInstance3D = parts.arrow
 			var lift: Vector2 = arrow.get_meta("variant_lift")
-			var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()*game.gameplay_note_size()
+			var base = 116.0*world.SSRG_UNIT*world.ssrg_art_scale()
 			var nudge = (.35+.18*sin(time*TAU*2.0))*base
 			arrow.position = Vector3(world.note_x(float(n.lane))+lift.x*nudge, .14+lift.y*nudge, 0.0)
 		"spin":
