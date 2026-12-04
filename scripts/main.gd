@@ -36,6 +36,7 @@ var mr: Node
 var beat_clock: Node
 var menu_music: AudioStreamPlayer
 var extras: Node
+var variants = SynkVariants.new()
 var practice: Node
 var practice_hud: Label
 var timing_label: Label
@@ -81,6 +82,7 @@ var visual_clock_ready = false
 var visual_clock_target = 0.0
 var live: Array = []
 var live_cursor = 0
+var variant_decor: Array = []
 var judgement_total_cache = 0
 var judgement_total_size = -1
 var pointers: Dictionary = {}
@@ -593,6 +595,7 @@ func _ready() -> void:
 	ui.add_child(chart_library); chart_library.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.move_child(chart_library,1)
 	extras=preload("res://scripts/gameplay_extras.gd").new(); extras.game=self; add_child(extras)
+	variants.game=self
 	settings_panel=Control.new(); settings_panel.set_script(load("res://scripts/settings_screen.gd")); settings_panel.game=self; settings_panel.theme=preload("res://scripts/game_theme.gd").arcade()
 	# Its own layer, above every screen and the pause card, so it opens from anywhere.
 	settings_layer=CanvasLayer.new(); settings_layer.name="SettingsOverlay"; settings_layer.layer=1005; add_child(settings_layer)
@@ -1796,8 +1799,10 @@ func first_live_index() -> int:
 
 func total_judgements() -> int:
 	if judgement_total_size!=live.size():
-		judgement_total_cache=live.size()
+		judgement_total_cache=0
 		for entry in live:
+			if SynkVariants.counted(entry.note): judgement_total_cache+=1
+			else: continue
 			if entry.note.kind=="hold" or (ssrg_playable_run and entry.note.kind=="slide"): judgement_total_cache+=1
 			judgement_total_cache+=entry.note.get("checkpoints",[]).size()
 		judgement_total_size=live.size()
@@ -1930,7 +1935,11 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 		if last_section!="bridge" and play_finish_time<length():
 			play_finish_time=minf(length(),play_finish_time+SECTION_FADE_OUT)
 			section_fade_out_start=play_finish_time-SECTION_FADE_OUT
-	for n in sorted: live.append({"note":n,"started":false,"done":false,"pointer":-999,"error":0.0,"key":"play"+str(live.size())})
+	variants.reset(); variant_decor.clear()
+	for n in sorted:
+		# Chart-only markers (a lane-shift warning) are drawn but never judged.
+		if n.get("decor",false): variant_decor.append({"note":n,"started":false,"done":false,"pointer":-999,"error":0.0,"key":"decor"+str(variant_decor.size())}); continue
+		live.append({"note":n,"started":false,"done":false,"pointer":-999,"error":0.0,"key":"play"+str(live.size())})
 	total_judgements()
 	# Keep chart/audio timestamps intact. After the hidden countdown, advance
 	# through a silent approach so even a note at time zero travels in fully.
@@ -2568,6 +2577,7 @@ func _process(delta: float) -> void:
 	if mode!="paused": combo_pulse=maxf(0,combo_pulse-delta*4.0)
 	if mode!="paused": rank_pulse=maxf(0,rank_pulse-delta*3.5)
 	resume_grace=maxf(0,resume_grace-delta)
+	if mode=="play": variants.process()
 	if finishing: advance_finish(delta)
 	elif mode in ["play","record"] and not arranging:
 		if mode=="play" and (stage_intro.running() or field.world.prebuilding):
@@ -2975,8 +2985,10 @@ func update_autoplay() -> void:
 				else: field.world.spawn_hit(SynkChart.lane_at(n,song_time),"slide",0,entry)
 			elif n.kind in ["tap","flick"]: judge(entry,0.0)
 		if entry.started and not entry.done:
-			if ssrg_playable_run and n.kind in ["hold","slide"]:update_ssrg_held_ticks(entry)
-			process_checkpoints(entry,0.0,true)
+			if SynkVariants.own_sustain(n): variants.autoplay(entry)
+			else:
+				if ssrg_playable_run and n.kind in ["hold","slide"]:update_ssrg_held_ticks(entry)
+				process_checkpoints(entry,0.0,true)
 		if entry.started and not entry.done and song_time>=float(n.time)+float(n.duration):
 			judge(entry,0.0)
 
@@ -3006,10 +3018,12 @@ func prepare_ssrg_input() -> void:
 		var entry:Dictionary=live[i]
 		if float(entry.note.time)>song_time+SsrgRules.HEAD_WINDOW:break
 		if entry.done:continue
-		var sustain=bool(entry.started) and entry.note.kind in ["hold","slide"]
+		var sustain=bool(entry.started) and entry.note.kind in ["hold","slide"] and SynkVariants.of(entry.note)!="pulse"
+		if bool(entry.started) and SynkVariants.of(entry.note)=="pulse" and variants.next_pulse_tick(entry).is_empty():continue
 		var contact_owner=ssrg_sustain_owner(entry) if sustain else int(entry.pointer)
 		if sustain and pointers.has(contact_owner):pointers[contact_owner].ssrg_sustain_active=true
 		var next=SsrgSustain.next_node(entry.note,int(entry.get("checks_done",0))) if sustain else {"time":float(entry.note.time),"is_end":false}
+		if bool(entry.started) and SynkVariants.of(entry.note)=="pulse":next={"time":float(variants.next_pulse_tick(entry).time),"is_end":false}
 		if not sustain and absf(song_time-float(next.time))>SsrgRules.HEAD_WINDOW:
 			var pending_press=false
 			for touch in pointers.values():
@@ -3130,6 +3144,8 @@ func process_ssrg_press_events() -> void:
 		touch.ssrg_head_consumed=true
 		var channel=int(touch.get("ssrg_channel",-1))
 		if channel<0:continue
+		# A pulse hold on this channel takes the press as its next tick.
+		if variants.take_pulse_press(channel,float(press.at),int(press.id)):ssrg_touch_router.consume(channel);continue
 		var best:Dictionary={};var best_error=INF
 		for i in range(first_live_index(),live.size()):
 			var entry:Dictionary=live[i]
@@ -3220,7 +3236,7 @@ func update_game() -> void:
 		var n: Dictionary=entry.note
 		if not entry.started:
 			# Chains and sweeps: a finger that is down and swiping takes this flick without a new press.
-			if n.kind=="flick" and not auto_play and song_time>=float(n.time)-FLICK_SWEEP_EARLY and song_time<=float(n.time)+hit_good_window("flick"):
+			if n.kind=="flick" and not n.has("flick_dir") and not auto_play and song_time>=float(n.time)-FLICK_SWEEP_EARLY and song_time<=float(n.time)+hit_good_window("flick"):
 				var sweeper=flick_sweeper(n)
 				if sweeper>=0:
 					entry.started=true;entry.pointer=sweeper;entry.error=absf(song_time-float(n.time));entry.timing_error=song_time-float(n.time)
@@ -3249,6 +3265,7 @@ func update_game() -> void:
 				count_unstarted_tail(entry)
 			continue
 		if entry.pointer==-999 and resume_grace>0: continue
+		if variants.update_started(entry): continue
 		if ssrg_playable_run and n.kind in ["hold","slide"]:
 			advance_ssrg_sustain(entry);continue
 		if not pointers.has(entry.pointer):
@@ -3267,6 +3284,11 @@ func update_game() -> void:
 			var swiped: bool = up>=FLICK_DISTANCE and up>absf(displacement.x)*FLICK_SLOPE
 			# A quick flick often leaves the screen before it has gone far: going clearly up is enough.
 			if not swiped and lifted: swiped = up>=FLICK_LIFT_DISTANCE and up>absf(displacement.x)*FLICK_LIFT_SLOPE
+			# Directional flicks go their arrow's way instead.
+			if n.has("flick_dir"): swiped = SynkVariants.flick_swiped(displacement,str(n.flick_dir),lifted)
+			# ... and a clear swipe the wrong way is a miss.
+			if n.has("flick_dir") and not swiped and displacement.length()>=FLICK_DISTANCE*1.5:
+				judge(entry,-1); continue
 			if swiped:
 				# The next flick needs a stroke of its own.
 				p.flick_mark={"at":p.position,"time":song_time}
@@ -3301,6 +3323,7 @@ func update_game() -> void:
 			else:touch.ssrg_phase=2;touch.ssrg_pending_begin=false
 
 func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: String = "",effects:bool = true) -> void:
+	if variants.judge_bonus(entry,error): return
 	var grade=source_grade if not source_grade.is_empty() else (SsrgRules.grade(error) if ssrg_playable_run else ("MISS" if error<0 else ("PERFECT" if error<=extras.perfect_window() else ("GREAT" if error<=extras.great_window() else "GOOD"))))
 	if grade=="MISS": error=-1
 	if OS.is_debug_build() and ssrg_playable_run and error<0 and entry.note.kind=="slide":
@@ -3351,6 +3374,7 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 		if stage_intro and stage_intro.play_cover:stage_intro.play_cover.on_note_hit(judgement)
 	if ssrg_playable_run and ssrg_presentation and (effects or judgement!="MISS"):ssrg_presentation.judged(judgement,entry.note)
 	if effects and extras: extras.on_judged(entry,judgement,combo)
+	variants.after_judged(entry,judgement)
 	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active:ssrg_game_over()
 
 func ssrg_game_over() -> void:

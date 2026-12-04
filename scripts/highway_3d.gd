@@ -1510,10 +1510,12 @@ func make_animated_flick(parent: Node3D, lane: float) -> void:
 
 func make_flick(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	# SSRG special item notes swap their head artwork, so they keep the static puck.
-	if not recording and not game.uses_recorder_colors() and not note.has("ssrg_special"):
+	if not recording and not game.uses_recorder_colors() and not note.has("ssrg_special") and not note.has("flick_dir"):
 		make_animated_flick(parent, float(note.lane))
 		return
 	make_cap(parent,float(note.lane),0,palette,recording and game.uses_skd_recorder_surface())
+	# A directional flick draws its own arrow (note_variants).
+	if note.has("flick_dir") and not recording: return
 	# Flicks are up-only. A single compact chevron sits directly on the road plane
 	# over the puck, preserving the highway perspective with no upright geometry.
 	var highway_forward=Vector3.FORWARD
@@ -1912,6 +1914,7 @@ func build_note_node(key: String, note: Dictionary, recording = false) -> void:
 		var mat=own_material(head)
 		mat.set_meta("ssrg_special",int(note.ssrg_special));mat.set_meta("ssrg_item",int(note.get("ssrg_item",0)))
 		mat.set_shader_parameter("artwork",game.ssrg_presentation.special_art(int(note.ssrg_special),int(note.get("ssrg_item",0)),0.0))
+	if note.has("variant") and not recording: game.variants.decorate(self,node,note)
 	var lines: Array = []
 	if recording: lines = make_alignment_lines(node,note,palette)
 	var signature = (hash(note) if recording or game.mode=="record" else 0)^hash([game.note_speed,game.ssrg_speed_setting() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
@@ -1921,7 +1924,7 @@ func build_note_node(key: String, note: Dictionary, recording = false) -> void:
 				child.extra_cull_margin=TRACK_LENGTH+SSRG_STAGE_DISTANCE
 				# Native batch order: heads 20,000,000-100*Id; lines
 				# 10,000,000-100*Id. Farther notes draw first on this flat canvas.
-				child.sorting_offset=-ssrg_note_order(note,float(child.get_meta("checkpoint_offset",0.0)))
+				child.sorting_offset=-ssrg_note_order(note,float(child.get_meta("checkpoint_offset",0.0)))+(.5 if child.has_meta("variant_mark") else 0.0)
 	var own_materials: Array = []
 	for ref in animated_materials.slice(first_material):
 		var m = ref.get_ref()
@@ -2254,6 +2257,7 @@ func _process(delta: float) -> void:
 			if not game.live[i].done:
 				var held = game.live[i].started and game.live[i].note.kind in ["hold","slide"]
 				sync_note(game.live[i].key,game.live[i].note,visible_keys,false,-1.0,held)
+				animate_variant(game.live[i],visible_keys)
 				if game.live[i].started and game.live[i].note.kind=="slide" and not game.uses_ssrg_gameplay():
 					var lane = SynkChart.lane_at(game.live[i].note,render_time())
 					var beam = active_beams[clampi(roundi(lane),0,SynkChart.MAX_LANE)]
@@ -2263,12 +2267,18 @@ func _process(delta: float) -> void:
 					beam.get_child(0).material_override.set_shader_parameter("opacity",.45+pulse*.3)
 			elif finishing_sustain(game.live[i]):
 				sync_note(game.live[i].key,game.live[i].note,visible_keys,false,-1.0,true)
+				animate_variant(game.live[i],visible_keys)
 			elif game.live[i].note.kind in ["hold","slide"] and game.live[i].has("missed_at"):
 				# A missed hold or slide turns gray and keeps travelling down the highway until it leaves.
 				var key: String=game.live[i].key
 				sync_note(key,game.live[i].note,visible_keys)
 				if notes.has(key) and visible_keys.has(key):
 					fade_missed_slide(key,maxf(0,game.song_time-float(game.live[i].missed_at)),false)
+		# Chart-only markers (a lane-shift warning band) ride the highway too.
+		for entry in game.variant_decor:
+			if float(entry.note.time)>render_time()+game.note_travel_seconds(): break
+			sync_note(entry.key,entry.note,visible_keys)
+			animate_variant(entry,visible_keys)
 	animate_ssrg_notes()
 	if game.mode=="record" or (game.mode=="paused" and game.paused_mode=="record"):
 		if game.overdub:
@@ -2288,6 +2298,10 @@ func _process(delta: float) -> void:
 		if notes[key].get("prebuilt", false): notes[key].node.visible = false
 		else: notes[key].node.queue_free(); notes.erase(key)
 	shown_keys = visible_keys
+
+func animate_variant(entry: Dictionary, visible_keys: Dictionary) -> void:
+	if not entry.note.has("variant") or not visible_keys.has(entry.key) or not notes.has(entry.key): return
+	game.variants.animate(self,notes[entry.key].node,entry)
 
 # A stationary touch emits no drag events. Advance its visual tail using the song
 # clock, without changing captured notes, gesture classification or saved timing.
