@@ -644,7 +644,7 @@ func element_color(key: String,fallback: Color) -> Color:
 const SYNK_MODE_HOLD = Color("ff7a2e")
 func trail_color(palette: int) -> Color:
 	if game.old_ssrg_ui() and palette in [1,3]: return Color("edb65c")
-	if game.synk_mode() and palette in [1,3]: return synk_toned("hold",SYNK_MODE_HOLD)
+	if game.synk_art() and palette in [1,3]: return synk_toned("hold",SYNK_MODE_HOLD)
 	if source_long_visuals() and palette in [1,3]: return Color("f9d568")
 	if palette in [1,3] and game.uses_recorder_colors(): return Color("f9d568")
 	return element_color("slide_trail" if palette==3 else "hold_trail",colors[palette])
@@ -1395,7 +1395,7 @@ func synk_bar_glow(palette: int) -> Color:
 # SYNK mode's note thickness setting, as wall depth in px of the 212 px wide disc art.
 const SYNK_NOTE_WALL_PX = [0.0, 7.5, 13.5, 21.0]
 func synk_note_wall(art_height: float = 116.0, art_disc_width: float = 212.0) -> float:
-	if not game.synk_mode(): return 0.0
+	if not game.synk_art(): return 0.0
 	return SYNK_NOTE_WALL_PX[clampi(game.note_thickness,0,3)]*art_disc_width/212.0/art_height
 
 func ssrg_cap_artwork(palette: int, tail: bool, phase: float, skin: String) -> Texture2D:
@@ -1456,14 +1456,14 @@ const SYNK_FLICK_FRAMES = [
 	preload("res://assets/synk_mode/flick6.png"),
 ]
 func flick_frames() -> Array:
-	return SYNK_FLICK_FRAMES if game.synk_mode() else FLICK_FRAMES
+	return SYNK_FLICK_FRAMES if game.synk_art() else FLICK_FRAMES
 
 # 10 steps make one full up-and-down bounce, so this is about 1.6 bounces a second.
 const FLICK_LOOP_STEPS_PER_SECOND = 16.0
 
 func flick_frame_material(frame: int) -> ShaderMaterial:
 	var projected = uses_projected_highway()
-	var synk = game.synk_mode()
+	var synk = game.synk_art()
 	# The flick's disc is 623 px wide in its 768 px frame.
 	var design: int = game.synk_note_design_index() if synk else 0
 	var wall = 0.0 if design > 0 else synk_note_wall(768.0, 623.0)
@@ -2069,7 +2069,7 @@ func update_finger_beams(delta: float = 0.0) -> void:
 			beam.material_override.set_shader_parameter("release_alpha",alpha)
 			for parameter in ["tint","intensity"]: beam.material_override.set_shader_parameter(parameter,ssrg_finger_beam_material.get_shader_parameter(parameter))
 			# SYNK mode: an amber glow on the road under the finger, in place of the column.
-			var synk=game.synk_mode()
+			var synk=game.synk_art()
 			if synk: beam.material_override.set_shader_parameter("tint",element_color("beams",SYNK_BEAM_COLOR))
 			beam.material_override.set_shader_parameter("synk_glow",synk)
 			if synk:

@@ -167,10 +167,10 @@ func toggle_recorder_skd_view() -> void:
 	update_recorder_skd_button()
 	arrange_touches.clear()
 	refresh_correct_view(); update_recorder_focus()
-	judgement = "SKD VIEW" if recorder_skd_view else "CLASSIC VIEW"; flash = 1
+	judgement = "STAGE VIEW" if recorder_skd_view else "CLASSIC VIEW"; flash = 1
 var recorder_skd_button: Button
 func update_recorder_skd_button() -> void:
-	if recorder_skd_button: recorder_skd_button.text = "SKD view: " + ("on" if recorder_skd_view else "off"); recorder_skd_button.set_selected(recorder_skd_view)
+	if recorder_skd_button: recorder_skd_button.text = "Stage view: " + ("on" if recorder_skd_view else "off"); recorder_skd_button.set_selected(recorder_skd_view)
 # Correct mode keeps the recording view exactly; the even, tapered spacing is retired.
 func uses_even_correct_view() -> bool:
 	return false
@@ -183,9 +183,14 @@ func old_ssrg_ui() -> bool:
 # The stage art (rails, judgment bar, lane markers): SYNK mode in play, and in the recorder
 # too when SYNK mode is the chosen highway, so the track looks the same while charting.
 func synk_stage() -> bool:
-	return synk_mode() or (highway_style=="synk" and uses_skd_recorder_surface())
+	return synk_art()
 func synk_mode() -> bool:
 	return uses_ssrg_gameplay() and highway_style=="synk"
+# Which art the stage, notes and effects wear: SYNK mode's own in SYNK mode play, and always
+# in the recorder, which shows no SKD artwork (rails, judgment bar, lane guides, note pucks,
+# hit flashes, lasers). The recorder's logic (its grid, channels and timing) is unchanged.
+func synk_art() -> bool:
+	return synk_mode() or uses_skd_recorder_surface()
 # Which artwork the SSRG stage draws: "synk", "old" (the 2014 UI) or "" (the stock SSRG art).
 func ssrg_skin() -> String:
 	return "synk" if synk_mode() else ("old" if old_ssrg_ui() else "")
@@ -193,7 +198,7 @@ func ssrg_skin() -> String:
 # SYNK mode is the chosen highway style.
 # The recorder's ghosts of the existing chart wear SYNK mode's notes too.
 func note_skin() -> String:
-	return "synk" if highway_style=="synk" and uses_recorder_colors() else ssrg_skin()
+	return "synk" if uses_recorder_colors() else ssrg_skin()
 func change_old_ssrg_ui(on: bool) -> void:
 	prefs.set_value("highway","old_ssrg_ui",on);prefs.save("user://preferences.cfg")
 	if field and field.world:

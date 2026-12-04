@@ -17,7 +17,7 @@ var horizon_floor: MeshInstance3D
 # its roomier .55.) The whole bar scales with Note size, like the notes and their markers.
 const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98}
 func judgment_bar_half(world) -> float:
-	var design:String=world.game.synk_note_design if world.game.synk_mode() else "disc"
+	var design:String=world.game.synk_note_design if world.game.synk_art() else "disc"
 	return float(JUDGMENT_BAR_HALF.get(design,1.08))*world.ssrg_art_scale()
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}

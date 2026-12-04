@@ -120,7 +120,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
-	if kind!="special" and world.game.synk_mode() and not synk_frames.is_empty(): frames=synk_frames
+	if kind!="special" and world.game.synk_art() and not synk_frames.is_empty(): frames=synk_frames
 	h.frames=frames
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
@@ -145,7 +145,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("seed", randf() * 100.0)
 		h.material.set_shader_parameter("particles", world.game.features.effect("Particles"))
 	# Hit effects page: size, and an optional colour over the source art.
-	h.node.scale = Vector3.ONE * world.game.hit_size * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if world.game.synk_mode() else 1.0)
+	h.node.scale = Vector3.ONE * world.game.hit_size * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if world.game.synk_art() else 1.0)
 	h.node.rotation = world.camera.rotation
 	if h.style == "ssrg":
 		# A colour picked on the Hit effects page wins; by default each flash takes its note's
@@ -182,7 +182,7 @@ func return_flick_spark(spark: Dictionary) -> void:
 	flick_spark_pool.append({"node": spark.node, "material": spark.material})
 
 func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
-	if world.game.synk_mode():
+	if world.game.synk_art():
 		spawn_flick_rise(x, flash_scale); return
 	var up = world.camera.basis.y.normalized()
 	var sidev = world.camera.basis.x.normalized()
@@ -387,7 +387,7 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 # travel left-to-right; two travels right-to-left. These have no gameplay entry.
 func update_countdown_sweep(remaining:float) -> void:
 	# SYNK mode counts down on a quiet highway: no flashes sweep the lanes.
-	if remaining<=0.0 or world.game.synk_mode():
+	if remaining<=0.0 or world.game.synk_art():
 		countdown_sweep_number=-1
 		countdown_sweep_step=-1
 		return
@@ -486,7 +486,7 @@ const SSRG_NOTE_COLORS = {"tap": Color("19acf5"), "hold": Color("ebb521"), "slid
 const SYNK_NOTE_COLORS = {"tap": Color("ffb43c"), "hold": Color("ff7a2e"), "slide": Color("ff7a2e"), "flick": Color("ffe9c0")}
 func hit_tint(kind: String) -> Color:
 	if world.game.hit_color != "": return Color.from_string(world.game.hit_color, Color.WHITE)
-	if world.game.synk_mode(): return world.synk_toned("hold" if kind in ["hold","slide"] else ("flick" if kind=="flick" else "tap"), SYNK_NOTE_COLORS.get(kind, SYNK_NOTE_COLORS.tap))
+	if world.game.synk_art(): return world.synk_toned("hold" if kind in ["hold","slide"] else ("flick" if kind=="flick" else "tap"), SYNK_NOTE_COLORS.get(kind, SYNK_NOTE_COLORS.tap))
 	if world.game.uses_ssrg_gameplay(): return SSRG_NOTE_COLORS.get(kind, SSRG_NOTE_COLORS.tap)
 	return world.element_color(NOTE_HIT_KEYS.get(kind, "tap"), LUMEN_COLORS.get(kind, LUMEN_COLORS.tap))
 
@@ -585,7 +585,7 @@ func _process(delta: float) -> void:
 	var weights=presentation.weights if using_state else [1.0,0.0,0.0,0.0]
 	var custom=world.custom_color("lasers")
 	# SYNK mode drops SSRG's stage effects (lasers, fever art); its own backdrop replaces them.
-	var synk=game.synk_mode()
+	var synk=game.synk_art()
 	for index in background_bank.size():
 		var background=background_bank[index]
 		background.intensity=0.0 if synk else game.features.effect("Lasers")*float(weights[index])

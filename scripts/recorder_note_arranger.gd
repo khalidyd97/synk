@@ -123,7 +123,7 @@ func _process(_delta: float) -> void :
 	for operation in shape_buttons:
 		shape_buttons[operation].visible = slide and expanded and (not skd_nodes or operation=="straighten")
 		shape_buttons[operation].disabled = not writable or (note.path.size() <= 2 if operation == "smooth" else note.path.size() == 2)
-	snap_button.text = "GRID · OFF" if game.grid_free else ("SKD GRID" if skd_nodes else {"free": "SNAP · OFF", "lanes": "SNAP · LANES", "beats": "SNAP · BEATS"}[game.slide_snap])
+	snap_button.text = "GRID · OFF" if game.grid_free else ("GRID · ON" if skd_nodes else {"free": "SNAP · OFF", "lanes": "SNAP · LANES", "beats": "SNAP · BEATS"}[game.slide_snap])
 	snap_button.set_selected(not game.grid_free and (skd_nodes or game.slide_snap != "free"))
 	# Curve: the selected bend point, or every bend when none is selected.
 	var inner = inner_points(note)
