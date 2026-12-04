@@ -243,6 +243,8 @@ func update(world: Node3D) -> void :
 		var receptor: MeshInstance3D = receptors[slot]
 		receptor.position.x = world.note_x(target.lane)*world.width_at(1.0)
 		receptor.rotation = world.camera.rotation
+		# The lane markers grow and shrink with the notes (Note size), so notes still land in them.
+		receptor.scale = Vector3.ONE*world.ssrg_art_scale()
 		receptor.material_override.set_shader_parameter("progress", target.progress)
 		receptor.show()
 
@@ -270,7 +272,7 @@ func update_touch_feedback(world:Node3D) -> void:
 		mark.position=Vector3(world.note_x(SynkChart.lane_at(entry.note,game.song_time))*world.width_at(1.0),.25,0)
 		mark.rotation=world.camera.rotation
 		var pop=clampf(age/.22,0.0,1.0) if contact else 0.0
-		mark.scale=Vector3.ONE*(1.0+pop*.18)
+		mark.scale=Vector3.ONE*(1.0+pop*.18)*world.ssrg_art_scale()
 		mark.material_override.set_shader_parameter("tint",Color("70edff") if contact else Color("ffc76b"))
 		mark.material_override.set_shader_parameter("progress",intensity*((1.0-pop) if contact else .45))
 		mark.visible=intensity>0

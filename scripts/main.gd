@@ -230,7 +230,9 @@ const SSRG_NOTE_SCALES = [1.0, .9, .8]
 func ssrg_note_scale_index() -> int:
 	return clampi(int(prefs.get_value("ssrg","note_scale_index",0)),0,SSRG_NOTE_SCALES.size()-1)
 func ssrg_note_scale() -> float: return SSRG_NOTE_SCALES[ssrg_note_scale_index()]
-func gameplay_note_size() -> float: return ssrg_note_scale() if ssrg_playable_run else note_size
+# Imported SSRG runs use their pack's own note-size option; SYNK songs (forced SSRG runs) and
+# everything else follow Settings > Visuals > Note size.
+func gameplay_note_size() -> float: return ssrg_note_scale() if ssrg_playable_run and not ssrg_forced_run else note_size
 
 func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
 	var ui_point=Vector2(point.x/field.world.SSRG_UNIT,-point.z/field.world.SSRG_UNIT-234.0)
