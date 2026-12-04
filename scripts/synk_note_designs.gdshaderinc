@@ -1,5 +1,5 @@
 // SYNK mode note designs drawn by shader in place of the disc art (Settings > Visuals > Notes):
-// 1 Bar, 2 Lens, 3 Brackets, 4 Shard. Shared by the notes (reference_note_body) and their hit
+// 1 Bar, 2 Lens, 3 Brackets, 4 Shard, 5 Glow disc. Shared by the notes (reference_note_body) and their hit
 // marks (ssrg_receptor), so a note lands exactly in its mark.
 //
 // synk_design_sd: signed distance to a design's outline, negative inside. `a` is the folded
@@ -11,6 +11,7 @@ const float SYNK_LENS_HALF_H = 0.34;       // the lens at its widest, in the mid
 const float SYNK_BRACKET_HALF_H = 0.34;
 const float SYNK_BRACKET_STROKE = 0.075;   // half the brackets' stroke
 const float SYNK_SHARD_HALF_H = 0.48;
+const float SYNK_DISC_HALF_H = 0.46;     // the glow disc: a flat oval as wide as the bar
 float synk_segment(vec2 p, vec2 a, vec2 b){
     vec2 pa=p-a; vec2 ba=b-a;
     return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0));
@@ -20,6 +21,7 @@ float synk_design_depth(int design, float k){
     if(design==2) return SYNK_LENS_HALF_H*k;
     if(design==3) return SYNK_BRACKET_STROKE;
     if(design==4) return SYNK_SHARD_HALF_H*k;
+    if(design==5) return SYNK_DISC_HALF_H*k;
     return SYNK_BAR_HALF_H*k;
 }
 float synk_design_sd(int design, vec2 a, float half_w, float k, float close){
@@ -44,6 +46,14 @@ float synk_design_sd(int design, vec2 a, float half_w, float k, float close){
         float h=clamp((q.x*b.x-q.y*b.y)/dot(b,b),-1.0,1.0);
         float d=length(a-0.5*b*vec2(1.0-h,1.0+h));
         return d*sign(a.x*b.y+a.y*b.x-b.x*b.y);
+    }
+    if(design==5){
+        // Glow disc: the round note seen on the road, a flat oval (a close approximation of
+        // the distance to an ellipse).
+        vec2 r=vec2(half_w,SYNK_DISC_HALF_H*k);
+        float k0=length(a/r); float k1=length(a/(r*r));
+        // It breaks down at the very middle: blend there into a plain scaled distance.
+        return mix((k0-1.0)*min(r.x,r.y),k0*(k0-1.0)/max(k1,0.0001),smoothstep(0.2,0.5,k0));
     }
     // Bar: a capsule.
     float hh=SYNK_BAR_HALF_H*k;

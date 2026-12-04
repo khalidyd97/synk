@@ -53,7 +53,7 @@ uniform float wall = 0.0;
 uniform float wall_from_uv = 0.0;
 #include "res://scripts/synk_note_shape.gdshaderinc"
 const int WALL_STEPS = 8;
-// SYNK mode note design: 0 the painted art; 1 Bar, 2 Lens, 3 Brackets, 4 Shard, drawn here
+// SYNK mode note design: 0 the painted art; 1 Bar, 2 Lens, 3 Brackets, 4 Shard, 5 Glow disc, drawn here
 // instead of the art (synk_note_designs), white-hot with a halo of `bar_glow` round them. (A
 // flick gets its arrows drawn here too: synk_bar_arrows.)
 uniform int note_design = 0;
@@ -78,6 +78,11 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming, float close){
         float ridge=exp(-pow(p.y/0.035,2.0))*0.55+exp(-pow(a.x/0.05,2.0))*0.3;
         float rim=exp(-pow(d/0.035,2.0))*0.5;
         face=min(base*facet+vec3(ridge+rim),vec3(1.0));
+    }
+    if(note_design==5){
+        // Glow disc: a fine ring of the glow colour just inside its rim, like the painted disc's.
+        float ring=exp(-pow((d+0.1)/0.03,2.0));
+        face=mix(face,min(bar_glow*1.2+0.05,vec3(1.0)),ring*0.75);
     }
     // The halo follows the design's own outline: a tight bright glow and a wider soft one,
     // both gone before the edges of the note's quad, so it never shows a box.
