@@ -1633,6 +1633,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)
 	st.set_custom_format(1,SurfaceTool.CUSTOM_RGBA_FLOAT)
 	st.set_custom_format(2,SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom_format(3,SurfaceTool.CUSTOM_RGBA_FLOAT)
 	var edge = SurfaceTool.new(); edge.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var centers = trail_centers(note,count,recording)
 	var sides = trail_sides(centers)
@@ -1699,6 +1700,26 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			var pieces=clampi(ceili(absf(to.z-from.z)/BEND_PIECE),1,64)
 			for step in range(1,pieces+1): dense.append(from.lerp(to,float(step)/pieces))
 		centers=dense; count=centers.size()-1; sides=connector_sides(centers)
+	# SYNK mode slides that change lanes in straight lines: every point carries the two bend points
+	# around it (CUSTOM3), so the trail shader draws each segment as one straight line on screen,
+	# bend marker to bend marker, instead of bowing with the highway's speed curve.
+	var straight=synk_beam and not recording and not game.road_bends and note.kind=="slide" and note.path.size()>1 and not note.path.any(func(point): return bool(point.get("curve",false)))
+	var bend_around:Array=[]
+	if straight:
+		var bends:Array=[]
+		for point in note.path:
+			var bend=Vector3(note_x(float(point.lane)),0,-float(point.offset)*travel_speed())
+			if bends.is_empty() or (bends[-1]-bend).length()>.0001: bends.append(bend)
+		for c in centers:
+			var at=-1
+			for b in bends.size():
+				if absf(c.z-bends[b].z)<.0001 and absf(c.x-bends[b].x)<.001: at=b; break
+			if at>=0:
+				bend_around.append(Color(bends[maxi(at-1,0)].x,bends[maxi(at-1,0)].z,bends[mini(at+1,bends.size()-1)].x,bends[mini(at+1,bends.size()-1)].z))
+			else:
+				var k=0
+				while k<bends.size()-2 and c.z<bends[k+1].z: k+=1
+				bend_around.append(Color(bends[k].x,bends[k].z,bends[k+1].x,bends[k+1].z))
 	for i in count:
 		var a: Vector3 = centers[i]; var b: Vector3 = centers[i+1]
 		var sa: Vector3 = sides[i]; var sb: Vector3 = sides[i+1]
@@ -1726,6 +1747,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]))
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
+				st.set_custom(3,bend_around[anchor] if straight else Color(0,0,0,0))
 				st.add_vertex([a-sa*half_width,b-sb*half_width,b+sb*half_width,a+sa*half_width][index])
 		for side in [-1,1]:
 			var lift = Vector3(0,.01,0)
@@ -1734,16 +1756,17 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		if split_source:
 			ordered_segments.append({"mesh":st.commit(),"offset":-a.z/travel_speed()})
 			st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT);st.set_custom_format(1,SurfaceTool.CUSTOM_RGBA_FLOAT);st.set_custom_format(2,SurfaceTool.CUSTOM_RGBA_FLOAT)
+			st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT);st.set_custom_format(1,SurfaceTool.CUSTOM_RGBA_FLOAT);st.set_custom_format(2,SurfaceTool.CUSTOM_RGBA_FLOAT);st.set_custom_format(3,SurfaceTool.CUSTOM_RGBA_FLOAT)
 	var solid=game.trail_style=="solid" or source_visual or recorder_slide
 	var trail_material: ShaderMaterial
 	if solid:
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line], func():
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
 			m.set_shader_parameter("synk_beam",synk_beam)
 			m.set_shader_parameter("thin_line",thin_line); m.set_shader_parameter("line_glow",synk_bar_glow(palette))
+			m.set_shader_parameter("straight_segments",straight)
 			if synk_beam: m.set_shader_parameter("beam_profile",preload("res://assets/synk_mode/trail_profile.png")); m.set_shader_parameter("beam_tone",synk_tone("hold"))
 			m.set_shader_parameter("old_ssrg_art",old_source)
 			# SKD submits every linked section as its own RenderLongLine call.  Keeping

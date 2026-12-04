@@ -22,6 +22,11 @@ uniform bool synk_beam=false;
 // `line_glow` at its edges, solid all along so it reads clearly however thin it is.
 uniform bool thin_line=false;
 uniform vec3 line_glow : source_color = vec3(1.0,.76,.23);
+// SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
+// and after each point (track x and z, relative to the trail), and every segment is drawn as one
+// straight line on screen between its bend markers. While held, the segment crossing the
+// judgment line runs straight from where the note is on the line.
+uniform bool straight_segments=false;
 uniform sampler2D beam_profile : source_color, filter_linear, repeat_disable;
 uniform vec3 beam_tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // The hold or slide is being held: the beam glows, its heart turning white-hot with a soft
@@ -33,6 +38,12 @@ varying float source_layer;
 varying float beam_lead;        // SYNK beam: 0 at the trail's two ends, 1 between its short end pieces
 varying float world_z;
 #include "res://scripts/ssrg_warp.gdshaderinc"
+vec2 straight_canvas(vec2 v, float base){ return vec2(ssrg_canvas_x(v.x,base+v.y),ssrg_warp_z(base+v.y)); }
+// a moved along a-b to the judgment cut, when a has passed it and b has not.
+vec2 straight_pin(vec2 a, vec2 b, float base, float cut){
+    float sa=base+a.y; float sb=base+b.y;
+    return (sa>cut && sb<cut)?mix(a,b,(cut-sa)/(sb-sa)):a;
+}
 void vertex(){
     source_chip=CUSTOM1.yzw;
     source_layer=CUSTOM1.x;
@@ -49,6 +60,27 @@ void vertex(){
         vec2 center=vec2(ssrg_canvas_x(center_x,section),ssrg_warp_z(section));
         vec2 previous=vec2(ssrg_canvas_x(CUSTOM2.x,MODEL_MATRIX[3].z+CUSTOM2.y),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM2.y));
         vec2 following=vec2(ssrg_canvas_x(CUSTOM2.z,MODEL_MATRIX[3].z+CUSTOM2.w),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM2.w));
+        if(straight_segments){
+            float base=MODEL_MATRIX[3].z;
+            vec2 here=vec2(center_x,UV2.x);
+            vec2 bp=CUSTOM3.xy; vec2 bn=CUSTOM3.zw;
+            float span=bn.y-bp.y;
+            float t=abs(span)>0.00001?(here.y-bp.y)/span:0.0;
+            bool on_line=t>-0.0001 && t<1.0001 && abs(mix(bp.x,bn.x,clamp(t,0.0,1.0))-here.x)<0.002;
+            // A corner already past the line: its outgoing segment runs on from the line.
+            if(!on_line && base+here.y>clip_z){ bp=here; on_line=true; }
+            if(on_line){
+                vec2 from=straight_canvas(straight_pin(bp,bn,base,clip_z),base);
+                vec2 to=straight_canvas(bn,base);
+                float zc=ssrg_warp_z(section);
+                float dz=to.y-from.y;
+                center=vec2(abs(dz)>0.00001?mix(from.x,to.x,(zc-from.y)/dz):from.x,zc);
+                previous=from; following=to;
+            }else{
+                previous=straight_canvas(straight_pin(bp,here,base,clip_z),base);
+                following=straight_canvas(bn,base);
+            }
+        }
         vec2 incoming=center-previous;
         vec2 outgoing=following-center;
         if(length(incoming)<0.00001) incoming=outgoing;
