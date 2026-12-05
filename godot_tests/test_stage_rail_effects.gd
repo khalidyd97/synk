@@ -34,13 +34,9 @@ func run() -> void:
     g.toggle_pause(); var previous=fx.clock; fx.update(.5)
     check(fx.clock==previous and fx.visible,"Pause keeps the effect visible and freezes motion")
     g.set_mode("menu"); fx.update(.5); check(not fx.visible,"Stage effects hide in menus")
-    g.open_lobby_settings(); g.settings_panel.show_page("visuals",false); g.settings_panel.show_section("stage",false)
-    var switches=g.settings_panel.stage_effect_switches
-    await process_frame; await process_frame
-    g.settings_panel.pages.visuals.scroll.ensure_control_visible(switches["Flowing edge energy"])
-    await shot("settings")
-    switches["Flowing edge energy"].button_pressed=false; fx.update(0)
-    check(f.effect("Flowing edge energy")==0 and f.effect("Soft fading glow")==1,"Settings switches work independently")
+    # (The Flowing edge energy / Soft fading glow switches were removed from Settings; the effects remain.)
+    f.set_effect("Flowing edge energy",0); fx.update(0)
+    check(f.effect("Flowing edge energy")==0 and f.effect("Soft fading glow")==1,"The two effects are independent")
     var prefs=ConfigFile.new(); prefs.load("user://preferences.cfg")
     check(prefs.get_value("effects","Soft fading glow",0)==1,"Stage option persists")
     check(w.camera.transform==camera and g.note_size==size and g.hold_trail_width==width,"Stage options preserve camera and note geometry")

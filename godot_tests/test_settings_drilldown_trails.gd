@@ -13,7 +13,7 @@ func run() -> void:
     var s=g.settings_panel; var original=g.document.notes.duplicate(true); var chart_settings=g.document.settings.duplicate(true)
     g.open_lobby_settings(); s.show_page("visuals",false); s.show_section("stage",false)
     check(s.pages.visuals.sections.size()==5,"Visuals has Highway, Notes, Hit effects, Stage effects, and Colors")
-    check(s.stage_effect_switches["Soft fading glow"].is_visible_in_tree(),"Stage options are on their own visible tab")
+    check(s.effect_inputs["Lasers"].is_visible_in_tree(),"Stage options are on their own visible tab")
     check(not s.sizing_inputs.note_size.is_visible_in_tree(),"Notes are separated from stage options")
     await shot("stage")
     s.show_section("notes"); await create_timer(.3).timeout

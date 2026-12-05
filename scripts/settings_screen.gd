@@ -246,7 +246,7 @@ var note_thickness_input: OptionButton
 var note_design_input: OptionButton
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
-const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit size, colour and brightness.","stage":"Choose your stage atmosphere. Combine effects freely.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
+const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit size, colour and brightness.","stage":"Choose your stage atmosphere.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
 const PAGE_HINTS={"gameplay":"Tune your highway and browsing experience.","audio":"Match your taps to the music and your headset.","visuals":"Customize the highway, note sizes and stage effects.","editor":"Personal preferences for every chart you create."}
 
 func style(fill: Color=Color(1,1,1,.05),edge: Color=Color("34353a"),radius: int=22) -> StyleBoxFlat:
@@ -546,7 +546,7 @@ func build_highway(items: VBoxContainer) -> void:
 const SHOWN_COLORS = ["rail","band","track","hud"]
 func build_colors(items: VBoxContainer) -> void:
     action(items,"USE CUSTOM COLORS",func(): game.change_highway_look("colors","theme"))
-    var rail_hint=label(items,"Choose any color for each element. Defaults follow the theme; rail glow follows the rails.",15,MUTED)
+    var rail_hint=label(items,"Choose any color for each element. Defaults follow the theme.",15,MUTED)
     rail_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     for group in SynkGameplayColors.GROUPS:
         var keys: Array=SynkGameplayColors.GROUPS[group].keys().filter(func(k): return k in SHOWN_COLORS)

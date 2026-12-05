@@ -46,7 +46,7 @@ func run():
  sheet=settings.open_look_color_picker("band_color","Judgment bar color",settings.look_color_pickers.band_color.color)
  sheet.set_color(Color("37ac91"));sheet.close(true);await create_timer(.2).timeout
  check(game.band_color=="37ac91","Judgment bar accepts arbitrary colors")
- settings.show_section("colors",false);settings.color_pickers.tap.pressed.emit()
+ settings.show_section("colors",false);settings.color_pickers.rail.pressed.emit()
  for child in settings.get_children():
   if child.get_script()==SHEET:sheet=child
  check(sheet.recent_codes[0]=="37ac91","Original Colors section shares the same recent history")
@@ -61,7 +61,7 @@ func run():
  check(sheet.palette_scroll.position.y+sheet.palette_scroll.size.y<sheet.card.get_node("Done").position.y,"Compact landscape keeps history clear of action buttons")
  sheet.size=full_size;sheet.layout()
  sheet.close(true);await create_timer(.2).timeout
- check(game.gameplay_colors.get("tap")=="4399ee" and game.prefs.get_value("colors","recent",[])[0]=="4399ee","Colors section saves into the same history")
+ check(game.gameplay_colors.get("rail")=="4399ee" and game.prefs.get_value("colors","recent",[])[0]=="4399ee","Colors section saves into the same history")
  settings.apply_look_color("rail_color","")
  check(game.rail_color=="" and "c8547a" in game.prefs.get_value("colors","recent",[]),"AUTO follows the style without erasing color history")
  var previous=game.prefs.get_value("colors","recent",[]).duplicate();var oversized:Array=[]

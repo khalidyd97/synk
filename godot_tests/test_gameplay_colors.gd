@@ -36,9 +36,9 @@ func run() -> void:
     check(SynkGameplayColors.resolve(g,"hits",Color.WHITE)==Color.WHITE,"Adaptive mode ignores custom overrides")
     check(g.gameplay_colors==saved,"Adaptive mode preserves saved custom colors")
     g.set_mode("menu"); g.open_lobby_settings(); s.show_page("visuals",false); s.show_section("colors",false)
-    check(s.color_pickers.tap.disabled,"Color pickers explain and respect adaptive mode")
+    check(s.color_pickers.rail.disabled,"Color pickers explain and respect adaptive mode")
     g.change_highway_look("colors","theme")
-    check(not s.color_pickers.tap.disabled,"Theme mode enables color editing")
+    check(not s.color_pickers.rail.disabled,"Theme mode enables color editing")
     await create_timer(.6).timeout; await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png("res://.tools/gameplay-custom-colors.png")
     var config=ConfigFile.new(); config.load("user://preferences.cfg")
