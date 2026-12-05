@@ -133,6 +133,8 @@ func prepare(source: Array) -> Array:
 		var old_end = float(n.time) + old_duration
 		var timing = str(config.get("quantize", quantize))
 		var strength = 0.0 if timing == "free" else (0.5 if timing == "soft" else 1.0)
+		# Moved by hand with the grid off: keep it exactly where it was put.
+		if n.has("free_placed"): strength = 0.0; n.erase("free_placed")
 		n.time = clampf(lerpf(float(n.time), snap_time(float(n.time)), strength), region.x, region.y - 0.001)
 		if n.kind in ["hold", "slide"]:
 			var new_end = clampf(lerpf(old_end, snap_time(old_end), strength), float(n.time) + 0.001, region.y)

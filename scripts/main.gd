@@ -2536,7 +2536,7 @@ func arrange_pointer_event(id: int, p: Vector2, began: bool, ended: bool, cancel
 		else:
 			arrange_selection = selected
 			refresh_arrange_controls()
-			arrange_touches[id] = {"kind": "note", "note": selected.note, "document": selected.document, "changed": false, "start_time": float(selected.note.time), "start_lane": int(selected.note.lane), "touch_time": stage_time_at(p), "touch_lane": arrange_lane_at(p), "start_p": p, "gesture": ""}
+			arrange_touches[id] = {"kind": "note", "note": selected.note, "document": selected.document, "changed": false, "start_time": float(selected.note.time), "start_lane": float(selected.note.lane), "touch_time": stage_time_at(p), "touch_lane": arrange_lane_at(p), "start_p": p, "gesture": ""}
 	if canceled or ended:
 		var finished: Dictionary = arrange_touches.get(id, {})
 		if ended and not canceled and finished.get("tap_clears", false) and p.distance_to(finished.start_p) < 0.012:
@@ -2575,16 +2575,22 @@ func arrange_pointer_event(id: int, p: Vector2, began: bool, ended: bool, cancel
 		if absf(target_time - float(touch.start_time)) > 0.001:
 			target_time = snap_recorder_move(target_time, minf(song_time, maxf(0, length() - float(n.duration))), n)
 			if correct_snap: target_time = snap_to_recorder_grid(target_time)
-		var lane_delta = clampi(roundi(arrange_lane_at(p) - float(touch.touch_lane)), - SynkChart.MAX_LANE, SynkChart.MAX_LANE)
-		var new_lane = clampi(int(touch.start_lane) + lane_delta, 0, SynkChart.MAX_LANE)
-		if not touch.changed and (absf(float(n.time) - target_time) > 0.001 or int(n.lane) != new_lane):
+		# Grid off: the note follows the finger freely, between lanes too. Otherwise whole lanes.
+		var lane_shift = arrange_lane_at(p) - float(touch.touch_lane)
+		var new_lane: float = clampf(float(touch.start_lane) + lane_shift, 0, SynkChart.MAX_LANE) if grid_free else float(clampi(int(touch.start_lane) + clampi(roundi(lane_shift), - SynkChart.MAX_LANE, SynkChart.MAX_LANE), 0, SynkChart.MAX_LANE))
+		if not touch.changed and (absf(float(n.time) - target_time) > 0.001 or absf(float(n.lane) - new_lane) > 0.001):
 			if touch.document: document.checkpoint()
 			touch.changed = true
 		# A take note dragged out of the punch range would be dropped when the take is stopped.
 		var earliest = recorder.region.x if recorder.active and not touch.document else 0.0
 		n.time = clampf(target_time, earliest, maxf(earliest, minf(song_time, maxf(0, length() - float(n.duration)))))
-		var change = new_lane - int(n.lane)
-		n.lane = new_lane;n.end_lane = clampi(int(n.end_lane) + change, 0, SynkChart.MAX_LANE)
+		var change: float = new_lane - float(n.lane)
+		if grid_free:
+			n.lane = new_lane; n.end_lane = clampf(float(n.end_lane) + change, 0, SynkChart.MAX_LANE)
+			# A take note placed by hand keeps its exact spot when the take is reviewed.
+			if touch.changed and not touch.document: n.free_placed = true
+		else:
+			n.lane = int(new_lane); n.end_lane = clampi(int(n.end_lane) + int(change), 0, SynkChart.MAX_LANE)
 		for point in n.path: point.lane = clampf(float(point.lane) + change, 0, SynkChart.MAX_LANE)
 		if touch.changed: refresh_arrange_controls()
 
