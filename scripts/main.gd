@@ -523,8 +523,9 @@ func _ready() -> void:
 	if record_speed not in RECORD_SPEEDS: record_speed=1.0
 	var legacy_speed = clampf(float(prefs.get_value("gameplay","note_speed",1.0)), .5, 3.0)
 	note_speed = clampf(snappedf(float(prefs.get_value("gameplay","speed_value",legacy_speed*3.0)),.1),1.0,10.0)/3.0
-	hit_style = str(prefs.get_value("effects","hit_style","ssrg"))
-	if hit_style not in HIT_STYLES: hit_style="ssrg"
+	# The hit style and highway darkness settings were removed (play always uses the SKD flash,
+	# and darkness showed no change): saved values are not kept.
+	hit_style="ssrg"
 	hit_size = clampf(float(prefs.get_value("effects","hit_size",1.0)),.6,1.6)
 	hit_color = str(prefs.get_value("effects","hit_color",""))
 	if hit_color!="" and not Color.html_is_valid(hit_color): hit_color=""
@@ -538,7 +539,7 @@ func _ready() -> void:
 	if highway_style not in HIGHWAY_STYLES: highway_style="ssrg"
 	rail_color = str(prefs.get_value("highway","rail_color",""))
 	band_color = str(prefs.get_value("highway","band_color",""))
-	highway_opacity = clampf(float(prefs.get_value("highway","opacity",1.0)),.3,1.6)
+	highway_opacity = 1.0
 	highway_colors = str(prefs.get_value("highway","colors","adaptive"))
 	if highway_colors not in ["adaptive","theme"]: highway_colors="adaptive"
 	var saved_colors=prefs.get_value("highway","element_colors",{})

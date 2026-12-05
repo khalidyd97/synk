@@ -8,7 +8,6 @@ const ACCENT = Color("ff8a5b")
 
 var game: Control
 var note_speed_input: Stepper
-var highway_angle_input: Stepper
 var timing_input: Stepper
 var ssrg_touch_sync_input: Stepper
 var ssrg_health_toggle: Switch
@@ -17,7 +16,6 @@ var bluetooth_latency_input: Stepper
 var song_preview_toggle: Switch
 var metronome_toggle: Switch
 var render_scale_buttons: Dictionary = {}
-var hit_style_buttons: Dictionary = {}
 var look_color_pickers:Dictionary={}
 var look_color_resets:Dictionary={}
 var hit_size_input: Stepper
@@ -28,11 +26,9 @@ var synk_mode_switch: Switch
 var road_bends_switch: Switch
 var curved_road_switch: Switch
 # The SSRG highway is a fixed flat view: its style hides the angle row.
-var angle_row: PanelContainer
 var color_pickers: Dictionary = {}
 var color_reset_buttons: Dictionary = {}
 var rail_glow_input: Stepper
-var highway_opacity_input: Stepper
 var color_mode_tiles: Dictionary = {}
 
 # A − value + control. Setting `value` (in code or with the buttons) emits value_changed.
@@ -234,7 +230,6 @@ var page_hint: Label
 var page_tween: Tween
 var sizing_inputs: Dictionary={}
 var effect_inputs: Dictionary={}
-var stage_effect_switches: Dictionary={}
 var authoring_switches: Dictionary={}
 var speed_button: Button
 var back_button: Button
@@ -251,7 +246,7 @@ var note_thickness_input: OptionButton
 var note_design_input: OptionButton
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
-const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit feedback and particle intensity.","stage":"Choose your stage atmosphere. Combine effects freely.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
+const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit size, colour and brightness.","stage":"Choose your stage atmosphere. Combine effects freely.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
 const PAGE_HINTS={"gameplay":"Tune your highway and browsing experience.","audio":"Match your taps to the music and your headset.","visuals":"Customize the highway, note sizes and stage effects.","editor":"Personal preferences for every chart you create."}
 
 func style(fill: Color=Color(1,1,1,.05),edge: Color=Color("34353a"),radius: int=22) -> StyleBoxFlat:
@@ -403,15 +398,11 @@ func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
         var scale_value: float=value
         var b=action(choices,"%d%%" % roundi(scale_value*100),func(): game.change_render_scale(scale_value))
         b.custom_minimum_size=Vector2(100,72); b.caption_size=21; render_scale_buttons[scale_value]=b
-    extras_switch(items,"judgement","Easy judging","Wider timing windows for PERFECT, GREAT and GOOD.",true)
-    extras_switch(items,"touch_assist","Touch assist","A tap just beside an empty lane still hits the nearby note.")
-    extras_switch(items,"lane_hints","Lane lines","Show faint lane lines while you play.")
     extras_switch(items,"window_preview","Timing window preview","Show the PERFECT and GREAT zones on the line during the countdown.")
     ssrg_health_toggle=Switch.new(); add_control(row(items,"Disable health","Keep health full and prevent life-based failure. Misses, scoring and combo still work normally."),ssrg_health_toggle,152)
     ssrg_health_toggle.button_pressed=game.ssrg_health_disabled; connect_switch(ssrg_health_toggle,game.change_ssrg_health_disabled)
     extras_switch(items,"mirror","Mirror","Flip every chart left to right.")
     extras_switch(items,"hidden","Hidden","Notes fade out as they near the line.")
-    extras_switch(items,"sudden","Sudden","Notes appear late, partway down the highway.")
     song_preview_toggle=Switch.new(); add_control(row(browsing,"Song previews","Play a short preview while browsing songs."),song_preview_toggle,152)
     song_preview_toggle.button_pressed=game.lobby.preview_enabled; connect_switch(song_preview_toggle,game.lobby.set_preview_enabled)
 # A switch bound to a gameplay_extras setting. judgement maps on/off to "easy"/"normal".
@@ -549,17 +540,19 @@ func build_highway(items: VBoxContainer) -> void:
         color_mode_tiles[kind]=tile
     look_color_row(items,"rail_color","Rail color","Choose any color, or follow the highway style.")
     look_color_row(items,"band_color","Judgment bar color","Choose any color for the hit area, or use AUTO.")
-    highway_opacity_input=Stepper.new(30,160,10,game.highway_opacity*100,"%",0)
-    add_control(row(items,"Highway darkness","How much of the stage shows through the highway."),highway_opacity_input)
-    highway_opacity_input.value_changed.connect(func(v): game.change_highway_look("opacity",v/100))
     action(items,"RESET HIGHWAY LOOK",game.reset_highway_look)
+# The colours the SSRG/SYNK stage actually uses. The others (note, trail, hit, combo, score...)
+# only fed the retired highway and HUD, so they are no longer offered.
+const SHOWN_COLORS = ["rail","band","track","hud"]
 func build_colors(items: VBoxContainer) -> void:
     action(items,"USE CUSTOM COLORS",func(): game.change_highway_look("colors","theme"))
     var rail_hint=label(items,"Choose any color for each element. Defaults follow the theme; rail glow follows the rails.",15,MUTED)
     rail_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     for group in SynkGameplayColors.GROUPS:
+        var keys: Array=SynkGameplayColors.GROUPS[group].keys().filter(func(k): return k in SHOWN_COLORS)
+        if keys.is_empty(): continue
         section(items,group)
-        for key in SynkGameplayColors.GROUPS[group]:
+        for key in keys:
             var panel=row(items,SynkGameplayColors.GROUPS[group][key],"Follows the rail color." if key=="glow" else "Choose a color, or restore the theme default.",104)
             var controls=HBoxContainer.new(); controls.add_theme_constant_override("separation",12); add_control(panel,controls,316)
             var picker=ColorChip.new(); picker.custom_minimum_size=Vector2(132,72)
@@ -639,44 +632,22 @@ func effect_row(items: VBoxContainer,key: String,hint: String) -> void:
 func build_hit_effects(items: VBoxContainer) -> void:
     # The live highway keeps firing hits here, so every change shows at once.
     var preview=preload("res://scripts/hit_effect_preview.gd").new(); preview.game=game; items.add_child(preview)
-    var style=row(items,"Hit effect style","SKD's own flash, or Lumen: a light ring and column with glass shards, coloured by note type. Both follow the lanes the same way.")
-    var choices=HBoxContainer.new(); choices.add_theme_constant_override("separation",10); add_control(style,choices,480)
-    for value in game.HIT_STYLES:
-        var key: String=value
-        var b=action(choices,"SKD" if key=="ssrg" else key.capitalize(),func(): game.change_hit_style(key))
-        b.custom_minimum_size=Vector2(150,72); b.caption_size=21; hit_style_buttons[key]=b
     hit_size_input=Stepper.new(60,160,10,game.hit_size*100,"%",0)
     add_control(row(items,"Hit size","How big each hit flash is, on every highway style."),hit_size_input)
     hit_size_input.value_changed.connect(func(v): game.change_hit_look("size",v/100))
     look_color_row(items,"hit_color","Hit color","Choose any color, or follow each note with AUTO.")
     effect_row(items,"Hit flashes","Set the brightness of hit flashes and impact rings.")
-    effect_row(items,"Particles","Set how many glass shards a Lumen hit throws.")
     action(items,"RESET HIT EFFECTS",func():
-        for key in ["Hit flashes","Particles"]: effect_inputs[key].value=100
+        for key in ["Hit flashes"]: effect_inputs[key].value=100
         hit_size_input.value=100; game.change_hit_look("color",""))
 func build_stage_effects(items: VBoxContainer) -> void:
-    for key in game.features.OPTIONAL_STAGE_EFFECTS:
-        var control=Switch.new(); stage_effect_switches[key]=control
-        var hint="Light packets travel toward the judgment line." if key=="Flowing edge energy" else "Gentle color drifts outside the highway."
-        add_control(row(items,key,hint,96),control,152)
-        control.set_pressed_no_signal(game.features.effect(key)>0)
-        connect_switch(control,func(on): game.features.set_effect(key,1.0 if on else 0.0))
     effect_row(items,"Lasers","Light streaks that shoot along both sides of the highway. 0% turns them off.")
-    effect_row(items,"Background brightness","Adjust artwork brightness behind the highway.")
     action(items,"RESET STAGE EFFECTS",func():
-        for key in ["Lasers","Background brightness"]: effect_inputs[key].value=100
-        for key in stage_effect_switches:
-            game.features.set_effect(key,game.features.effect_default(key)); stage_effect_switches[key].set_pressed_no_signal(false))
+        for key in ["Lasers"]: effect_inputs[key].value=100)
 func editor_switch(items: VBoxContainer,key: String,title: String,hint: String,value: bool,callback: Callable) -> Switch:
     var control=Switch.new(); add_control(row(items,title,hint),control,152)
     control.button_pressed=value; connect_switch(control,callback); authoring_switches[key]=control; return control
 func build_editor(items: VBoxContainer,guides: VBoxContainer) -> void:
-    highway_angle_input=Stepper.new(18,90,1,game.highway_angle,"°",0)
-    angle_row=row(items,"Recorder view angle","35° keeps the current perspective; 90° is a flat overhead view. Gameplay stays on its own camera.")
-    add_control(angle_row,highway_angle_input)
-    # The recorder's camera is fixed now, so this setting has nothing left to change.
-    angle_row.visible=false
-    highway_angle_input.value_changed.connect(game.change_highway_angle)
     metronome_toggle=editor_switch(guides,"metronome","Metronome","Click to the beat while editing or recording.",game.beat_clock.enabled,func(on):
         if game.beat_clock.enabled!=on: game.beat_clock.toggle())
     editor_switch(guides,"mr","MR vocal reduction","Reduce center vocals while mapping the rhythm.",game.mr.enabled,func(on):
@@ -712,7 +683,6 @@ func refresh() -> void:
     if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"
     if note_thickness_input: note_thickness_input.select(game.note_thickness)
     if note_design_input: note_design_input.select(game.synk_note_design_index())
-    for key in hit_style_buttons: hit_style_buttons[key].set_selected(key==game.hit_style)
     if hit_size_input: hit_size_input.sync_value(game.hit_size*100)
     for value in render_scale_buttons: render_scale_buttons[value].set_selected(is_equal_approx(value,game.render_scale()))
     for kind in style_tiles: style_tiles[kind].selected=kind==game.highway_style
@@ -723,17 +693,15 @@ func refresh() -> void:
         old_ssrg_ui_row.visible=game.highway_style=="ssrg"
         old_ssrg_ui_switch.set_pressed_no_signal(bool(game.prefs.get_value("highway","old_ssrg_ui",false)))
     for kind in color_mode_tiles: color_mode_tiles[kind].selected=kind==game.highway_colors
-    if highway_opacity_input: highway_opacity_input.sync_value(game.highway_opacity*100)
     if not song_preview_toggle: return
     ssrg_health_toggle.set_pressed_no_signal(game.ssrg_health_disabled)
     song_preview_toggle.set_pressed_no_signal(game.lobby.preview_enabled)
     metronome_toggle.set_pressed_no_signal(game.beat_clock.enabled)
     bluetooth_toggle.set_pressed_no_signal(game.bluetooth_mode); bluetooth_latency_input.editable=game.bluetooth_mode
-    note_speed_input.sync_value(game.synk_speed_setting()); highway_angle_input.sync_value(game.highway_angle)
+    note_speed_input.sync_value(game.synk_speed_setting())
     timing_input.sync_value(game.timing_ms); ssrg_touch_sync_input.sync_value(game.ssrg_touch_sync_ms); bluetooth_latency_input.sync_value(game.bluetooth_latency_ms)
     for key in sizing_inputs: sizing_inputs[key].sync_value(game.note_size*100)
     for key in effect_inputs: effect_inputs[key].sync_value(game.features.effect(key)*100)
-    for key in stage_effect_switches: stage_effect_switches[key].set_pressed_no_signal(game.features.effect(key)>0)
     authoring_switches.mr.set_pressed_no_signal(game.mr.enabled)
     authoring_switches.ghost.set_pressed_no_signal(game.ghost_recording)
     authoring_switches.lines.set_pressed_no_signal(game.note_lines)

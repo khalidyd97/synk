@@ -17,6 +17,7 @@ const GREAT = .09
 const GOOD = .16
 const EASY_SCALE = 1.4
 
+const RETIRED = ["judgement", "touch_assist", "lane_hints", "sudden"]
 var game: Control
 var settings: Dictionary = {
 	"hit_volume": .6, "vibration": true, "lane_hints": true, "window_preview": false,
@@ -37,7 +38,10 @@ var replay_pending = false
 var last_replay: Dictionary = {}
 
 func _ready() -> void:
+	var defaults = settings.duplicate()
 	for key in settings: settings[key] = game.prefs.get_value("gameplay_extras", key, settings[key])
+	# Settings removed from the menu (no effect in SSRG play): a value saved earlier is not kept.
+	for key in RETIRED: settings[key] = defaults[key]
 	for i in VOICES:
 		var player = AudioStreamPlayer.new(); add_child(player); players.append(player)
 	milestone_label = Label.new(); game.ui.add_child(milestone_label)

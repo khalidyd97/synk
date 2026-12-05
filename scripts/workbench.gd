@@ -15,6 +15,7 @@ var tabs: TabContainer
 var chart_picker: FileDialog
 var chart_exporter: FileDialog
 const EFFECT_NAMES=["Hit flashes","Particles","Lasers","Background brightness","Flowing edge energy","Soft fading glow"]
+const RETIRED_EFFECTS=["Particles","Flowing edge energy","Soft fading glow","Background brightness"]
 const OPTIONAL_STAGE_EFFECTS=["Flowing edge energy","Soft fading glow"]
 static func effect_default(key: String) -> float: return 0.0 if key in OPTIONAL_STAGE_EFFECTS else 1.0
 var effects: Dictionary={}
@@ -31,6 +32,8 @@ func _ready() -> void:
     DirAccess.make_dir_recursive_absolute("user://drafts")
     for key in EFFECT_NAMES:
         effects[key]=clampf(float(game.prefs.get_value("effects",key,effect_default(key))),0,1)
+    # Effects removed from the menu (nothing visible in SSRG/SYNK play) start from their defaults.
+    for key in RETIRED_EFFECTS: effects[key]=effect_default(key)
 
 func set_effect(key: String,value: float) -> void:
     if key not in EFFECT_NAMES or not is_finite(value): return
