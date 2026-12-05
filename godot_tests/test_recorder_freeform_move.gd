@@ -43,6 +43,15 @@ func run() -> void:
 	drag(g,other,.42,0.0)
 	check(float(other.lane)==4.0 or float(other.lane)==5.0,"Grid on: moves land on whole lanes (lane %s)"%str(other.lane))
 	check(not other.has("free_placed"),"Grid on: nothing is marked as placed by hand")
+	# Snap to notes (Aids): with it off, a move near another note's row is not pulled onto it.
+	var saved_magnet=g.snap_to_notes
+	g.document.notes=[SynkChart.note(5.0,3)]; g.capture.notes=[]
+	g.snap_to_notes=true
+	check(absf(g.snap_recorder_move(5.05,20.0)-5.0)<.0001,"Snap to notes on: a move near another note lands on its row")
+	g.toggle_snap_to_notes()
+	check(not g.snap_to_notes and absf(g.snap_recorder_move(5.05,20.0)-5.05)<.0001,"Snap to notes off: it stays where it was dropped")
+	check(g.snap_to_notes_button.text=="Snap to notes: off" and not bool(g.prefs.get_value("editor","snap_to_notes",true)),"The Aids button shows it and it is remembered")
+	if g.snap_to_notes!=saved_magnet: g.toggle_snap_to_notes()
 	g.correct_snap=saved[0]; g.grid_free=saved[1]; g.save_grid_choice()
 	print("Recorder freeform move: ","PASS" if failures==0 else str(failures)+" FAILED")
 	g.queue_free(); await process_frame; quit(failures)

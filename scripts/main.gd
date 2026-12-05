@@ -912,6 +912,7 @@ func build_ui() -> void:
 	var zoom_in = button(record_tools, "+", 0.291, 0.03, 0.341, 0.1, func(): change_correct_zoom(1), "tool")
 	correct_snap = bool(prefs.get_value("editor", "correct_snap", false))
 	grid_free = bool(prefs.get_value("editor", "grid_free", false))
+	snap_to_notes = bool(prefs.get_value("editor", "snap_to_notes", true))
 	if grid_free: correct_snap = false
 	correct_snap_button = button(record_tools, "", 0.355, 0.03, 0.455, 0.1, toggle_correct_snap, "tool")
 	correct_snap_button.tooltip_text = "Snap on: moved notes land on the grid. Snap off: slide points still follow the grid. Grid off: nothing snaps"
@@ -963,7 +964,7 @@ func build_ui() -> void:
 	label(aids_drawer, "Recording aids", 0.515, 0.145, 0.78, 0.18, 16).add_theme_color_override("font_color", Color("bcb7ad"))
 	var aids_close = button(aids_drawer, "CLOSE", 0.79, 0.141, 0.868, 0.184, toggle_record_aids, "tool")
 	aids_close.caption_size = 15;aids_close.tooltip_text = "Close the recording aids"
-	var row = func(i: int) -> Array: return [0.51 + (i % 2) * 0.18, 0.19 + (i / 2) * 0.125, 0.685 + (i % 2) * 0.18, 0.298 + (i / 2) * 0.125]
+	var row = func(i: int) -> Array: return [0.51 + (i % 2) * 0.18, 0.19 + (i / 2) * 0.105, 0.685 + (i % 2) * 0.18, 0.288 + (i / 2) * 0.105]
 	var r = row.call(0);note_lines_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_note_lines);update_note_lines_button()
 
 	r = row.call(1);record_mark_buttons["verse2"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("verse2", song_time))
@@ -991,6 +992,9 @@ func build_ui() -> void:
 	r = row.call(9);space_chords_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_space_close_chords)
 	space_chords_button.tooltip_text = "Notes played together keep at least one empty lane between them: lanes 2 and 3 become 2 and 4."
 	update_space_chords_button()
+	r = row.call(10);snap_to_notes_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_snap_to_notes)
+	snap_to_notes_button.tooltip_text = "On: a note you move near another note's row lands on it. Off: it stays exactly where you drop it."
+	update_snap_to_notes_button()
 	aids_drawer.visible = false
 
 var aids_drawer: Control
@@ -1677,6 +1681,15 @@ func toggle_space_close_chords() -> void:
 	space_close_chords = not space_close_chords
 	prefs.set_value("editor", "space_close_chords", space_close_chords); prefs.save("user://preferences.cfg")
 	update_space_chords_button()
+# Correct mode: a moved note near another note's row (within 0.1 s) lands on that row.
+var snap_to_notes = true
+var snap_to_notes_button: Button
+func toggle_snap_to_notes() -> void:
+	snap_to_notes = not snap_to_notes
+	prefs.set_value("editor", "snap_to_notes", snap_to_notes); prefs.save("user://preferences.cfg")
+	update_snap_to_notes_button()
+func update_snap_to_notes_button() -> void:
+	if snap_to_notes_button: snap_to_notes_button.text = "Snap to notes: " + ("on" if snap_to_notes else "off"); snap_to_notes_button.set_selected(snap_to_notes)
 func update_space_chords_button() -> void:
 	if space_chords_button: space_chords_button.text = "Space close chords: " + ("on" if space_close_chords else "off"); space_chords_button.set_selected(space_close_chords)
 
@@ -3818,7 +3831,7 @@ func chart_empty_point() -> float:
 
 func snap_recorder_move(at: float, latest: float, moving: Dictionary = {}) -> float:
 	var result = clampf(at, 0, maxf(0, latest))
-	if grid_free: return result
+	if grid_free or not snap_to_notes: return result
 	var closest = 0.1
 
 	for source in [document.notes, capture.notes]:
