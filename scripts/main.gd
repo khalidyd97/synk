@@ -1107,27 +1107,17 @@ func update_recorder_focus() -> void:
 		if node:node.visible=not focus and not recorder_skd_view
 	# The take overview stays up during an active take too, not only while correcting.
 	if record_overview:record_overview.visible=true
-	var history = not take_undo.is_empty() or not take_redo.is_empty()
-	var show_history = not focus or history
-	# Decided once: showing these and hiding them again in the same frame, every frame, restarted
-	# their state while correcting.
-	var show_undo = show_history and not (mode == "record" and arranging)
-	if take_undo_button.visible != show_undo: take_undo_button.visible = show_undo
-	if take_redo_button.visible != show_undo: take_redo_button.visible = show_undo
-	# Correct mode keeps every tool in its own two side columns (recorder_correct_bar.gd):
-	# the type column, the side column and their plates step away.
+	# Record and Correct mode share one set of side buttons (recorder_correct_bar.gd), so nothing
+	# moves when you switch: the older record-mode buttons and plates stay hidden.
 	var correcting = mode == "record" and arranging
-	for node in kind_buttons: node.visible = not correcting
-	record_left_plate.visible = not correcting
-	if record_types_caption: record_types_caption.visible = not correcting
-	for node in [record_right_plate, aids_toggle, arrange_button]: node.visible = not correcting
-	resume_record_button.visible = correcting
+	for node in kind_buttons: if node.visible: node.visible = false
+	for node in [record_left_plate, record_right_plate, aids_toggle, arrange_button, take_undo_button, take_redo_button, resume_record_button]:
+		if node.visible: node.visible = false
+	if record_types_caption:
+		record_types_caption.visible = true
+		record_types_caption.text = "Note type" if correcting else "Listen for"
 	for node in correct_zoom_controls: node.visible = correcting
 	text_slides_button.visible = false; text_slides_field.visible = true
-	var info_right = 0.65 if correcting else 0.83
-	if not is_equal_approx(record_info.anchor_right, info_right): record_info.anchor_right = info_right; record_info.anchor_left = info_right - 0.28
-	var plate_bottom = 0.135 + (0.405 if show_history else 0.213)
-	if not is_equal_approx(record_right_plate.anchor_bottom, plate_bottom): record_right_plate.anchor_bottom = plate_bottom
 	# Guidance until the first note lands; after that the lanes speak for themselves.
 	record_help.visible = not focus or capture.notes.is_empty()
 

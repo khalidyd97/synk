@@ -58,7 +58,7 @@ func run() -> void:
 	game.capture.notes=[]; game.toggle_arrange(); game.song_time=20.0
 	game.update_recorder_focus(); game.correct_bar._process(0)
 	check(game.correct_bar.visible and game.correct_bar.buttons.text.visible,"Correct mode's toolbar offers Type text")
-	check(not game.kind_buttons[1].visible and not game.arrange_button.visible and game.resume_record_button.visible,"Correct mode hides the side columns and offers Record beside Stop")
+	check(game.correct_bar.buttons.mode.visible and game.correct_bar.buttons.mode.text=="Record" and not game.resume_record_button.visible,"Correct mode keeps the shared columns: the same mode button now reads Record")
 	var before=game.take_undo.size()
 	var added=game.insert_text_slides("Hi 7")
 	check(added>0 and game.capture.notes.size()==added,"Typed text is inserted as slides")
@@ -94,6 +94,6 @@ func run() -> void:
 	check(game.shape_selected_note("A")==0,"Only holds and slides can be shaped")
 	game.arrange_selection.clear()
 	game.toggle_arrange(); game.update_recorder_focus(); game.correct_bar._process(0)
-	check(not game.correct_bar.visible and game.kind_buttons[1].visible and game.arrange_button.visible,"Recording brings the side columns back and hides the toolbar")
+	check(game.correct_bar.visible and game.correct_bar.buttons.mode.text=="Correct" and not game.correct_bar.buttons.text.visible,"Recording keeps the same columns and drops the correct-only tools")
 	print("Text slides: ","PASS" if failures==0 else str(failures)+" FAILED")
 	game.queue_free(); await process_frame; quit(failures)

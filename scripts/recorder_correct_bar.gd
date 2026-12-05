@@ -1,9 +1,12 @@
 extends Control
-# Correct mode's tools, in two columns beside the highway so nothing covers the track.
-# They change with what is selected:
-#   nothing     → left: Type text · Copy part · Paste here      right: Undo Redo · overlaps · Aids
-#   a note      → left: Tap Hold Slide Flick · Delete            right: [hold/slide: Move Bend
-#                 Draw Connector More Letter] · Undo Redo · overlaps
+# The recorder's buttons, in two columns beside the highway so nothing covers the track.
+# Record and Correct mode share one layout, so switching never moves a button:
+#   left, always:   All (record) / Delete (correct) · Tap Hold Slide Flick
+#                   (record: what to listen for; correct: the selected note's type)
+#   right, always:  Correct / Record · Undo Redo · Aids
+# Correct mode adds its tools under those: Earlier/Later and lane nudges for a note, or Type
+# text, Step entry, Copy and Stagger with nothing selected; Move Bend Connector More for a hold
+# or slide; the overlaps button when notes overlap.
 # Every button calls the recorder's existing actions; this file only decides what shows.
 
 const ACTION = preload("res://scripts/recorder_action.gd")
@@ -23,8 +26,8 @@ const RIGHT_X = [.885, .988]
 const GROUP_GAP = .012
 # Which column a button lives in, top to bottom; "|" marks a gap between groups.
 # Two keys in one entry share a row.
-const LEFT_ORDER = ["tap", "hold", "slide", "flick", "|", ["earlier", "later"], ["lane_left", "lane_right"], "|", "delete", "text", "copy", "stagger", "paste", "|", "step", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
-const RIGHT_ORDER = ["move", "shape", "draw", "points", "more", "letter", "|", "undo", "redo", "|", "overlaps", "aids"]
+const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["earlier", "later"], ["lane_left", "lane_right"], ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
+const RIGHT_ORDER = ["mode", "undo", "redo", "aids", "|", "move", "shape", "draw", "points", "more", "letter", "|", "overlaps"]
 var right_plate: Panel
 
 func _ready() -> void:
@@ -36,16 +39,21 @@ func _ready() -> void:
 	plate.add_theme_stylebox_override("panel", style)
 	right_plate = Panel.new(); add_child(right_plate); right_plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	right_plate.add_theme_stylebox_override("panel", style)
+	add("mode", "Correct", game.toggle_arrange)
+	add("all", "All", game.select_all_record_types)
 	add("undo", "Undo", game.undo_record_note)
 	add("redo", "Redo", game.redo_record_note)
 	add("text", "Type text", game.open_text_slides)
-	for kind in KINDS: add(kind, kind.capitalize(), func(): game.change_arrange_note_type(kind))
+	# Record mode: listen for this type. Correct mode: turn the selected note into it.
+	for kind in KINDS: add(kind, kind.capitalize(), func():
+		if game.arranging: game.change_arrange_note_type(kind)
+		else: game.toggle_record_type(kind))
 	for key in MODES: add(key, MODES[key], func(): choose_mode(key))
 	add("more", "More", func(): game.note_arranger.expanded = not game.note_arranger.expanded)
 	add("letter", "Letter", game.open_shape_picker)
 	add("overlaps", "", func(): game.overlap_tools.toggle_open())
 	add("aids", "Aids", game.toggle_record_aids)
-	add("delete", "DELETE", game.delete_arrange_note)
+	add("delete", "Delete", game.delete_arrange_note)
 	add("earlier", "Earlier", func(): game.nudge_arrange_note(-1, 0))
 	add("later", "Later", func(): game.nudge_arrange_note(1, 0))
 	add("lane_left", "◂ Lane", func(): game.nudge_arrange_note(0, -1))
@@ -80,6 +88,9 @@ func _ready() -> void:
 	buttons.shape.tooltip_text = "Drag the trail to bend or stretch it"
 	buttons.points.tooltip_text = "Tap the trail to add or remove a connector"
 	buttons.more.tooltip_text = "Snap, curves, endpoints and one-tap shapes"
+	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
+	buttons.all.tooltip_text = "Listen for every note type"
+	for key in ["text", "step", "copy", "stagger"]: buttons[key].caption_size = 14
 
 func add(key: String, text: String, action: Callable) -> void:
 	var b = ACTION.new(); b.text = text; b.caption_size = 17; b.compact = true; b.variant = "tool"
@@ -95,40 +106,34 @@ func selected_note() -> Dictionary: return game.arrange_selection.get("note", {}
 
 # Which buttons show, in order; "|" marks a gap between groups.
 func wanted() -> Array:
+	# The fixed part: the same buttons in the same places in Record and Correct mode.
+	var keys: Array = ["mode", "undo", "redo", "aids", "delete" if game.arranging else "all"]
+	keys.append_array(KINDS)
+	if not game.arranging: return keys
 	var note = selected_note()
-	var overlaps = not game.overlap_tools.groups.is_empty()
-	var keys: Array = ["undo", "redo", "|"]
 	if copy_stage == "pattern":
-		keys.append_array(["up", "down", "zigzag", "alternate", "|", "cancel"])
+		keys.append_array(["up", "down", "zigzag", "alternate", "cancel"])
 		return keys
 	if copy_stage != "":
-		keys.append("start" if copy_stage == "start" else "end")
-		keys.append_array(["|", "cancel"])
+		keys.append_array(["start" if copy_stage == "start" else "end", "cancel"])
 		return keys
+	if not game.overlap_tools.groups.is_empty(): keys.append("overlaps")
 	if note.is_empty():
-		keys.append("text")
-		keys.append_array(["|", "copy", "stagger"])
+		keys.append_array(["text", "step", "copy", "stagger"])
 		if not clipboard.is_empty(): keys.append("paste")
-		keys.append_array(["|", "step"])
 		if game.step_entry: keys.append_array(["back", "rest"])
-		if overlaps: keys.append_array(["|", "overlaps"])
-		keys.append_array(["|", "aids"])
 		return keys
-	keys.append_array(KINDS)
 	keys.append_array(["earlier", "later", "lane_left", "lane_right"])
 	if note.kind in ["hold", "slide"]:
-		keys.append("|")
 		if game.uses_skd_recorder_surface():
 			# SKD authors an ordered chain of discrete channel nodes. Freehand curves and
 			# text silhouettes belong to SYNK's Classic recorder, not the source format.
 			keys.append_array(["move","shape","points","more"])
-		else:keys.append_array(MODES.keys());keys.append_array(["more", "|", "letter"])
-	if overlaps: keys.append_array(["|", "overlaps"])
-	keys.append_array(["|", "delete"])
+		else: keys.append_array(MODES.keys()); keys.append_array(["more", "letter"])
 	return keys
 
 func _process(_delta: float) -> void:
-	visible = game.mode == "record" and game.arranging and not (game.aids_drawer and game.aids_drawer.visible)
+	visible = game.mode == "record" and not (game.aids_drawer and game.aids_drawer.visible)
 	if not game.arranging and copy_stage != "": copy_stage = ""
 	if not visible: return
 	var keys = wanted()
@@ -298,18 +303,31 @@ func copy_help() -> String:
 	return ""
 
 func refresh() -> void:
+	buttons.mode.text = "Record" if game.arranging else "Correct"
 	buttons.undo.disabled = game.take_undo.is_empty()
 	buttons.redo.disabled = game.take_redo.is_empty()
 	buttons.aids.set_selected(game.aids_drawer.visible)
 	buttons.step.set_selected(game.step_entry)
+	var locks = game.recorder.locks()
+	var pass_name = game.recorder.current_pass()
+	if not game.arranging:
+		# Record mode: the types the recorder listens for are lit.
+		buttons.all.set_selected(game.record_types.size() == 4)
+		buttons.all.disabled = pass_name != "all"
+		for kind in KINDS:
+			buttons[kind].set_selected(kind in game.record_types)
+			buttons[kind].disabled = kind in locks or (pass_name != "all" and kind != pass_name)
+		return
 	var tools = game.overlap_tools
 	var n = tools.groups.size()
 	buttons.overlaps.text = "%d overlap%s" % [n, "" if n == 1 else "s"]
 	buttons.overlaps.set_selected(tools.open)
 	var note = selected_note()
-	if note.is_empty(): return
-	var locks = game.recorder.locks()
-	var pass_name = game.recorder.current_pass()
+	if note.is_empty():
+		# Nothing selected: the type buttons and Delete keep their places, waiting for a note.
+		for kind in KINDS: buttons[kind].set_selected(false); buttons[kind].disabled = true
+		buttons.delete.disabled = true
+		return
 	for kind in KINDS:
 		buttons[kind].set_selected(note.kind == kind)
 		buttons[kind].disabled = note.kind in locks or kind in locks or (pass_name != "all" and kind != pass_name)
