@@ -26,9 +26,10 @@ const RIGHT_X = [.885, .988]
 const GROUP_GAP = .012
 # Which column a button lives in, top to bottom; "|" marks a gap between groups.
 # Two keys in one entry share a row.
-const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["earlier", "later"], ["lane_left", "lane_right"], ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
+const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["section", "paste_section"], "|", ["earlier", "later"], ["lane_left", "lane_right"], ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
 const RIGHT_ORDER = ["mode", "undo", "redo", "aids", "|", "move", "shape", "draw", "points", "more", "letter", "|", "overlaps"]
 var right_plate: Panel
+var sections: Control   # named sections: save one from a first and last note, paste it at a note
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,6 +40,7 @@ func _ready() -> void:
 	plate.add_theme_stylebox_override("panel", style)
 	right_plate = Panel.new(); add_child(right_plate); right_plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	right_plate.add_theme_stylebox_override("panel", style)
+	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game; add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
 	add("all", "All", game.select_all_record_types)
 	add("undo", "Undo", game.undo_record_note)
@@ -91,6 +93,11 @@ func _ready() -> void:
 	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
 	buttons.all.tooltip_text = "Listen for every note type"
 	for key in ["text", "step", "copy", "stagger"]: buttons[key].caption_size = 14
+	add("section", "+ Section", func(): sections.begin())
+	add("paste_section", "Sections", func(): sections.open_list())
+	for key in ["section", "paste_section"]: buttons[key].caption_size = 14
+	buttons.section.tooltip_text = "Tap the first note, then the last note, and name the part to keep it"
+	buttons.paste_section.tooltip_text = "Paste a saved section so its first note lands on the selected note"
 
 func add(key: String, text: String, action: Callable) -> void:
 	var b = ACTION.new(); b.text = text; b.caption_size = 17; b.compact = true; b.variant = "tool"
@@ -111,6 +118,11 @@ func wanted() -> Array:
 	keys.append_array(KINDS)
 	if not game.arranging: return keys
 	var note = selected_note()
+	if sections.stage != "":
+		keys.append("cancel")
+		return keys
+	# Sections sit in the same place whether or not a note is selected.
+	if copy_stage == "": keys.append_array(["section", "paste_section"])
 	if copy_stage == "pattern":
 		keys.append_array(["up", "down", "zigzag", "alternate", "cancel"])
 		return keys
@@ -135,6 +147,8 @@ func wanted() -> Array:
 func _process(_delta: float) -> void:
 	visible = game.mode == "record" and not (game.aids_drawer and game.aids_drawer.visible)
 	if not game.arranging and copy_stage != "": copy_stage = ""
+	if not game.arranging and sections.stage != "": sections.cancel()
+	if game.arranging: sections.watch_taps()
 	if not visible: return
 	var keys = wanted()
 	var key = ",".join(keys)
@@ -182,6 +196,7 @@ func begin_copy() -> void:
 	mark_purpose = "copy"; copy_stage = "start"; game.refresh_arrange_controls()
 
 func cancel_copy() -> void:
+	if sections.stage != "": sections.cancel()
 	copy_stage = ""; stagger_notes = []; game.refresh_arrange_controls()
 
 # --- Stagger a part ---------------------------------------------------------------------
@@ -297,6 +312,7 @@ func paste_here() -> void:
 
 # The help line while copying, or "" when not copying.
 func copy_help() -> String:
+	if sections.help() != "": return sections.help()
 	if copy_stage == "pattern": return "%d notes marked. Choose a pattern; their timing stays as recorded." % stagger_notes.size()
 	if copy_stage == "start": return "Scroll so the start of the part is on the line, then tap Start here."
 	if copy_stage == "end": return "Start at %.2f s. Scroll to the end of the part, then tap End here." % copy_start
@@ -323,6 +339,7 @@ func refresh() -> void:
 	buttons.overlaps.text = "%d overlap%s" % [n, "" if n == 1 else "s"]
 	buttons.overlaps.set_selected(tools.open)
 	var note = selected_note()
+	buttons.paste_section.disabled = note.is_empty() or sections.sections().is_empty()
 	if note.is_empty():
 		# Nothing selected: the type buttons and Delete keep their places, waiting for a note.
 		for kind in KINDS: buttons[kind].set_selected(false); buttons[kind].disabled = true
