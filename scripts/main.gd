@@ -1923,8 +1923,9 @@ func warm_hud_text() -> void:
 		item[0].visible = item[2]; item[0].modulate = item[3]
 
 func start_game(notes: Array,automated: bool = false,section: String = "",is_practice: bool=false) -> void:
-	# SSRG mode: the SYNK song is judged, scored and sped like an imported SSRG run.
-	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode() and mode!="editor" and not is_practice:
+	# SSRG mode: the SYNK song is judged, scored and sped like an imported SSRG run. The editor's
+	# Test from here plays exactly like the real game, so it gets the same run.
+	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode() and not is_practice:
 		ssrg_playable_run=true; ssrg_forced_run=true; ssrg_lane_count=13; ssrg_playable_previous_style=highway_style
 	# Mirror and other note modifiers apply to real runs; a replay reuses the exact notes it recorded.
 	if extras:
