@@ -2,8 +2,9 @@ extends Control
 # Named sections in the recorder's Correct mode.
 #   Save section:  tap the first note of the part, then its last note, then name it. Every note
 #                  from the first note's start to the last note's start is kept, whole.
-#   Paste section: select a note, tap Paste section and choose a section. Its first note lands
-#                  exactly on the selected note's time and the rest keep their beat spacing.
+#   Paste section: select a note, tap Sections and choose a section. The selected note is
+#                  replaced: the section's first note lands exactly on its time, the rest keep
+#                  their beat spacing, and every note keeps the lane it was saved with.
 # Sections are saved in the preferences (not the chart), so they work in every chart and song.
 # They remember the BPM they were copied at; pasting into a chart with another BPM keeps the
 # rhythm in beats.
@@ -141,17 +142,28 @@ func paste(index: int) -> int:
 	var section: Dictionary = list[index]
 	var notes = placed(section, float(target.time), float(game.chart_bpm()))
 	var locks = game.recorder.locks()
-	var existing: Array = game.capture.notes + game.document.notes
+	if target.kind in locks: game.tell("The selected note's type is locked."); return 0
+	# The selected note is replaced by the section; every other note stays.
+	var existing: Array = (game.capture.notes + game.document.notes).filter(func(other): return not is_same(other, target))
 	var copies: Array = []
 	for note in notes:
 		if note.kind in locks: continue
 		if float(note.time) + float(note.duration) > game.length() + .001:
 			game.tell("\"%s\" doesn't fit before the end of the song." % section.name); return 0
-		# A note identical to one already there (the paste point itself, usually) is not doubled.
+		# A note identical to one already there is not doubled.
 		if existing.any(func(other): return other.kind == note.kind and absf(float(other.time) - float(note.time)) < .002 and absf(float(other.lane) - float(note.lane)) < .01): continue
 		copies.append(note)
 	if copies.is_empty(): game.tell("Nothing new to paste: those notes are already there or locked."); return 0
-	game.space_authored_notes(copies, existing)
+	# Removed in place, so every reference to the note lists stays valid.
+	var at_document = index_of(game.document.notes, target)
+	if at_document >= 0:
+		game.document.checkpoint()
+		game.document.notes.remove_at(at_document)
+		game.document.selected = -1; game.document.dirty = true
+	else:
+		var at_capture = index_of(game.capture.notes, target)
+		if at_capture >= 0: game.capture.notes.remove_at(at_capture)
+	# The notes keep the exact lanes they were saved with (no automatic spacing).
 	game.capture.notes.append_array(copies)
 	game.capture.notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
 	game.arrange_selection = {}
@@ -160,6 +172,11 @@ func paste(index: int) -> int:
 	game.refresh_arrange_controls()
 	game.tell("Pasted \"%s\" at %.2f s: %d note%s." % [section.name, float(target.time), copies.size(), "" if copies.size() == 1 else "s"])
 	return copies.size()
+
+static func index_of(list: Array, note: Dictionary) -> int:
+	for i in list.size():
+		if is_same(list[i], note): return i
+	return -1
 
 func delete(index: int) -> void:
 	var list = sections()
@@ -206,7 +223,7 @@ func fill_list() -> void:
 	for child in list_box.get_children(): list_box.remove_child(child); child.queue_free()
 	var target = selected()
 	var hint: Label = list_card.find_child("Hint", true, false)
-	hint.text = "The section's first note lands on the selected note at %.2f s; the rest keep their beat spacing." % float(target.get("time", 0.0))
+	hint.text = "Replaces the selected note at %.2f s. The section's notes keep their lanes and beat spacing." % float(target.get("time", 0.0))
 	var list = sections()
 	for i in list.size():
 		var section: Dictionary = list[i]

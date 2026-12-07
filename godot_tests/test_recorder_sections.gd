@@ -43,14 +43,18 @@ func run():
 	# Paste: select a note, Paste section, choose it.
 	select(game,target);bar._process(0)
 	check(not bar.buttons.paste_section.disabled,"Paste section is on with a note selected")
+	# A neighbour on the next lane at the paste time: the pasted notes must not be pushed aside.
+	var neighbour=SynkChart.note(30.0,4,"tap");game.capture.notes.append(neighbour)
 	var before=game.capture.notes.size()
 	var added=sections.paste(0)
-	check(added==3 and game.capture.notes.size()==before+3,"Pasting adds the section, without doubling the note pasted at (%d)"%added)
-	var pasted=game.capture.notes.filter(func(n): return float(n.time)>=29.99)
+	check(added==4 and game.capture.notes.size()==before-1+4,"Pasting replaces the selected note with the whole section (%d)"%added)
+	check(not game.capture.notes.any(func(n): return is_same(n,target)),"The selected note is removed")
+	check(game.capture.notes.any(func(n): return is_same(n,neighbour)) and int(neighbour.lane)==4,"Other notes stay")
+	var pasted=game.capture.notes.filter(func(n): return float(n.time)>=29.99 and not is_same(n,neighbour))
 	pasted.sort_custom(func(x,y): return float(x.time)<float(y.time))
 	var times=pasted.map(func(n): return snappedf(float(n.time)-30.0,.0001))
 	check(times==[0.0,snappedf(beat,.0001),snappedf(2*beat,.0001),snappedf(3*beat,.0001)],"The first note lands on the selected note; the rest keep their spacing (%s)"%str(times))
-	check(pasted.map(func(n): return int(n.lane))==[3,5,7,9] and pasted.map(func(n): return n.kind)==["tap","hold","slide","tap"],"Lanes and note types are kept")
+	check(pasted.map(func(n): return int(n.lane))==[3,5,7,9] and pasted.map(func(n): return n.kind)==["tap","hold","slide","tap"],"Every note keeps the lane it was saved with, even beside another note")
 	check(absf(float(pasted[1].duration)-beat)<.0001 and absf(float(pasted[2].path[1].offset)-beat)<.0001,"Holds and slides keep their length")
 	# Another BPM: the rhythm stays the same in beats.
 	var doubled=preload("res://scripts/recorder_sections.gd").placed({"bpm":game.chart_bpm(),"notes":list[0].notes},5.0,game.chart_bpm()*2.0)
