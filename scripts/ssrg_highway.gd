@@ -51,6 +51,18 @@ const SYNK_PROCEDURAL_HITS = false
 # false: SYNK's own look (saved frames or shader, note-sized core, lane-held shards).
 const SYNK_SSRG_HITS = true
 # SYNK mode with SSRG's hits: SSRG's per-channel Effect_A behaviour, as its IngameRenderer does.
+# SYNK mode's flash art: "" plays SSRG's Effect_A; otherwise a replica set of the same 11
+# frames (310 x 186, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png.
+const SYNK_HIT_SET = "sphere_impact"
+var synk_hit_set = ""
+var synk_set_frames: Array[Texture2D] = []
+func use_synk_hit_set(set_name: String) -> void:
+	synk_hit_set = set_name; synk_set_frames.clear()
+	if set_name == "": return
+	for index in range(1,12):
+		var path="res://assets/ssrg/hit_sets/%s/Effect_A_%02d.png" % [set_name, index]
+		if ResourceLoader.exists(path): synk_set_frames.append(load(path))
+	if synk_set_frames.size() != 11: synk_set_frames.clear()
 func ssrg_exact() -> bool:
 	return SYNK_SSRG_HITS and world.game.synk_art()
 func synk_hit_look() -> bool:
@@ -72,6 +84,7 @@ var synk_frames: Array[Texture2D] = []
 var synk_core_frames: Array[Texture2D] = []
 
 func _ready() -> void:
+	use_synk_hit_set(SYNK_HIT_SET)
 	for index in range(1,12):
 		var path="res://assets/ssrg/imported/Effect_A_%02d.png" % index
 		if ResourceLoader.exists(path): imported_frames.append(load(path))
@@ -149,6 +162,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	var frames=special_frames if kind=="special" else imported_frames
 	# SYNK mode: its own saved flash frames (tools/make_synk_mode_art.py), drawn like SSRG's.
 	if kind!="special" and synk_hit_look() and not synk_frames.is_empty() and not SYNK_PROCEDURAL_HITS: frames=synk_frames
+	if kind!="special" and exact and not synk_set_frames.is_empty(): frames=synk_set_frames
 	h.frames=frames
 	# SYNK_PROCEDURAL_HITS: the impact drawn live by ssrg_hit.gdshader instead of the frames.
 	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and synk_hit_look()
