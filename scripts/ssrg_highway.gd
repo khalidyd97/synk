@@ -53,7 +53,7 @@ const SYNK_SSRG_HITS = true
 # SYNK mode with SSRG's hits: SSRG's per-channel Effect_A behaviour, as its IngameRenderer does.
 # SYNK mode's flash art: "" plays SSRG's Effect_A; otherwise a replica set of the same 11
 # frames (310 x 186, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png.
-const SYNK_HIT_SET = "sphere_impact"
+const SYNK_HIT_SET = "water_bloom_bright"
 var synk_hit_set = ""
 var synk_set_frames: Array[Texture2D] = []
 func use_synk_hit_set(set_name: String) -> void:
