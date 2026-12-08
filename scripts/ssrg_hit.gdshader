@@ -57,8 +57,9 @@ vec3 impact_light(vec2 p, float f){
     // Held: a calm glow that breathes about twice a second, after the impact has played.
     float hw = hold * smoothstep(2.0, 6.0, f);
     float breath = .82 + .18 * sin(f / 33.0 * 6.2831853 * 2.2 + seed);
-    float held = hw * breath * (.9 * exp(-pow(e / 54.0, 2.0)) + .35 * exp(-pow(e / 104.0, 2.0)));
-    float held_core = hw * breath * .55 * smoothstep(22.0, 9.0, e);
+    // It may spread past the impact's own area, out to the edge of the hit quad.
+    float held = hw * breath * (1.0 * exp(-pow(e / 88.0, 2.0)) + .45 * exp(-pow(e / 160.0, 2.0)));
+    float held_core = hw * breath * .75 * smoothstep(36.0, 14.0, e);
     // Colour: hot white early and in the brightest parts, cooling to a deeper note colour.
     float cool = smoothstep(1.5, 8.0, f);
     vec3 deep = pow(tint.rgb, vec3(1.7)) * .85;
@@ -76,7 +77,9 @@ void fragment(){
     vec4 art=vec4(0.0);
     vec3 picture;
     if(procedural){
-        picture=impact_light(art_uv*SPRITE, frame)*inside*core_alpha;
+        // Faded in at the quad's own edges rather than cut at the impact's area.
+        vec2 edge=min(uv,1.0-uv);
+        picture=impact_light(art_uv*SPRITE, frame)*smoothstep(0.0,.12,min(edge.x,edge.y))*core_alpha;
         art.a=1.0;
     } else {
         art=texture(atlas,art_uv)*inside;
