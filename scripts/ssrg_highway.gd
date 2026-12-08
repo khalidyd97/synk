@@ -42,6 +42,10 @@ const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
 const SYNK_HIT_SCALE = 1.5
 # ...and draws SSRG's flash itself (ssrg_hit.gdshader "procedural") at exactly SSRG's size in it.
 const SYNK_FLARE_SCALE = 1.0/SYNK_HIT_SCALE
+# SYNK mode's saved flash frames are drawn at this share of the hit quad (as before the shader).
+const SYNK_FRAMES_SCALE = .7
+# false: SYNK mode plays its saved flash frames; true: the shader-drawn impact.
+const SYNK_PROCEDURAL_HITS = false
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1
@@ -123,9 +127,11 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
+	# SYNK mode: its own saved flash frames (tools/make_synk_mode_art.py), drawn like SSRG's.
+	if kind!="special" and world.game.synk_art() and not synk_frames.is_empty() and not SYNK_PROCEDURAL_HITS: frames=synk_frames
 	h.frames=frames
-	# SYNK mode: SSRG's Effect_A flash drawn by the shader, frame for frame, in SYNK's colours.
-	h.procedural = h.style == "ssrg" and kind != "special" and world.game.synk_art()
+	# SYNK_PROCEDURAL_HITS: the impact drawn live by ssrg_hit.gdshader instead of the frames.
+	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and world.game.synk_art()
 	h.material.set_shader_parameter("procedural", h.procedural)
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
@@ -145,7 +151,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("opacity", world.game.features.effect("Hit flashes"))
 	h.material.set_shader_parameter("frame", 0.0)
 	h.material.set_shader_parameter("core_alpha", 1.0)
-	h.material.set_shader_parameter("art_scale", SYNK_FLARE_SCALE if world.game.synk_art() and kind != "special" else 1.0)
+	h.material.set_shader_parameter("art_scale", (SYNK_FLARE_SCALE if h.procedural else SYNK_FRAMES_SCALE) if world.game.synk_art() and kind != "special" else 1.0)
 	h.spark_node.visible = false
 	h.spark_material.set_shader_parameter("seed", randf() * 100.0)
 	if h.procedural:
@@ -164,7 +170,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
 	# over its neighbours (synk_hit_sparks.gdshader "spread").
 	var spread = 1.0
-	if h.procedural:
+	if world.game.synk_art() and kind != "special":
 		var px = 2.0*world.SSRG_UNIT*HIT_SCALE*h.node.scale.x
 		spread = clampf(synk_lane_width()*.5*.8/(SPARK_REACH_PX*px), .05, 1.0)
 	h.spark_material.set_shader_parameter("spread", spread)
