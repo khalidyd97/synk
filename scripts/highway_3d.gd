@@ -1989,6 +1989,11 @@ func sync_note(key: String, note: Dictionary, visible_keys: Dictionary, recordin
 	if notes[key].held != held:
 		notes[key].held = held
 		set_trail_clip(notes[key].node, 0.02 if held else 1000.0, held)
+		# A hold or slide head goes the instant it is hit, under the hit flash, instead of being
+		# drawn on until it has slid over the line.
+		if held and not recording:
+			for part in notes[key].node.get_children():
+				if part.get_meta("ssrg_long_start", false): part.visible = false
 	for alignment_line in notes[key].lines: alignment_line.visible = game.note_lines
 	notes[key].node.position.z = (visible_time-float(note.time))*travel_speed()
 	if recording: notes[key].node.position.z *= -1

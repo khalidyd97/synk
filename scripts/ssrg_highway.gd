@@ -39,6 +39,8 @@ const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
 # SYNK mode draws its hit flash this much larger than SSRG's.
 const SYNK_HIT_SCALE = 1.5
+# ...but its flare (the bloom art round the impact core) at this share of that size.
+const SYNK_FLARE_SCALE = .7
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1
@@ -137,6 +139,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("opacity", world.game.features.effect("Hit flashes"))
 	h.material.set_shader_parameter("frame", 0.0)
 	h.material.set_shader_parameter("core_alpha", 1.0)
+	h.material.set_shader_parameter("art_scale", SYNK_FLARE_SCALE if world.game.synk_art() and kind != "special" else 1.0)
 	h.spark_node.visible = false
 	h.spark_material.set_shader_parameter("seed", randf() * 100.0)
 	if h.style == "lumen":
@@ -153,9 +156,67 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		var recolor = world.game.hit_color != "" or NOTE_HIT_KEYS.has(kind)
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
 		h.material.set_shader_parameter("recolor", recolor)
+	stop_cover(h)
+	# SYNK mode: the note just hit is covered by a bright core its own size (not a slide
+	# crossing a lane, where no note sits).
+	if h.style == "ssrg" and world.game.synk_art() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	h.node.visible = true; hits.append(h)
 	if kind == "flick":
 		spawn_flick_sparks(h.x, h.node.scale.x)
+
+# SYNK mode's impact core (ssrg_hit.gdshader "cover"): the flash lights a disc the size and
+# shape of the note at full strength on the hit frame, holds it for a couple of frames and
+# fades it as the bloom builds, so the note is hidden under light the instant it is hit.
+# Its radius follows the note itself (note size setting, head or end cap), never the hit
+# size setting, and only swells a little past the outline.
+const COVER_HOLD = .045
+const COVER_FADE = .12
+const COVER_SWELL = .08
+# Head art 212x116 and end caps 132x72 (highway_3d make_ssrg_cap), as drawn on the line. The
+# disc's outline sits a little inside the art's frame; flicks are drawn on the same disc.
+const COVER_HEAD = Vector2(212.0, 116.0)
+const COVER_TAIL = Vector2(132.0, 72.0)
+const COVER_FIT = Vector2(.53, .5)
+func start_cover(h: Dictionary, kind: String, tail: bool) -> void:
+	var node: Node3D = h.node
+	var quad: Vector2 = (node.mesh as QuadMesh).size*node.scale.x
+	var note = (COVER_TAIL if tail else COVER_HEAD)*COVER_FIT*world.SSRG_UNIT*world.ssrg_art_scale()
+	var center = Vector2(.5, .5)
+	# The flash floats off the line (flash_point), so it is drawn at another scale and spot than
+	# the note: match them on screen, where the player sees them.
+	var cam: Camera3D = world.camera
+	var on_line = Vector3(float(h.x)*world.width_at(1.0), .13, 0)
+	var flash: Vector3 = node.position
+	if cam.is_inside_tree() and not cam.is_position_behind(on_line) and not cam.is_position_behind(flash):
+		var side = cam.global_transform.basis.x.normalized()
+		var at_line = cam.unproject_position(on_line+side)-cam.unproject_position(on_line)
+		var at_flash = cam.unproject_position(flash+side)-cam.unproject_position(flash)
+		if at_flash.length() > .001:
+			var ratio = at_line.length()/at_flash.length()
+			note *= ratio
+			# UV runs down the quad; screen pixels per flash-plane unit give the offset in UV.
+			var offset = (cam.unproject_position(on_line)-cam.unproject_position(flash))/at_flash.length()
+			center += Vector2(offset.x/quad.x, offset.y/quad.y)
+	h.cover_size = Vector2(note.x/quad.x, note.y/quad.y)
+	h.material.set_shader_parameter("cover_size", h.cover_size)
+	h.material.set_shader_parameter("cover_center", center)
+	h.material.set_shader_parameter("cover_tint", hit_tint(kind))
+	h.cover_age = 0.0
+	h.material.set_shader_parameter("cover", 1.0)
+
+func stop_cover(h: Dictionary) -> void:
+	h.cover_age = -1.0
+	h.material.set_shader_parameter("cover", 0.0)
+
+func advance_cover(h: Dictionary, delta: float, playing: bool) -> void:
+	var age = float(h.get("cover_age", -1.0))
+	if age < 0.0: return
+	if playing: age += delta
+	h.cover_age = age
+	var k = clampf((age-COVER_HOLD)/COVER_FADE, 0.0, 1.0)
+	h.material.set_shader_parameter("cover", 1.0-k*k*(3.0-2.0*k))
+	h.material.set_shader_parameter("cover_size", h.cover_size*(1.0+COVER_SWELL*k))
+	if k >= 1.0: h.cover_age = -1.0
 
 # The flick splash: short spark streaks sprayed up and out from the judgment bar, like the
 # streaky shards of the Effect_A hit flash. They fan across a wide arc (mostly up, some almost
@@ -381,6 +442,7 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 		hits[hits.size()-1].pulse = true
 		# Sliding throws no shards: only the bloom follows the finger across the lanes.
 		hits[hits.size()-1].no_sparks = true
+		stop_cover(hits[hits.size()-1])
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -639,6 +701,10 @@ func advance_hits(delta: float, playing: bool) -> void:
 		elif h.get("looping",false):
 			# Let go: carry on forward from the frame on screen.
 			h.looping = false; h.age = loop_age(h.age)
+			# The hold or slide ended at the line: its end cap goes under the same bright core.
+			if h.style == "ssrg" and game.synk_art() and not h.sustain_entry.is_empty() and not h.sustain_entry.has("missed_at") and h.sustain_entry.get("done",false):
+				start_cover(h, str(h.kind), true)
+		advance_cover(h, delta, playing)
 		var pulse: bool = h.get("pulse",false)
 		var frames: Array=h.get("frames",imported_frames)
 		# Held and slide-crossing SYNK flashes draw bloom and sparks apart from here on.
