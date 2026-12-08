@@ -715,7 +715,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
 		var split: bool = h.get("split",false)
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
-		if split: bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
+		if split or h.get("procedural",false): bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
 		if (not held and bloom_done) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held:
@@ -749,6 +749,11 @@ func advance_hits(delta: float, playing: bool) -> void:
 		elif h.get("procedural",false):
 			# Same clock as the art (loops, pulses and all), but gliding between its frames.
 			h.material.set_shader_parameter("frame", minf(11.0, shown_age*HIT_FPS))
+			# A few slim shards and motes thrown up out of it (synk_hit_sparks.gdshader), once.
+			var shard_t = float(h.spark_age)*SPARK_FPS/10.0
+			h.spark_node.visible = shard_t < 1.0 and not h.get("no_sparks",false)
+			h.spark_material.set_shader_parameter("t",shard_t)
+			for key in ["tint","recolor","opacity"]: h.spark_material.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 	return
