@@ -28,6 +28,13 @@ uniform float cover = 0.0;
 uniform vec2 cover_size = vec2(.1, .07);
 uniform vec2 cover_center = vec2(.5, .5);
 uniform vec4 cover_tint : source_color = vec4(1.0, .75, .35, 1.0);
+// The hit's swirl (SYNK mode with a replica flash set): on the hit frame a solid disc the size
+// and shape of the note hides it, then three spiral arms of light spin out of it and fade.
+// swirl_t is seconds since the hit; cover_size is the note's radius, so it fits any note size.
+uniform bool swirl = false;
+uniform float swirl_t = 0.0;
+uniform float swirl_seed = 0.0;
+const float SWIRL_LIFE = .34;
 const vec2 SPRITE = vec2(310.0, 186.0);
 const vec2 CENTRE = vec2(155.5, 90.5);
 const float ASPECT = 1.75;
@@ -93,7 +100,29 @@ void fragment(){
         picture=recolor ? mix(tint.rgb*light,vec3(light),smoothstep(.75,1.0,light)*.6) : art.rgb*tint.rgb;
     }
     vec3 impact=vec3(0.0);
-    if(cover>0.0){
+    if(swirl && cover>0.0){
+        vec2 q=(uv-cover_center)/max(cover_size,vec2(.001));
+        float r=length(q);
+        float a=atan(q.y,q.x);
+        float k=clamp(swirl_t/SWIRL_LIFE,0.0,1.0);
+        float out_k=1.0-pow(1.0-k,2.2);
+        // The note is hidden: full strength over its whole outline for the first frames.
+        float hide=1.0-smoothstep(.03,.11,swirl_t);
+        float disc=(1.0-smoothstep(.92,1.1,r))*hide;
+        // Three spiral arms, wound inward, spinning and unwinding outward as they fade.
+        float spin=swirl_seed+swirl_t*15.0;
+        float s=a*3.0+log(r+.08)*4.2-spin;
+        float arm=pow(.5+.5*cos(s),5.0);
+        float reach=mix(1.05,2.3,out_k);
+        float env=smoothstep(reach,reach*.45,r)*smoothstep(.0,.35,r);
+        float arms=arm*env*pow(1.0-k,1.4)*1.5;
+        // A soft glow under the arms keeps the note's spot lit while the arms spread.
+        float core=exp(-r*r*2.2)*(hide*.6+(1.0-k)*.9);
+        float rim=exp(-pow((r-mix(1.0,2.0,out_k))/.12,2.0))*(1.0-k)*.35;
+        float whiteness=clamp(hide+exp(-r*r*3.0)*(1.0-k),0.0,1.0);
+        vec3 col=mix(cover_tint.rgb,vec3(1.0),whiteness*.85);
+        impact=col*(disc*1.3+core+arms+rim)*cover;
+    } else if(cover>0.0){
         float r=length((uv-cover_center)/max(cover_size,vec2(.001)));
         float body=1.0-smoothstep(.9,1.12,r);
         float glow=exp(-max(r-1.0,0.0)*6.0)*.35;

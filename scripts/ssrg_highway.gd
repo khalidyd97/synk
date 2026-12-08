@@ -223,6 +223,15 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# SYNK mode: the note just hit is covered by a bright core its own size (not a slide
 	# crossing a lane, where no note sits).
 	if h.style == "ssrg" and synk_hit_look() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
+	# A replica flash set: the hit note is hidden under a swirl of its own size (ssrg_hit "swirl").
+	if h.style == "ssrg" and exact and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind):
+		start_cover(h, kind, false); h.swirl = true
+		# Sized to the note as drawn on the line (the cover's own size runs wide and tall here).
+		h.cover_size *= SWIRL_FIT; h.material.set_shader_parameter("cover_size", h.cover_size)
+		h.material.set_shader_parameter("swirl", true)
+		h.material.set_shader_parameter("swirl_seed", randf()*TAU)
+		h.material.set_shader_parameter("swirl_t", 0.0)
+		h.material.set_shader_parameter("cover_tint", Color.from_string(world.game.hit_color, SWIRL_TINT) if world.game.hit_color != "" else SWIRL_TINT)
 	h.node.visible = true; hits.append(h)
 	# SYNK mode: a flick lights the same hit as every other note, without SSRG's splash.
 	if kind == "flick" and not synk_hit_look() and not exact:
@@ -236,6 +245,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 const COVER_HOLD = .045
 const COVER_FADE = .12
 const COVER_SWELL = .08
+const SWIRL_LIFE = .34   # as ssrg_hit.gdshader's SWIRL_LIFE
+const SWIRL_TINT = Color("57e3ff")
+const SWIRL_FIT = Vector2(.78, .6)
 # Head art 212x116 and end caps 132x72 (highway_3d make_ssrg_cap), as drawn on the line. The
 # disc's outline sits a little inside the art's frame; flicks are drawn on the same disc.
 const COVER_HEAD = Vector2(212.0, 116.0)
@@ -271,7 +283,8 @@ func start_cover(h: Dictionary, kind: String, tail: bool) -> void:
 	h.material.set_shader_parameter("cover", 1.0)
 
 func stop_cover(h: Dictionary) -> void:
-	h.cover_age = -1.0
+	h.cover_age = -1.0; h.swirl = false
+	h.material.set_shader_parameter("swirl", false)
 	h.material.set_shader_parameter("cover", 0.0)
 
 func advance_cover(h: Dictionary, delta: float, playing: bool) -> void:
@@ -279,6 +292,10 @@ func advance_cover(h: Dictionary, delta: float, playing: bool) -> void:
 	if age < 0.0: return
 	if playing: age += delta
 	h.cover_age = age
+	if h.get("swirl", false):
+		h.material.set_shader_parameter("swirl_t", age)
+		if age >= SWIRL_LIFE: stop_cover(h)
+		return
 	var k = clampf((age-COVER_HOLD)/COVER_FADE, 0.0, 1.0)
 	h.material.set_shader_parameter("cover", 1.0-k*k*(3.0-2.0*k))
 	h.material.set_shader_parameter("cover_size", h.cover_size*(1.0+COVER_SWELL*k))
@@ -790,7 +807,9 @@ func advance_hits(delta: float, playing: bool) -> void:
 				var target: Dictionary = {}
 				for other in hits:
 					if int(other.get("channel",-1)) == now: target = other
-				if target.is_empty(): spawn(flash_lane_value(now), str(h.kind), entry, int(h.pointer_id))
+				if target.is_empty():
+					spawn(flash_lane_value(now), str(h.kind), entry, int(h.pointer_id))
+					stop_cover(hits[hits.size()-1])   # no note sits there: no swirl
 				else: target.sustain_entry = entry; target.pointer_id = h.pointer_id
 			elif h.age > HOLD_RETRIGGER: h.age = 0.0
 		# While a hold or slide is held, the flash plays to its .3 point and then reverses, over
