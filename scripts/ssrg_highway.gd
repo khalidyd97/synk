@@ -37,10 +37,10 @@ const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its ow
 const FLICK_SPARK_COUNT = 13   # halved: half as many shards
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
-# SYNK mode draws its hit flash this much larger than SSRG's.
+# SYNK mode draws its hit quad this much larger than SSRG's, room for the note-sized core...
 const SYNK_HIT_SCALE = 1.5
-# ...but its flare (the bloom art round the impact core) at this share of that size.
-const SYNK_FLARE_SCALE = .7
+# ...and draws SSRG's flash itself (ssrg_hit.gdshader "procedural") at exactly SSRG's size in it.
+const SYNK_FLARE_SCALE = 1.0/SYNK_HIT_SCALE
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1
@@ -122,8 +122,10 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
-	if kind!="special" and world.game.synk_art() and not synk_frames.is_empty(): frames=synk_frames
 	h.frames=frames
+	# SYNK mode: SSRG's Effect_A flash drawn by the shader, frame for frame, in SYNK's colours.
+	h.procedural = h.style == "ssrg" and kind != "special" and world.game.synk_art()
+	h.material.set_shader_parameter("procedural", h.procedural)
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
@@ -142,6 +144,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("art_scale", SYNK_FLARE_SCALE if world.game.synk_art() and kind != "special" else 1.0)
 	h.spark_node.visible = false
 	h.spark_material.set_shader_parameter("seed", randf() * 100.0)
+	if h.procedural: h.material.set_shader_parameter("seed", randf() * 100.0)
 	if h.style == "lumen":
 		h.material.set_shader_parameter("tint", lumen_tint(kind))
 		h.material.set_shader_parameter("direction", float(direction) if kind == "flick" else -1.0)
@@ -243,8 +246,8 @@ func return_flick_spark(spark: Dictionary) -> void:
 	flick_spark_pool.append({"node": spark.node, "material": spark.material})
 
 func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
-	if world.game.synk_art():
-		spawn_flick_rise(x, flash_scale); return
+	# SYNK mode throws SSRG's splash too (in SYNK's flick colour), from a flash of SSRG's size.
+	if world.game.synk_art(): flash_scale *= SYNK_FLARE_SCALE
 	var up = world.camera.basis.y.normalized()
 	var sidev = world.camera.basis.x.normalized()
 	var origin = flash_point(x)
@@ -743,6 +746,9 @@ func advance_hits(delta: float, playing: bool) -> void:
 			h.spark_node.visible = spark_t < 1.0 and not h.get("no_sparks",false)
 			spark_mat.set_shader_parameter("t",spark_t)
 			for key in ["tint","recolor","opacity"]: spark_mat.set_shader_parameter(key,h.material.get_shader_parameter(key))
+		elif h.get("procedural",false):
+			# Same clock as the art (loops, pulses and all), but gliding between its frames.
+			h.material.set_shader_parameter("frame", minf(11.0, shown_age*HIT_FPS))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 	return
