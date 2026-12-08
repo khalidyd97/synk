@@ -179,7 +179,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# crossing a lane, where no note sits).
 	if h.style == "ssrg" and world.game.synk_art() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	h.node.visible = true; hits.append(h)
-	if kind == "flick":
+	# SYNK mode: a flick lights the same hit as every other note, without SSRG's splash.
+	if kind == "flick" and not world.game.synk_art():
 		spawn_flick_sparks(h.x, h.node.scale.x)
 
 # SYNK mode's impact core (ssrg_hit.gdshader "cover"): the flash lights a disc the size and
@@ -459,9 +460,6 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 	var current=flash_lane_index(x)
 	var previous=int(h.get("last_cross_lane",current))
 	if current==previous:return
-	# SYNK mode: nothing is left behind on the lanes a slide passes; its one flash rides the note.
-	if world.game.synk_art():
-		h.last_cross_lane=current; return
 	var direction=1 if current>previous else -1
 	# Emit every intermediate lane even if a fast move crosses several between
 	# rendered frames. Revisiting a lane emits again, just like a new finger entry.
@@ -473,7 +471,6 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 		# Sliding throws no shards: only the bloom follows the finger across the lanes.
 		hits[hits.size()-1].no_sparks = true
 		stop_cover(hits[hits.size()-1])
-		hits[hits.size()-1].material.set_shader_parameter("soft", 1.0)
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -588,7 +585,8 @@ const SSRG_NOTE_COLORS = {"tap": Color("19acf5"), "hold": Color("ebb521"), "slid
 const SYNK_NOTE_COLORS = {"tap": Color("ffb43c"), "hold": Color("ff7a2e"), "slide": Color("ff7a2e"), "flick": Color("ffe9c0")}
 func hit_tint(kind: String) -> Color:
 	if world.game.hit_color != "": return Color.from_string(world.game.hit_color, Color.WHITE)
-	if world.game.synk_art(): return world.synk_toned("hold" if kind in ["hold","slide"] else ("flick" if kind=="flick" else "tap"), SYNK_NOTE_COLORS.get(kind, SYNK_NOTE_COLORS.tap))
+	# SYNK mode: taps, holds, slides and flicks all light the same hit, in one colour.
+	if world.game.synk_art(): return world.synk_toned("tap", SYNK_NOTE_COLORS.tap)
 	if world.game.uses_ssrg_gameplay(): return SSRG_NOTE_COLORS.get(kind, SSRG_NOTE_COLORS.tap)
 	return world.element_color(NOTE_HIT_KEYS.get(kind, "tap"), LUMEN_COLORS.get(kind, LUMEN_COLORS.tap))
 
@@ -770,7 +768,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if held:
 			var x=world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
 			if game.ssrg_playable_run and not strict:x=sustain_finger_x(h.sustain_entry,game.pointers,x)
-			if game.ssrg_playable_run and h.kind=="slide" and not finishing:emit_crossed_lane_hits(h,x)
+			# A slide lights a fresh flash on every lane it crosses, as in SSRG (SYNK mode too).
+			if (game.ssrg_playable_run or strict) and h.kind=="slide" and not finishing:emit_crossed_lane_hits(h,x)
 			# SYNK mode: the held flash rides the note's displayed lane exactly, under the slide.
 			if strict:
 				h.x = x; h.placed = true
