@@ -132,8 +132,11 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
-	if world.game.ssrg_playable_run and not sustain_entry.is_empty():x=sustain_finger_x(sustain_entry,world.game.pointers,x)
-	h.x = lane_flash_x(x); h.placed = false; h.glide_left = GLIDE_AFTER
+	# SYNK mode: the flash sits exactly on the note's displayed lane, never snapped to the
+	# key grid or moved to the finger.
+	var strict = world.game.synk_art()
+	if world.game.ssrg_playable_run and not sustain_entry.is_empty() and not strict:x=sustain_finger_x(sustain_entry,world.game.pointers,x)
+	h.x = x if strict else lane_flash_x(x); h.placed = false; h.glide_left = GLIDE_AFTER
 	# Keep the physical lane occupied by this sustain.  SKD starts another Effect_A
 	# instance whenever the finger enters a different lane; the older instances keep
 	# playing, which makes a fast slide read as a continuous chain of impacts.
@@ -707,7 +710,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		# A slide too quick for the flash to keep up: once it ends, the flash finishes its way to
 		# the last connector for a moment instead of stopping short.
 		var finishing = false
-		if not held and playing and not h.sustain_entry.is_empty() and h.get("placed",false) and not h.sustain_entry.has("missed_at") and float(h.get("glide_left",0.0)) > 0.0:
+		var strict = game.synk_art()
+		if not strict and not held and playing and not h.sustain_entry.is_empty() and h.get("placed",false) and not h.sustain_entry.has("missed_at") and float(h.get("glide_left",0.0)) > 0.0:
 			var last: Dictionary = h.sustain_entry.note
 			var end_x = lane_flash_x(world.note_x(SynkChart.lane_at(last, float(last.time)+float(last.duration))))
 			if absf(end_x-float(h.x)) > .001:
@@ -750,11 +754,15 @@ func advance_hits(delta: float, playing: bool) -> void:
 			hits.remove_at(i); release(h); continue
 		if held:
 			var x=world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
-			if game.ssrg_playable_run:x=sustain_finger_x(h.sustain_entry,game.pointers,x)
+			if game.ssrg_playable_run and not strict:x=sustain_finger_x(h.sustain_entry,game.pointers,x)
 			if game.ssrg_playable_run and h.kind=="slide" and not finishing:emit_crossed_lane_hits(h,x)
+			# SYNK mode: the held flash rides the note's displayed lane exactly, under the slide.
+			if strict:
+				h.x = x; h.placed = true
+				h.node.position = flash_point(h.x)
 			# The flash rests on lanes and glides between them, so it visibly passes every
 			# connector of a slide rather than jumping from one to the next.
-			if not finishing:
+			elif not finishing:
 				var target = lane_flash_x(x)
 				h.x = move_toward(float(h.x), target, glide_speed()*delta) if h.get("placed",false) else target
 				h.placed = true

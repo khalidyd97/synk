@@ -57,8 +57,8 @@ vec3 impact_light(vec2 p, float f){
     // Held: a calm glow that breathes about twice a second, after the impact has played.
     float hw = hold * smoothstep(2.0, 6.0, f);
     float breath = .82 + .18 * sin(f / 33.0 * 6.2831853 * 2.2 + seed);
-    float held = hw * breath * (.85 * exp(-pow(e / 38.0, 2.0)) + .3 * exp(-pow(e / 76.0, 2.0)));
-    float held_core = hw * breath * .5 * smoothstep(14.0, 6.0, e);
+    float held = hw * breath * (.9 * exp(-pow(e / 54.0, 2.0)) + .35 * exp(-pow(e / 104.0, 2.0)));
+    float held_core = hw * breath * .55 * smoothstep(22.0, 9.0, e);
     // Colour: hot white early and in the brightest parts, cooling to a deeper note colour.
     float cool = smoothstep(1.5, 8.0, f);
     vec3 deep = pow(tint.rgb, vec3(1.7)) * .85;
