@@ -35,6 +35,8 @@ var hits: Array = []
 var flick_sparks: Array = []
 const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its own, shorter or equal
 const FLICK_SPARK_COUNT = 13   # halved: half as many shards
+const SYNK_FLICK_SPARK_COUNT = 8   # SYNK mode: a few streaks
+const FLICK_LEAN = 22.0   # degrees a sideways flick's burst leans its way
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
 # SYNK mode draws its hit quad this much larger than SSRG's, room for the note-sized core...
@@ -144,7 +146,11 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("art_scale", SYNK_FLARE_SCALE if world.game.synk_art() and kind != "special" else 1.0)
 	h.spark_node.visible = false
 	h.spark_material.set_shader_parameter("seed", randf() * 100.0)
-	if h.procedural: h.material.set_shader_parameter("seed", randf() * 100.0)
+	if h.procedural:
+		h.material.set_shader_parameter("seed", randf() * 100.0)
+		h.material.set_shader_parameter("hold", 0.0); h.material.set_shader_parameter("soft", 0.0)
+		h.spark_material.set_shader_parameter("count", float(SPARK_COUNT))
+	h.hold_level = 0.0
 	if h.style == "lumen":
 		h.material.set_shader_parameter("tint", lumen_tint(kind))
 		h.material.set_shader_parameter("direction", float(direction) if kind == "flick" else -1.0)
@@ -165,7 +171,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if h.style == "ssrg" and world.game.synk_art() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	h.node.visible = true; hits.append(h)
 	if kind == "flick":
-		spawn_flick_sparks(h.x, h.node.scale.x)
+		spawn_flick_sparks(h.x, h.node.scale.x, direction)
 
 # SYNK mode's impact core (ssrg_hit.gdshader "cover"): the flash lights a disc the size and
 # shape of the note at full strength on the hit frame, holds it for a couple of frames and
@@ -180,10 +186,12 @@ const COVER_SWELL = .08
 const COVER_HEAD = Vector2(212.0, 116.0)
 const COVER_TAIL = Vector2(132.0, 72.0)
 const COVER_FIT = Vector2(.53, .5)
+# ...then drawn this much larger, so its glow spills a little past the note.
+const COVER_GROW = 1.15
 func start_cover(h: Dictionary, kind: String, tail: bool) -> void:
 	var node: Node3D = h.node
 	var quad: Vector2 = (node.mesh as QuadMesh).size*node.scale.x
-	var note = (COVER_TAIL if tail else COVER_HEAD)*COVER_FIT*world.SSRG_UNIT*world.ssrg_art_scale()
+	var note = (COVER_TAIL if tail else COVER_HEAD)*COVER_FIT*COVER_GROW*world.SSRG_UNIT*world.ssrg_art_scale()
 	var center = Vector2(.5, .5)
 	# The flash floats off the line (flash_point), so it is drawn at another scale and spot than
 	# the note: match them on screen, where the player sees them.
@@ -245,9 +253,14 @@ func return_flick_spark(spark: Dictionary) -> void:
 	spark.node.visible = false
 	flick_spark_pool.append({"node": spark.node, "material": spark.material})
 
-func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
-	# SYNK mode throws SSRG's splash too (in SYNK's flick colour), from a flash of SSRG's size.
-	if world.game.synk_art(): flash_scale *= SYNK_FLARE_SCALE
+func spawn_flick_sparks(x: float, flash_scale: float = 1.0, direction: int = -1) -> void:
+	# SYNK mode throws SSRG's splash too (in SYNK's flick colour), from a flash of SSRG's size,
+	# fewer streaks, and the whole burst leans toward a sideways flick (1 right, 3 left).
+	var synk = world.game.synk_art()
+	var lean = 0.0
+	if synk:
+		flash_scale *= SYNK_FLARE_SCALE
+		lean = deg_to_rad(FLICK_LEAN) * (1.0 if direction == 1 else (-1.0 if direction == 3 else 0.0))
 	var up = world.camera.basis.y.normalized()
 	var sidev = world.camera.basis.x.normalized()
 	var origin = flash_point(x)
@@ -263,7 +276,7 @@ func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
 	# Shrink the whole splash's travel so even the tallest spark stops at the middle of the screen.
 	var reach = flick_splash_reach(origin, up)
 	var fit = clampf((reach - FLICK_SPARK_MAX_LENGTH * .5 * world.FIT) / (flick_spark_max_rise() * world.FIT), 0.0, 1.0)
-	for i in FLICK_SPARK_COUNT:
+	for i in (SYNK_FLICK_SPARK_COUNT if synk else FLICK_SPARK_COUNT):
 		var spark = take_flick_spark(parent)
 		var node: MeshInstance3D = spark.node
 		var mat: ShaderMaterial = spark.material
@@ -279,7 +292,7 @@ func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
 		node.visible = false
 		# Mostly up: the sum of two randoms clusters angles near vertical, and none goes
 		# wider than FLICK_SPARK_SPREAD either side, so the spray leans the flick's way.
-		var angle = (randf() + randf() - 1.0) * deg_to_rad(FLICK_SPARK_SPREAD)
+		var angle = (randf() + randf() - 1.0) * deg_to_rad(FLICK_SPARK_SPREAD) + lean
 		# Faster the closer to vertical, so the tallest sparks shoot straight up.
 		var speed = (FLICK_SPARK_MIN_SPEED + randf() * FLICK_SPARK_EXTRA_SPEED) * world.FIT * (1.0 + 0.45 * cos(angle * 1.8)) * fit
 		var up_speed = cos(angle) * speed
@@ -288,7 +301,7 @@ func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
 		var life = FLICK_SPARK_LIFE * (0.6 + randf() * 0.4)
 		flick_sparks.append({"node": node, "material": mat, "age": -randf_range(FLICK_SPARK_DELAY.x, FLICK_SPARK_DELAY.y), "life": life, "base": base, "up_speed": up_speed, "side_speed": side_speed, "gravity": FLICK_SPARK_GRAVITY * world.FIT * fit, "size": size})
 		orient_flick_spark(node, side_speed, up_speed, Vector3.ONE * size)
-	spawn_flick_flare(origin, up, tint, parent, minf(reach, FLICK_FLARE_SIZE.y * world.FIT))
+	spawn_flick_flare(origin, up, tint, parent, minf(reach, FLICK_FLARE_SIZE.y * world.FIT), lean)
 
 # How far up (in world units, along the camera's up) the splash may reach from `origin`
 # before it would pass the middle of the screen.
@@ -311,13 +324,13 @@ func flick_spark_max_rise() -> float:
 const FLICK_FLARE_LIFE = .22
 const FLICK_FLARE_SIZE = Vector2(3.2, 11.0)
 var flick_flares: Array = []
-func spawn_flick_flare(origin: Vector3, up: Vector3, tint: Color, parent: Node3D, height: float) -> void:
+func spawn_flick_flare(origin: Vector3, up: Vector3, tint: Color, parent: Node3D, height: float, lean: float = 0.0) -> void:
 	var mesh = QuadMesh.new(); mesh.size = Vector2(FLICK_FLARE_SIZE.x * world.FIT, height)
 	var mat = ShaderMaterial.new(); mat.shader = FLICK_SPARK_SHADER; mat.render_priority = 9
 	mat.set_shader_parameter("tint", tint); mat.set_shader_parameter("glow", hit_tint("flick")); mat.set_shader_parameter("bend", 0.0); mat.set_shader_parameter("sharpness", 10.0)
 	var node = world.mesh_node(mesh, parent, mat)
 	node.rotation = world.camera.rotation
-	flick_flares.append({"node": node, "material": mat, "age": 0.0, "base": origin, "up": up, "height": height})
+	flick_flares.append({"node": node, "material": mat, "age": 0.0, "base": origin, "up": up, "height": height, "lean": lean})
 	advance_flick_flares(0.0, false)
 
 # SYNK mode's flick hit: the note's chevrons released upward through a soft plume, drawn on
@@ -359,9 +372,10 @@ func advance_flick_flares(delta: float, playing: bool) -> void:
 		# Shoots up fast (eased), stretching tall, while it fades.
 		var grow = 1.0 - pow(1.0 - k, 3.0)
 		var length = lerpf(.35, 1.0, grow)
-		f.node.scale = Vector3(lerpf(1.0, .55, k), length, 1.0)
-		f.node.position = f.base + f.up * (f.height * length * .5)
-		f.node.rotation = world.camera.rotation
+		var lean: float = f.get("lean", 0.0)
+		var along: Vector3 = f.up * cos(lean) + world.camera.basis.x.normalized() * sin(lean)
+		face_camera(f.node, -lean, Vector3(lerpf(1.0, .55, k), length, 1.0))
+		f.node.position = f.base + along * (f.height * length * .5)
 		f.material.set_shader_parameter("opacity", opacity * (1.0 - k) * (1.0 - k))
 
 const FLICK_SPARK_GRAVITY = 10.0
@@ -446,6 +460,7 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 		# Sliding throws no shards: only the bloom follows the finger across the lanes.
 		hits[hits.size()-1].no_sparks = true
 		stop_cover(hits[hits.size()-1])
+		hits[hits.size()-1].material.set_shader_parameter("soft", 1.0)
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -515,6 +530,10 @@ func make_hit() -> Dictionary:
 
 # One spark quad per spark of tools/make_synk_mode_art.py hit(), shared by every flash.
 const SPARK_COUNT = 8   # halved: half as many shards
+# SYNK mode while a hold or slide is held: this many sparks each time the last ones have
+# faded, and how fast the held glow fades once let go.
+const HELD_SPARKS = 2
+const HOLD_GLOW_FADE = .14
 var shared_spark_multimesh: MultiMesh
 func spark_multimesh() -> MultiMesh:
 	if shared_spark_multimesh == null:
@@ -699,14 +718,24 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if playing: h.age += delta; h.spark_age = float(h.get("spark_age",0.0))+delta
 		# While a hold or slide is held, the flash plays to its .3 point and then reverses, over
 		# and over (like SSRG), instead of snapping back to its first frame.
+		var procedural: bool = h.get("procedural",false)
 		if held:
 			h.looping = true
 		elif h.get("looping",false):
 			# Let go: carry on forward from the frame on screen.
-			h.looping = false; h.age = loop_age(h.age)
+			h.looping = false
+			if not procedural: h.age = loop_age(h.age)
 			# The hold or slide ended at the line: its end cap goes under the same bright core.
 			if h.style == "ssrg" and game.synk_art() and not h.sustain_entry.is_empty() and not h.sustain_entry.has("missed_at") and h.sustain_entry.get("done",false):
 				start_cover(h, str(h.kind), true)
+				# SYNK mode's impact: one final burst, shards and all.
+				if procedural:
+					h.age = 0.0; h.spark_age = 0.0
+					h.spark_material.set_shader_parameter("seed", randf() * 100.0)
+					h.spark_material.set_shader_parameter("count", float(SPARK_COUNT))
+		# Held: the calm glow comes up; let go, it fades out quickly (never cut off).
+		if procedural and playing:
+			h.hold_level = 1.0 if held else move_toward(float(h.hold_level), 0.0, delta/HOLD_GLOW_FADE)
 		advance_cover(h, delta, playing)
 		var pulse: bool = h.get("pulse",false)
 		var frames: Array=h.get("frames",imported_frames)
@@ -715,7 +744,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
 		var split: bool = h.get("split",false)
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
-		if split or h.get("procedural",false): bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
+		if split or procedural: bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
+		if procedural: bloom_done = bloom_done and float(h.hold_level) <= 0.0
 		if (not held and bloom_done) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held:
@@ -746,10 +776,17 @@ func advance_hits(delta: float, playing: bool) -> void:
 			h.spark_node.visible = spark_t < 1.0 and not h.get("no_sparks",false)
 			spark_mat.set_shader_parameter("t",spark_t)
 			for key in ["tint","recolor","opacity"]: spark_mat.set_shader_parameter(key,h.material.get_shader_parameter(key))
-		elif h.get("procedural",false):
-			# Same clock as the art (loops, pulses and all), but gliding between its frames.
-			h.material.set_shader_parameter("frame", minf(11.0, shown_age*HIT_FPS))
-			# A few slim shards and motes thrown up out of it (synk_hit_sparks.gdshader), once.
+		elif procedural:
+			# The impact plays forward once (a slide's lane crossing swells and settles back);
+			# a held note's breathing glow takes over after it.
+			h.material.set_shader_parameter("frame", (shown_age if pulse else float(h.age))*HIT_FPS)
+			h.material.set_shader_parameter("hold", ease(float(h.hold_level), .4))
+			# Held: a couple of small sparks now and then, never a strobe.
+			if held and playing and float(h.spark_age) >= SPARK_LIFE:
+				h.spark_age = 0.0
+				h.spark_material.set_shader_parameter("seed", randf() * 100.0)
+				h.spark_material.set_shader_parameter("count", float(HELD_SPARKS))
+			# A few slim shards and motes thrown up out of it (synk_hit_sparks.gdshader).
 			var shard_t = float(h.spark_age)*SPARK_FPS/10.0
 			h.spark_node.visible = shard_t < 1.0 and not h.get("no_sparks",false)
 			h.spark_material.set_shader_parameter("t",shard_t)
