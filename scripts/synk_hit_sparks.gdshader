@@ -15,6 +15,7 @@ uniform vec2 quad_size = vec2(310.0, 372.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool recolor = false;
 uniform float opacity = 1.0;
+uniform float spread = 1.0;     // how wide they may fly sideways (SYNK keeps them in the note's lane)
 uniform float count = 8.0;      // only the first this many sparks fly (a held note throws a few)
 const vec3 CORAL = vec3(1.0, .4196, .2392);
 
@@ -38,11 +39,11 @@ void vertex(){
     // Motes drift out slower than the shards and rise more.
     if(kite < .5){ speed *= .55; lift = .6 + .4 * lift; }
     float d = (.10 + speed * .78 * ease) * 150.0 * .8;
-    centre = vec2(155.0 + cos(angle) * d * .7, 278.0 + sin(angle) * d * .52 * .5 - (.45 + .55 * lift) * ease * 80.0);
+    centre = vec2(155.0 + cos(angle) * d * .7 * spread, 278.0 + sin(angle) * d * .52 * .5 - (.45 + .55 * lift) * ease * 80.0);
     float scale = kite > .5 ? sz * (1.0 - .55 * tt) : sz * (1.0 - .3 * tt);
     // Motes twinkle gently as they fade.
     if(kite < .5) alive *= .75 + .25 * sin(tt * 26.0 + hash(b + 7.0) * 6.2831853);
-    float rot = atan(-1.0, cos(angle) * .45) + spin * tt * .25;
+    float rot = atan(-1.0, cos(angle) * .45 * spread) + spin * tt * .25;
     info = vec4(kite, rot, scale, alive);
     // Big enough for the spark's glow to fade out inside it.
     float reach = (kite > .5 ? 5.0 : 4.5) * scale;

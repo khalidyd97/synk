@@ -41,8 +41,9 @@ vec3 impact_light(vec2 p, float f){
     float core = c * (smoothstep(rc, rc * .7, e) + .5 * exp(-e / (rc * .8)));
     // Shockwave ring.
     float k = clamp(f / 8.0, 0.0, 1.0);
-    float rr = 16.0 + 112.0 * ease_out(k);
-    float w = mix(3.2, 1.0, k);
+    // A tight burst: it stays close round the core.
+    float rr = 14.0 + 52.0 * ease_out(k);
+    float w = mix(2.8, 1.0, k);
     float ra = pow(1.0 - k, 1.6) * smoothstep(0.0, .5, f) * sharp;
     float ring = ra * (exp(-pow((e - rr) / w, 2.0)) + .22 * exp(-abs(e - rr) / (w * 3.0)));
     // Bloom.
@@ -59,7 +60,8 @@ vec3 impact_light(vec2 p, float f){
     float breath = .82 + .18 * sin(f / 33.0 * 6.2831853 * 2.2 + seed);
     // It may spread past the impact's own area, out to the edge of the hit quad.
     float held = hw * breath * (1.0 * exp(-pow(e / 88.0, 2.0)) + .45 * exp(-pow(e / 160.0, 2.0)));
-    float held_core = hw * breath * .8 * smoothstep(70.0, 30.0, e);
+    // The held dot: a huge white disc, about twice 0.2.49's, with a soft edge.
+    float held_core = hw * breath * .85 * smoothstep(130.0, 62.0, e);
     // Colour: hot white early and in the brightest parts, cooling to a deeper note colour.
     float cool = smoothstep(1.5, 8.0, f);
     vec3 deep = pow(tint.rgb, vec3(1.7)) * .85;

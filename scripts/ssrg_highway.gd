@@ -36,7 +36,6 @@ var flick_sparks: Array = []
 const FLICK_SPARK_LIFE = .3   # the longest a spark lives; each one picks its own, shorter or equal
 const FLICK_SPARK_COUNT = 13   # halved: half as many shards
 const SYNK_FLICK_SPARK_COUNT = 8   # SYNK mode: a few streaks
-const FLICK_LEAN = 22.0   # degrees a sideways flick's burst leans its way
 const FLICK_SPARK_SHADER = preload("res://scripts/flick_spark.gdshader")
 const FLICK_RISE_SHADER = preload("res://scripts/flick_rise.gdshader")
 # SYNK mode draws its hit quad this much larger than SSRG's, room for the note-sized core...
@@ -162,6 +161,13 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# Hit effects page: size, and an optional colour over the source art.
 	h.node.scale = Vector3.ONE * world.game.hit_size * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if world.game.synk_art() else 1.0)
 	h.node.rotation = world.camera.rotation
+	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
+	# over its neighbours (synk_hit_sparks.gdshader "spread").
+	var spread = 1.0
+	if h.procedural:
+		var px = 2.0*world.SSRG_UNIT*HIT_SCALE*h.node.scale.x
+		spread = clampf(synk_lane_width()*.5*.8/(SPARK_REACH_PX*px), .05, 1.0)
+	h.spark_material.set_shader_parameter("spread", spread)
 	if h.style == "ssrg":
 		# A colour picked on the Hit effects page wins; by default each flash takes its note's
 		# colour (blue taps, gold holds and slides, pink flicks). Special notes keep Effect_B.
@@ -174,7 +180,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if h.style == "ssrg" and world.game.synk_art() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	h.node.visible = true; hits.append(h)
 	if kind == "flick":
-		spawn_flick_sparks(h.x, h.node.scale.x, direction)
+		spawn_flick_sparks(h.x, h.node.scale.x)
 
 # SYNK mode's impact core (ssrg_hit.gdshader "cover"): the flash lights a disc the size and
 # shape of the note at full strength on the hit frame, holds it for a couple of frames and
@@ -256,14 +262,11 @@ func return_flick_spark(spark: Dictionary) -> void:
 	spark.node.visible = false
 	flick_spark_pool.append({"node": spark.node, "material": spark.material})
 
-func spawn_flick_sparks(x: float, flash_scale: float = 1.0, direction: int = -1) -> void:
+func spawn_flick_sparks(x: float, flash_scale: float = 1.0) -> void:
 	# SYNK mode throws SSRG's splash too (in SYNK's flick colour), from a flash of SSRG's size,
-	# fewer streaks, and the whole burst leans toward a sideways flick (1 right, 3 left).
+	# with fewer streaks, all of them rising straight up the note's own lane.
 	var synk = world.game.synk_art()
-	var lean = 0.0
-	if synk:
-		flash_scale *= SYNK_FLARE_SCALE
-		lean = deg_to_rad(FLICK_LEAN) * (1.0 if direction == 1 else (-1.0 if direction == 3 else 0.0))
+	if synk: flash_scale *= SYNK_FLARE_SCALE
 	var up = world.camera.basis.y.normalized()
 	var sidev = world.camera.basis.x.normalized()
 	var origin = flash_point(x)
@@ -276,6 +279,8 @@ func spawn_flick_sparks(x: float, flash_scale: float = 1.0, direction: int = -1)
 	var deep = glow.darkened(.35)
 	# Sparks rise out of the flash's bright disc, not from one point at its centre.
 	var disc = Vector2(620, 372) * world.SSRG_UNIT * HIT_SCALE * flash_scale * Vector2(.1, .04)
+	var lane_half = synk_lane_width() * .5
+	if synk: disc.x = minf(disc.x, lane_half * .3)
 	# Shrink the whole splash's travel so even the tallest spark stops at the middle of the screen.
 	var reach = flick_splash_reach(origin, up)
 	var fit = clampf((reach - FLICK_SPARK_MAX_LENGTH * .5 * world.FIT) / (flick_spark_max_rise() * world.FIT), 0.0, 1.0)
@@ -294,17 +299,19 @@ func spawn_flick_sparks(x: float, flash_scale: float = 1.0, direction: int = -1)
 		node.position = base
 		node.visible = false
 		# Mostly up: the sum of two randoms clusters angles near vertical, and none goes
-		# wider than FLICK_SPARK_SPREAD either side, so the spray leans the flick's way.
-		var angle = (randf() + randf() - 1.0) * deg_to_rad(FLICK_SPARK_SPREAD) + lean
+		# wider than FLICK_SPARK_SPREAD either side.
+		var angle = (randf() + randf() - 1.0) * deg_to_rad(FLICK_SPARK_SPREAD)
 		# Faster the closer to vertical, so the tallest sparks shoot straight up.
 		var speed = (FLICK_SPARK_MIN_SPEED + randf() * FLICK_SPARK_EXTRA_SPEED) * world.FIT * (1.0 + 0.45 * cos(angle * 1.8)) * fit
 		var up_speed = cos(angle) * speed
 		var side_speed = sin(angle) * speed
 		# Each spark dies at its own random time, so the spray thins out gradually.
 		var life = FLICK_SPARK_LIFE * (0.6 + randf() * 0.4)
+		# SYNK mode: no streak drifts out of the note's lane before it dies.
+		if synk and absf(side_speed) * life > lane_half * .5: side_speed = signf(side_speed) * lane_half * .5 / life
 		flick_sparks.append({"node": node, "material": mat, "age": -randf_range(FLICK_SPARK_DELAY.x, FLICK_SPARK_DELAY.y), "life": life, "base": base, "up_speed": up_speed, "side_speed": side_speed, "gravity": FLICK_SPARK_GRAVITY * world.FIT * fit, "size": size})
 		orient_flick_spark(node, side_speed, up_speed, Vector3.ONE * size)
-	spawn_flick_flare(origin, up, tint, parent, minf(reach, FLICK_FLARE_SIZE.y * world.FIT), lean)
+	spawn_flick_flare(origin, up, tint, parent, minf(reach, FLICK_FLARE_SIZE.y * world.FIT))
 
 # How far up (in world units, along the camera's up) the splash may reach from `origin`
 # before it would pass the middle of the screen.
@@ -452,6 +459,9 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 	var current=flash_lane_index(x)
 	var previous=int(h.get("last_cross_lane",current))
 	if current==previous:return
+	# SYNK mode: nothing is left behind on the lanes a slide passes; its one flash rides the note.
+	if world.game.synk_art():
+		h.last_cross_lane=current; return
 	var direction=1 if current>previous else -1
 	# Emit every intermediate lane even if a fast move crosses several between
 	# rendered frames. Revisiting a lane emits again, just like a new finger entry.
@@ -499,6 +509,10 @@ func update_countdown_sweep(remaining:float) -> void:
 # the line of sight. It shows exactly on that point on screen (lifting it instead made outer
 # flashes drift off the line and look tilted) and draws in front of the track.
 const FLASH_PULL = 3.0
+# One key's width across the judgment line, in world units: the width of a note's lane.
+func synk_lane_width() -> float:
+	return flash_lane_step()*absf(world.note_x(1.0)-world.note_x(0.0))*world.width_at(1.0)
+
 func flash_point(x: float) -> Vector3:
 	# x is across the unspread road; the Horizon floor's lanes sit wider at the line.
 	var on_line = Vector3(x*world.width_at(1.0), .035, 0)
@@ -536,6 +550,7 @@ const SPARK_COUNT = 8   # halved: half as many shards
 # SYNK mode while a hold or slide is held: this many sparks each time the last ones have
 # faded, and how fast the held glow fades once let go.
 const HELD_SPARKS = 2
+const SPARK_REACH_PX = 84.0   # widest sideways throw of a shard in synk_hit_sparks.gdshader, sprite px
 const HOLD_GLOW_FADE = .14
 var shared_spark_multimesh: MultiMesh
 func spark_multimesh() -> MultiMesh:
