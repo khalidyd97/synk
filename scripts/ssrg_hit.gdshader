@@ -6,6 +6,9 @@ uniform float frame = 0.0;
 uniform float opacity = 1.0;
 uniform float core_alpha = 1.0;
 uniform bool recolor = false;
+// Fades the art to an oval inside its frame: frame sets whose haze fills the whole frame would
+// otherwise end in a visible box. 0 leaves the art as drawn.
+uniform float oval_fade = 0.0;
 uniform float art_scale = 1.0;   // SYNK flash drawn at this share of the quad round the core
 // SYNK mode's own impact, drawn here instead of read from art (procedural = true). In sprite
 // pixels (310 x 186, centre 155.5, 90.5) on ellipses 1.75 times as wide as tall, the highway's
@@ -85,7 +88,7 @@ void fragment(){
         art.a=1.0;
     } else {
         art=texture(atlas,art_uv)*inside;
-        art.rgb*=core_alpha;
+        art.rgb*=core_alpha*mix(1.0,1.0-smoothstep(.15,.92,length((art_uv-.5)*2.0)),oval_fade);
         float light=max(art.r,max(art.g,art.b));
         picture=recolor ? mix(tint.rgb*light,vec3(light),smoothstep(.75,1.0,light)*.6) : art.rgb*tint.rgb;
     }

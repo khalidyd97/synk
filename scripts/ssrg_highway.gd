@@ -168,6 +168,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and synk_hit_look()
 	h.material.set_shader_parameter("procedural", h.procedural)
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
+	# Replica sets fill their frame with haze: faded to an oval so the glow never ends in a box.
+	h.material.set_shader_parameter("oval_fade", 1.0 if frames == synk_set_frames and not frames.is_empty() else 0.0)
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
