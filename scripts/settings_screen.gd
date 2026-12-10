@@ -240,7 +240,7 @@ var rail_design_input: OptionButton
 var rail_design_row: Control
 var highway_design_input: OptionButton
 var highway_design_row: Control
-var backdrop_input: OptionButton
+var backdrop_cards: Dictionary = {}
 var backdrop_row: Control
 var note_thickness_input: OptionButton
 var note_design_input: OptionButton
@@ -272,6 +272,14 @@ func connect_switch(control: Switch,callback: Callable) -> void:
     control.toggled.connect(func(on):
         if Action.was_dragged(control): control.set_pressed_no_signal(not on)
         else: callback.call(on))
+# The Background picker's cards: the chosen one outlined in the accent colour.
+func refresh_backdrop_cards() -> void:
+    for key in backdrop_cards:
+        var chosen: bool=key==game.synk_backdrop_style
+        var box=style(Color(1,1,1,.10) if chosen else Color(1,1,1,.04),ACCENT if chosen else Color("373c55"),14)
+        box.border_color=ACCENT if chosen else Color("373c55")
+        box.set_border_width_all(3 if chosen else 1)
+        for state in ["normal","hover","pressed","focus"]: backdrop_cards[key].add_theme_stylebox_override(state,box)
 func row(parent: Node,title: String,hint: String,height: float=132) -> PanelContainer:
     var panel=PanelContainer.new(); parent.add_child(panel); panel.custom_minimum_size=Vector2(0,height)
     panel.add_theme_stylebox_override("panel",style(Color("141414"),Color("292c43"),18))
@@ -498,16 +506,29 @@ func build_highway(items: VBoxContainer) -> void:
     add_control(highway_design_row,highway_design_input)
     preload("res://scripts/modal_input.gd").register(highway_design_input.get_popup())
     highway_design_input.item_selected.connect(func(index): game.change_synk_highway_design(game.SYNK_HIGHWAY_DESIGNS.keys()[index]))
-    backdrop_row=row(items,"Background","SYNK mode: the animation on the stage behind the highway.")
-    backdrop_input=OptionButton.new()
-    for key in game.SYNK_BACKDROPS: backdrop_input.add_item(game.SYNK_BACKDROPS[key])
-    backdrop_input.add_theme_font_size_override("font_size",21); backdrop_input.get_popup().add_theme_font_size_override("font_size",21)
-    backdrop_input.get_popup().add_theme_constant_override("v_separation",16)
-    backdrop_input.add_theme_stylebox_override("normal",highway_picker_style)
-    for state in ["focus","hover","pressed"]: backdrop_input.add_theme_stylebox_override(state,highway_picker_focus)
-    add_control(backdrop_row,backdrop_input)
-    preload("res://scripts/modal_input.gd").register(backdrop_input.get_popup())
-    backdrop_input.item_selected.connect(func(index): game.change_synk_backdrop(game.SYNK_BACKDROPS.keys()[index]))
+    # The stage behind the highway: a row of preview cards (assets/synk_mode/backdrops/<key>.png)
+    # to scroll through and tap, the chosen one outlined.
+    backdrop_row=row(items,"Background","SYNK mode: the stage behind the highway. Tap a preview.",318)
+    var backdrop_captions: VBoxContainer=(backdrop_row.get_meta("control_line") as HBoxContainer).get_child(0)
+    var backdrop_scroll=ScrollContainer.new(); backdrop_scroll.custom_minimum_size=Vector2(0,214)
+    backdrop_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    backdrop_captions.add_child(backdrop_scroll)
+    var backdrop_strip=HBoxContainer.new(); backdrop_strip.add_theme_constant_override("separation",14); backdrop_scroll.add_child(backdrop_strip)
+    for key in game.SYNK_BACKDROPS:
+        var id: String=key
+        var card=Button.new(); card.custom_minimum_size=Vector2(236,204); card.focus_mode=Control.FOCUS_NONE
+        card.mouse_filter=Control.MOUSE_FILTER_PASS
+        var box=VBoxContainer.new(); box.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.position=Vector2(8,8); box.size=Vector2(220,188)
+        box.add_theme_constant_override("separation",6); card.add_child(box)
+        var thumb=TextureRect.new(); thumb.mouse_filter=Control.MOUSE_FILTER_IGNORE; thumb.custom_minimum_size=Vector2(220,148)
+        thumb.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        var art_path="res://assets/synk_mode/backdrops/%s.png" % id
+        if ResourceLoader.exists(art_path): thumb.texture=load(art_path)
+        box.add_child(thumb)
+        var name_label=label(box,game.SYNK_BACKDROPS[id],16); name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        card.pressed.connect(func(): game.change_synk_backdrop(id); refresh_backdrop_cards())
+        backdrop_strip.add_child(card); backdrop_cards[id]=card
+    refresh_backdrop_cards()
     rail_design_row=row(items,"Rail design","SYNK mode: the look of the two rails beside the road.")
     rail_design_input=OptionButton.new()
     for key in game.SYNK_RAIL_DESIGNS: rail_design_input.add_item(game.SYNK_RAIL_DESIGNS[key])
@@ -677,7 +698,7 @@ func refresh() -> void:
     if rail_design_input: rail_design_input.select(game.SYNK_RAIL_DESIGNS.keys().find(game.synk_rail_design))
     if highway_design_row: highway_design_row.visible=game.highway_style=="synk"
     if backdrop_row: backdrop_row.visible=game.highway_style=="synk"
-    if backdrop_input: backdrop_input.select(game.SYNK_BACKDROPS.keys().find(game.synk_backdrop_style))
+    refresh_backdrop_cards()
     if highway_design_input: highway_design_input.select(game.SYNK_HIGHWAY_DESIGNS.keys().find(game.synk_highway_design))
     # The Horizon floor has no rails.
     if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"

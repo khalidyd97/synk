@@ -16,6 +16,11 @@ var flow = 0.0            # how far the slide's motion has pushed the ribbons al
 var last_lane = -1.0
 var last_count = 0
 var lane_speed = 0.0      # the slide's speed across lanes, smoothed so zigzags don't jerk the waves
+# Each successful hit: 1 at the hit, fading out (the stage pieces flare with it), and where it
+# landed on screen.
+var hit_glow = 0.0
+var hit_x = 0.5
+var seen_judged = -1
 
 # The lanes of the holds and slides being held right now.
 func held_lanes() -> Array:
@@ -99,3 +104,12 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("horizon", 1.0 if game.synk_highway_design == "horizon" else 0.0)
 	material.set_shader_parameter("style", maxi(0, game.SYNK_BACKDROPS.keys().find(game.synk_backdrop_style)))
 	follow_held(delta, view)
+	material.set_shader_parameter("beats_total", beats)
+	if game.judged != seen_judged:
+		if seen_judged >= 0 and game.judged > seen_judged and game.judgement != "MISS":
+			hit_glow = 1.0
+			hit_x = (world.camera.unproject_position(Vector3(world.lane_world_x(float(game.flash_lane)) * world.width_at(1.0), 0, 0)) / view).x
+		seen_judged = game.judged
+	hit_glow = maxf(0.0, hit_glow - delta / .45)
+	material.set_shader_parameter("hit", hit_glow * hit_glow)
+	material.set_shader_parameter("hit_x", hit_x)

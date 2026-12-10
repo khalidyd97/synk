@@ -204,6 +204,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("particles", world.game.features.effect("Particles"))
 	# Hit effects page: size, and an optional colour over the source art.
 	h.node.scale = Vector3.ONE * world.game.hit_size * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if synk_hit_look() else 1.0)
+	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
+	if exact and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
 	h.node.rotation = world.camera.rotation
 	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
 	# over its neighbours (synk_hit_sparks.gdshader "spread").
@@ -251,6 +253,7 @@ const COVER_SWELL = .08
 const SWIRL_LIFE = .34   # as ssrg_hit.gdshader's SWIRL_LIFE
 const SWIRL_TINT = Color("57e3ff")
 const SWIRL_FIT = Vector2(.78, .6)
+const SYNK_SET_ORB_SCALE = 1.35   # replica sets: the flash (its orb) this much larger
 const SYNK_HIT_OPEN_FRAME = 2.0   # replica sets: the flash opens on this frame (its brightest)
 # Head art 212x116 and end caps 132x72 (highway_3d make_ssrg_cap), as drawn on the line. The
 # disc's outline sits a little inside the art's frame; flicks are drawn on the same disc.

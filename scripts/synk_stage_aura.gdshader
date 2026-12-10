@@ -27,6 +27,12 @@ uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // Which animation (main.gd SYNK_BACKDROPS): 0 waves (the arc ribbons), 1 sun rings,
 // 2 light dust, 3 aurora, 4 ember skyline, 5 sun rings and light dust together.
 uniform int style = 0;
+// 7..11: the stage pieces behind the highway (see below). hit is 1 on each successful hit and
+// fades out; hit_x is where on screen it landed.
+uniform float beats_total = 0.0;   // beats since the chart's start (beat is its fraction)
+float beat_count(float offset) { return beats_total + offset * 0.37; }
+uniform float hit = 0.0;
+uniform float hit_x = 0.5;
 #include "res://scripts/synk_tone.gdshaderinc"
 global uniform float synk_time;
 #include "res://scripts/synk_stage_mask.gdshaderinc"
@@ -38,6 +44,130 @@ const int RIBBONS = 4;
 
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float hash2(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
+
+// --- The stage pieces behind the highway (styles 7..11) ---------------------------------------
+// Each is placed in the open stage beside the highway (the vanishing point sits under the album
+// cover, so they are centred lower and drawn large): p is the screen from the piece's centre,
+// aspect-correct, y down, scaled to the piece.
+//   7 Event Horizon     a black hole sits where the road ends: a tilted accretion disc of plasma
+//                       whirls round it, lensed into an arc over the top; the bass swells the
+//                       disc and every hit sends a flare racing round it
+//   8 Cathedral         vast shafts of light fan up from behind the horizon like a cathedral's
+//                       windows, sweeping slowly; each beat lights a new shaft and the combo
+//                       opens more of them
+//   9 Orbital           giant planetary rings cross the sky at different tilts, dust streaming
+//                       round them; a hit launches a comet round its ring
+//   10 Neon Ridges      a mirrored range of wireframe mountains on the horizon whose peaks rise
+//                       and fall with the bass and the melody, under a field of stars
+//   11 Cymatic Bloom    a vast mandala of standing waves (Chladni figures) blooms behind the
+//                       horizon, its pattern changing on every beat; hits ripple its petals
+vec3 stage_piece(int which, vec2 at, float kick, float lift) {
+	vec3 col = vec3(0.0);
+	vec2 centre = which == 8 ? vec2(0.5, 1.08) : (which == 10 ? vec2(0.5, 0.56) : vec2(0.5, 0.42));
+	float zoom = which == 10 ? 1.0 : (which == 8 ? 0.6 : 0.55);
+	vec2 p = (at - centre) * vec2(aspect, 1.0) * zoom;
+	float t = synk_time;
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	if (which == 7) {
+		// The disc, seen tilted: an ellipse round the hole.
+		vec2 d = vec2(p.x, p.y * 3.2);
+		float dr = length(d);
+		float ang = atan(d.y, d.x);
+		float swirl = 0.5 + 0.5 * sin(ang * 3.0 - t * 2.2 + log(dr + 0.05) * 6.0);
+		float disc = exp(-pow((dr - (0.34 + 0.05 * bass)) / (0.11 + 0.03 * bass), 2.0));
+		float front = smoothstep(-0.02, 0.04, p.y);   // the near half passes in front of the hole
+		vec3 plasma = mix(vec3(1.0, 0.45, 0.15), vec3(1.0, 0.85, 0.6), swirl);
+		col += plasma * disc * (0.35 + 0.65 * swirl) * (0.7 + 0.3 * front) * (0.6 + 0.4 * lift);
+		// Light bent over the top of the hole: a thin arc.
+		float lens = exp(-pow((r - 0.19) / 0.012, 2.0)) * smoothstep(0.05, -0.12, p.y);
+		col += vec3(1.0, 0.7, 0.4) * lens * (0.8 + 0.6 * kick);
+		// The hole: pure black inside its shadow, with a bright photon ring.
+		col *= smoothstep(0.13, 0.16, r);
+		col += vec3(1.0, 0.9, 0.75) * exp(-pow((r - 0.155) / 0.006, 2.0)) * (0.9 + 0.5 * kick);
+		// A flare racing round the disc after each hit.
+		float fa = mod(ang - (1.0 - hit) * 9.0 - hit_x * 6.0, 6.2831853);
+		col += vec3(1.0, 0.95, 0.85) * disc * exp(-pow(min(fa, 6.2831853 - fa) / 0.25, 2.0)) * hit * 2.5;
+		col += vec3(0.6, 0.25, 0.08) * exp(-r * 3.0) * 0.25;
+	} else if (which == 8) {
+		if (p.y < 0.05) {
+			float fan = a + 1.5707963;   // 0 straight up
+			float shafts = 0.0;
+			for (int i = 0; i < 9; i++) {
+				float fi = float(i);
+				if (fi > 3.0 + energy * 6.0) break;
+				float centre = (hash(fi + 3.0) - 0.5) * 2.4 + 0.25 * sin(t * (0.12 + 0.05 * hash(fi)) + fi);
+				float w = 0.03 + 0.05 * hash(fi + 9.0);
+				float lit = 0.4 + 0.6 * exp(-fract(beat_count(fi)) * 3.0);
+				shafts += exp(-pow((fan - centre) / w, 2.0)) * lit * (0.6 + 0.4 * hash(fi + 1.0));
+			}
+			float rise = smoothstep(0.05, -0.02, p.y) * exp(-r * 1.3);
+			col += mix(vec3(1.0, 0.6, 0.25), vec3(1.0, 0.92, 0.75), shafts * 0.5) * shafts * rise * (0.55 + 0.45 * lift);
+			// Dust drifting in the shafts.
+			float dust = step(0.985, hash2(floor(at * vec2(260.0, 160.0)) + floor(t * 2.0)));
+			col += vec3(1.0, 0.9, 0.7) * dust * shafts * rise * 2.0;
+		}
+		col += vec3(1.0, 0.55, 0.2) * exp(-pow(p.y / 0.035, 2.0)) * exp(-abs(p.x) * 1.2) * (0.35 + 0.3 * kick + 0.5 * hit);
+	} else if (which == 9) {
+		for (int i = 0; i < 3; i++) {
+			float fi = float(i);
+			float tilt = -0.35 + fi * 0.32;
+			float c = cos(tilt), s = sin(tilt);
+			vec2 rp = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
+			vec2 e = vec2(rp.x, rp.y * (3.0 + fi * 1.4));
+			float er = length(e);
+			float radius = 0.55 + fi * 0.28;
+			float ring = exp(-pow((er - radius) / (0.010 + 0.004 * fi), 2.0));
+			float ang = atan(e.y, e.x);
+			float stream = 0.5 + 0.5 * sin(ang * (40.0 + fi * 13.0) - t * (1.5 + fi));
+			col += mix(vec3(1.0, 0.6, 0.3), vec3(0.75, 0.8, 1.0), fi / 2.0) * ring * (0.25 + 0.5 * stream) * (0.6 + 0.4 * lift);
+			// A comet round this ring after a hit.
+			float ca = mod(ang - (1.0 - hit) * 7.0 - fi * 2.0, 6.2831853);
+			col += vec3(1.0, 0.95, 0.85) * ring * exp(-ca * 2.5) * hit * 3.0;
+		}
+		// The planet they circle, low on the horizon.
+		float planet = smoothstep(0.215, 0.205, length(p - vec2(0.0, 0.03)));
+		col *= 1.0 - planet;
+		col += vec3(0.9, 0.45, 0.2) * planet * smoothstep(0.25, -0.2, p.y - p.x * 0.6) * 0.25;
+		col += vec3(1.0, 0.7, 0.4) * exp(-pow((length(p - vec2(0.0, 0.03)) - 0.21) / 0.008, 2.0)) * 0.6;
+	} else if (which == 10) {
+		// Stars.
+		vec2 cell = floor(at * vec2(aspect * 90.0, 90.0));
+		float star = step(0.992, hash2(cell)) * (0.5 + 0.5 * sin(t * 3.0 + hash2(cell + 7.0) * 30.0));
+		col += vec3(0.9, 0.85, 1.0) * star * smoothstep(0.0, -0.1, p.y) * 0.8;
+		// Ridges: a few layers of peaks along the horizon, mirrored across the middle.
+		for (int i = 0; i < 3; i++) {
+			float fi = float(i);
+			float x = abs(p.x) * (5.0 + fi * 3.0) + fi * 11.0;
+			float peaks = abs(fract(x) - 0.5) * 2.0;
+			float hgt = (0.12 + 0.16 * hash(floor(x) + fi * 31.0)) * (1.0 - peaks) * (0.6 + 0.9 * (fi == 0.0 ? bass : mids) + 0.25 * kick);
+			float ridge = -hgt * (1.0 - fi * 0.25) * smoothstep(0.0, 0.25, abs(p.x));
+			float line = exp(-pow((p.y - ridge) / 0.003, 2.0));
+			float fill = step(ridge, p.y) * step(p.y, 0.0);
+			vec3 neon = mix(vec3(1.0, 0.3, 0.6), vec3(1.0, 0.65, 0.2), fi / 2.0);
+			col *= 1.0 - fill * 0.85;
+			col += neon * line * (0.9 - fi * 0.2) * (0.7 + 0.5 * hit);
+			// Wireframe: lines down the slopes.
+			float rib = exp(-pow(fract(x * 2.0) - 0.5, 2.0) / 0.0008) * fill;
+			col += neon * rib * 0.25;
+		}
+		col += vec3(1.0, 0.4, 0.5) * exp(-pow(p.y / 0.02, 2.0)) * (0.4 + 0.3 * kick);
+	} else if (which == 11) {
+		float k = floor(beat_count(0.0));
+		float m = 3.0 + mod(k, 4.0), n = 5.0 + mod(k * 3.0, 5.0);
+		float blend = smoothstep(0.0, 0.35, fract(beat_count(0.0)));
+		vec2 u = p * 2.4;
+		float ch = cos(m * 3.14159 * u.x) * cos(n * 3.14159 * u.y) - cos(n * 3.14159 * u.x) * cos(m * 3.14159 * u.y);
+		float ring_r = r * (14.0 + 3.0 * mod(k, 3.0)) - t * 2.0;
+		float petals = cos(a * (6.0 + 2.0 * mod(k, 3.0)) + sin(ring_r) * 0.6 - hit * 4.0);
+		float field = mix(abs(petals * cos(ring_r)), abs(ch), blend * 0.5);
+		float lines = exp(-field * field / 0.004);
+		float fade = smoothstep(0.85, 0.15, r) * smoothstep(0.02, 0.08, r);
+		col += mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.85, 0.6), smoothstep(0.6, 0.1, r)) * lines * fade * (0.45 + 0.4 * lift + 0.6 * hit);
+		col += vec3(1.0, 0.7, 0.4) * exp(-r * 6.0) * (0.25 + 0.4 * kick);
+	}
+	return col;
+}
 
 void fragment() {
 	// True screen position (0..1, y down), whatever the backdrop quad's size.
@@ -171,6 +301,8 @@ void fragment() {
 		col += WARM * window * lit * 0.55;
 		col += EMBER * 0.08 * step(base, at.y) * exp(-(at.y - base) / 0.2);
 	}
+
+	if (style >= 7) col += stage_piece(style, at, kick, lift);
 
 	// Horizon floor: a sunset glow on the horizon behind the road's far end (no line across
 	// the screen).
