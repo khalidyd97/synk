@@ -3,12 +3,12 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 
 // SYNK mode's "Vinyl" highway (ssrg_stage.gd): a real record lying on the stage. Its spindle
 // is the highway's vanishing point, so the lanes are radii of the record and the notes ride
-// outward across the grooves to the tonearm, which rests on the judgment line.
+// outward across the grooves toward the judgment line.
 //   - the record turns once a bar; the song's cover is its label
 //   - fine grooves, smooth gaps between tracks, a raised rim, dust specks turning with it
 //   - two fixed light streaks across the grooves, as a lamp reflects in real vinyl
-//   - a silver platter edge with strobe dots, a tonearm from the right with its headshell
-//   - a hit sends a glint round its groove and bumps the needle
+//   - a silver platter edge with strobe dots
+//   - a hit sends a glint round its groove
 // Drawn on the flat stage canvas like the Horizon floor: a circle there is the record seen
 // at the highway's angle. Timing, lanes and notes are untouched.
 #include "res://scripts/ssrg_warp.gdshaderinc"
@@ -36,7 +36,7 @@ float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
 // The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
 // on screen: from just under the cover tile at the top to just below the judgment line.
 const float FIT = 1.45;
-const float LIFT = 4.3;
+const float LIFT = 7.9;
 // A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
 // toward the player, from the spindle.
 vec2 record_point(vec2 c) {
@@ -60,7 +60,7 @@ void fragment() {
 	float W = SPINDLE;
 	vec2 d = record_point(canvas.xz);              // from the spindle, +y toward the player
 	float line_width = lane_step * ssrg_width(1.0);
-	float lane = canvas.x / line_width;            // the real lane, for the needle line
+	float lane = canvas.x / line_width;            // the real lane, for the judgment line
 	float r = length(d) / W;
 	float ang = atan(d.x, d.y);
 	float turn = beat_now / 4.0 * TAU;               // once a bar
@@ -135,45 +135,12 @@ void fragment() {
 		col *= smoothstep(PLATTER, PLATTER - 0.004, r);
 	}
 
-	// The needle line: where the stylus sits, a fine silver line across the lanes.
+	// The judgment line: a fine silver line across the lanes.
 	float dz = canvas.z - bar_center;
 	float zaa = max(fwidth(canvas.z), 0.0005);
 	float reach = smoothstep(edge + 0.25, edge - 0.05, abs(lane));
 	col += vec3(0.85, 0.87, 0.95) * band(dz, zaa * 1.4 + 0.03) * reach * 0.5 * (1.0 + 0.4 * pulse);
 	col += vec3(0.8, 0.8, 0.9) * band(dz, bar_half) * reach * 0.05;
-
-	// The tonearm, from its pivot right of the record to the headshell at the line's end.
-	float bump = 0.0;
-	for (int i = 0; i < 8; i++) bump += exp(-hits[i].y * 14.0) * hits[i].z;
-	// Drawn on the road like the record, in lane widths.
-	vec2 head = record_point(vec2((edge + 0.35) * line_width, bar_center)) + vec2(0.0, 0.04 * bump);
-	vec2 pivot = head + vec2(3.2, -6.5);   // right of the record, up the road from the headshell
-	vec2 bend = mix(pivot, head, 0.78) + vec2(0.5, 0.0);
-	vec2 c2 = d;
-	float tube = min(segment(c2, pivot, bend), segment(c2, bend, head + vec2(0.5, -0.2)));
-	float tube_r = 0.12;
-	if (tube < tube_r + 0.02) {
-		float across = tube / tube_r;
-		vec3 metal = vec3(0.78, 0.8, 0.85) * (0.45 + 0.55 * band(across - 0.35, 0.4));
-		float m = smoothstep(tube_r + 0.02, tube_r - 0.01, tube);
-		col = mix(col, metal, m); alpha = max(alpha, m);
-	}
-	// Headshell: a dark block with a silver edge, holding the cartridge over the line.
-	vec2 hs = abs(c2 - (head + vec2(0.3, -0.1))) - vec2(0.48, 0.28);
-	float shell = length(max(hs, 0.0)) + min(max(hs.x, hs.y), 0.0);
-	if (shell < 0.03) {
-		float m = smoothstep(0.03, 0.0, shell);
-		vec3 body = mix(vec3(0.06, 0.06, 0.07), vec3(0.8, 0.8, 0.85), smoothstep(-0.04, -0.005, shell));
-		col = mix(col, body, m); alpha = max(alpha, m);
-	}
-	// Pivot: a black base with a silver collar and counterweight behind it.
-	float pv = length(c2 - pivot);
-	float cw = length(c2 - (pivot + normalize(pivot - bend) * 0.8));
-	float base = smoothstep(0.62, 0.59, pv);
-	vec3 base_col = mix(vec3(0.05), vec3(0.7, 0.72, 0.78), band(pv - 0.52, 0.04) + band(pv - 0.22, 0.03));
-	col = mix(col, base_col, base); alpha = max(alpha, base);
-	float weight = smoothstep(0.36, 0.33, cw);
-	col = mix(col, vec3(0.55, 0.56, 0.6) * (0.6 + 0.4 * band(cw - 0.15, 0.2)), weight); alpha = max(alpha, weight);
 
 	ALBEDO = col * reveal;
 	ALPHA = alpha * reveal;
