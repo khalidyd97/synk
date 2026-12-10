@@ -15,6 +15,8 @@ var horizon_floor: MeshInstance3D
 # The other floor designs (synk_design_floor.gdshader), on the same plane as the Horizon floor.
 const FLOOR_DESIGNS = {"strings":1,"runway":2,"vinyl":3,"stairs":4,"ink":5}
 var design_floor: MeshInstance3D
+const DESIGN_FLOOR = preload("res://scripts/synk_design_floor.gdshader")
+const VINYL_FLOOR = preload("res://scripts/synk_vinyl_floor.gdshader")
 var floor_hits: Array = []   # [{"lane": -6..6, "at": render time}], newest last
 var floor_seen_judged = -1
 # The Horizon judgment bar's half depth at 100% note size, per note design: measured on screen so
@@ -84,8 +86,10 @@ func _init() -> void :
 	var floor_mat=ShaderMaterial.new(); floor_mat.shader=preload("res://scripts/synk_horizon_floor.gdshader")
 	floor_mat.render_priority=-9
 	horizon_floor.material_override=floor_mat; horizon_floor.visible=false; add_child(horizon_floor)
-	design_floor=MeshInstance3D.new(); design_floor.name="DesignFloor"; design_floor.mesh=floor_plane
-	design_floor.position=horizon_floor.position; design_floor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Taller than the Horizon floor, past the vanishing point, so the whole record shows.
+	var design_plane=PlaneMesh.new(); design_plane.size=Vector2(1700,1300)*UNIT
+	design_floor=MeshInstance3D.new(); design_floor.name="DesignFloor"; design_floor.mesh=design_plane
+	design_floor.position=Vector3(0,.02,-364*UNIT); design_floor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	design_floor.extra_cull_margin=1000.0
 	var design_mat=ShaderMaterial.new(); design_mat.shader=preload("res://scripts/synk_design_floor.gdshader")
 	design_mat.render_priority=-9
@@ -431,6 +435,8 @@ func configure(world: Node3D) -> void :
 		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
 	if floor_design>0:
 		var design_mat: ShaderMaterial=design_floor.material_override
+		# The Vinyl highway is a whole record, with its own shader; its label is the song's cover.
+		design_mat.shader=VINYL_FLOOR if floor_design==3 else DESIGN_FLOOR
 		design_mat.set_shader_parameter("design",floor_design)
 		design_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		design_mat.set_shader_parameter("tone",world.synk_tone("stage"))
@@ -451,6 +457,8 @@ func update_design_floor(world: Node3D, judgment_in: float, floor_in: float, int
 	mat.set_shader_parameter("beat_now",beats)
 	mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
 	mat.set_shader_parameter("lane_count",float(game.gameplay_lane_count()))
+	var cover=world.cover_material.get_shader_parameter("cover") if world.cover_material else null
+	mat.set_shader_parameter("label_art",cover); mat.set_shader_parameter("has_label",cover!=null)
 	mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
 	mat.set_shader_parameter("bar_half",judgment_bar_half(world))
 	mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)

@@ -8,7 +8,7 @@ func run() -> void:
 	await process_frame;await process_frame
 	var notes=[]
 	for i in 64: notes.append(SynkChart.note(2.0+i*.25,[0,4,8,12,2,6,10,1,5,9,3,7,11][i%13]))
-	for key in game.SYNK_HIGHWAY_DESIGNS:
+	for key in (OS.get_cmdline_user_args() if OS.get_cmdline_user_args().size()>0 else game.SYNK_HIGHWAY_DESIGNS.keys()):
 		game.highway_style="synk";game.stage_intro_enabled=false
 		game.synk_highway_design=key
 		game.start_game(notes.duplicate(true),true)

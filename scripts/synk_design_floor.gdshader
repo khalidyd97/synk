@@ -5,7 +5,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 // rails and the judgment bar, on the flat stage canvas under the notes. One shader, five looks:
 //   1 Tuning Fork      strings run to the horizon over a brass bridge; a hit plucks its string
 //   2 Runway at Night  asphalt, edge lights, centre dashes, threshold piano keys, green lights
-//   3 Vinyl Groove     a record turning on the beat, its label at the horizon, a tonearm line
+//   3 Vinyl            its own shader, synk_vinyl_floor.gdshader
 //   4 Glass Stairs     a column of glass steps per lane, one step a beat; a hit cracks its step
 //   5 Light Table      backlit drafting paper, a ruler at the line; a hit stamps a red seal
 // Timing, lanes and notes are untouched: only the floor beneath them changes.
@@ -137,47 +137,6 @@ void fragment() {
 		float row_z = abs(dz - bar_half - 0.55);
 		float green = band(row_z, 0.07) * band(abs(fract(lane * 1.5) - 0.5), 0.09) * reach;
 		col += vec3(0.25, 1.0, 0.45) * (green * 1.4 + band(row_z, 0.35) * 0.05);
-	} else if (design == 3) {
-		// VINYL GROOVE: a record seen from its rim, the spindle at the horizon. Fine grooves,
-		// a sheen that turns with the beat, a dark run-out band every four bars, the label up
-		// the road, and a silver tonearm line at the judgment line with its headshell on the right.
-		vec2 v = vec2(lane / 6.0 * 0.62, p);
-		vec2 c = vec2(-0.9, 0.78);
-		float r = length(v - c);
-		float ang = atan(v.x, v.y - c.y);
-		float spin = beat_now * 0.785398;
-		float raa = max(fwidth(r), 0.00002);
-		float groove = 0.5 + 0.5 * sin(r * 170.0);
-		groove = mix(groove, 0.5, smoothstep(0.2, 0.7, raa * 170.0 / 6.28));
-		col = vec3(0.05, 0.05, 0.058) * (0.55 + 0.9 * groove) * (0.5 + 0.7 * rise);
-		float sheen = pow(abs(cos(ang * 3.0 + spin)), 10.0);
-		col += vec3(0.75, 0.78, 0.9) * sheen * (0.5 + 0.5 * groove) * (0.06 + 0.16 * rise) * (1.0 + 0.6 * pulse);
-		float runout = band(abs(fract(r * 4.0 + 0.5) - 0.5), 0.025 + raa * 4.0);
-		col *= 1.0 - 0.75 * runout;
-		col += vec3(0.5, 0.52, 0.6) * band(abs(fract(r * 4.0 + 0.5) - 0.5) - 0.03, 0.006 + raa * 4.0) * 0.12;
-		float label = 0.0;
-		vec3 paper = mix(vec3(0.55, 0.12, 0.12), vec3(0.85, 0.35, 0.18), 0.5 + 0.5 * sin(ang * 3.0 - spin));
-		paper *= 0.55 + 0.35 * smoothstep(0.2, 0.1, r);
-		col = mix(col, paper * 0.75, label);
-		col += CREAM * band(r - 0.12, 0.004 + raa) * label * 0.3;
-		col = mix(col, vec3(0.0), smoothstep(0.02, 0.015, r));
-		alpha = max(road, label * smoothstep(0.0, 0.05, q) * reach);
-		// Ripples spread round the groove from each hit, along the rings.
-		for (int i = 0; i < 8; i++) {
-			vec4 h = hits[i];
-			if (h.y > 1.2) continue;
-			vec2 hv = vec2(h.x / 6.0 * 0.62, 1.0);
-			float hr = length(hv - c);
-			float along = abs(atan(v.x, v.y - c.y) - atan(hv.x, hv.y - c.y)) * hr;
-			float ring = band(r - hr, 0.006 + raa * 2.0) * band(along - h.y * 0.5, 0.05 + h.y * 0.1);
-			col += GOLD * ring * exp(-h.y * 2.5) * h.z * 1.2;
-		}
-		// The tonearm: a silver line across the record at the judgment line, its headshell
-		// and counterweight drawn off the right edge.
-		float arm = band(dz, zaa * 1.6 + 0.05);
-		col += vec3(0.85, 0.87, 0.92) * arm * reach * 0.55;
-		col += vec3(0.9, 0.85, 0.75) * band(dz, bar_half) * reach * 0.06 * (1.0 + pulse);
-		col += GOLD * band(rd, 0.05 + aa) * smoothstep(0.05, 0.4, q) * smoothstep(1.3, 1.0, q) * 0.35;
 	} else if (design == 4) {
 		// GLASS STAIRS: each lane a column of glass, one step a beat coming toward you, each
 		// step lit along its front edge and darker toward its riser. A hit shatters the step
