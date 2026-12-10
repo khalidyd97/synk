@@ -24,35 +24,43 @@ uniform sampler2D label_art : source_color, filter_linear_mipmap, repeat_disable
 uniform bool has_label = false;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
-// The spindle sits far up the road, so the record is big enough to reach every lane at the
-// judgment line and its near edge still ends just below the line, inside the screen.
-const float SPINDLE = 40.0;   // how far up the road the spindle sits, in lane widths
-const float RECORD = 1.0 + 0.55 / SPINDLE;   // the record's edge, 0.55 lanes below the line
-const float PLATTER = 1.0 + 1.0 / SPINDLE;   // the platter's rim, 1 lane below it
+const float RECORD = 1.3;
+const float PLATTER = 1.345;
+const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
 
 varying vec3 canvas;
 void vertex() { canvas = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 float hash(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
 float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
+// The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
+// on screen: from just under the cover tile at the top to just below the judgment line.
+const float FIT = 1.45;
+const float LIFT = 4.3;
+// A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
+// toward the player, from the spindle.
+vec2 record_point(vec2 c) {
+	c = vec2(c.x * FIT, c.y * FIT + LIFT);
+	float q = max(1.0 + c.y / ssrg_warp.z, 0.0001);
+	float lane = c.x / (lane_step * ssrg_width(min(q, 1.6)));
+	// The lanes run in true perspective to the vanishing point (x scales with q), so the road is
+	// a real tilted plane: depth is 1/q. Note timing has its own curve, which would pull a circle
+	// into a teardrop, so the record uses the plane's true depth instead.
+	float ahead = (ssrg_warp.z / lane_step) * (1.0 / q - 1.0);
+	return vec2(lane, SPINDLE - ahead);
+}
 float segment(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a, ba = b - a;
 	return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
 }
 
 void fragment() {
-	// The record lies flat on the road, in the highway's own perspective: back from the canvas
-	// to the track (lanes across, lane widths of road ahead), as the notes are placed.
-	float q = 1.0 + canvas.z / ssrg_warp.z;
-	if (q <= 0.002) discard;
-	float lane = (canvas.x - ssrg_bend_at(q)) / (lane_step * ssrg_width(min(q, 1.6)));
-	// The lanes already run in true perspective to the vanishing point (x scales with q), so
-	// the road is a real tilted plane: depth is 1/q. Note timing has its own curve, which would
-	// pull a circle into a teardrop, so the record uses the plane's true depth instead. The scale
-	// makes a lane of depth as long as a lane is wide at the judgment line.
-	float ahead = (ssrg_warp.z / lane_step) * (1.0 / q - 1.0);
+	// The record lies flat on the road, in the highway's own perspective.
+	if (1.0 + (canvas.z * FIT + LIFT) / ssrg_warp.z <= 0.002) discard;
 	float W = SPINDLE;
-	vec2 d = vec2(lane, SPINDLE - ahead);          // from the spindle, +y toward the player
+	vec2 d = record_point(canvas.xz);              // from the spindle, +y toward the player
+	float line_width = lane_step * ssrg_width(1.0);
+	float lane = canvas.x / line_width;            // the real lane, for the needle line
 	float r = length(d) / W;
 	float ang = atan(d.x, d.y);
 	float turn = beat_now / 4.0 * TAU;               // once a bar
@@ -74,7 +82,7 @@ void fragment() {
 			float at = 0.44 + float(i) * 0.17 + 0.012 * hash(vec2(float(i), 3.0));
 			gaps = max(gaps, smoothstep(0.009 + raa, 0.004, abs(rr - at)));
 		}
-		float grooved = (1.0 - gaps) * smoothstep(LABEL + 0.02, LABEL + 0.05, r) * smoothstep(RECORD - 0.003, RECORD - 0.006, r);
+		float grooved = (1.0 - gaps) * smoothstep(LABEL + 0.02, LABEL + 0.05, r) * smoothstep(RECORD - 0.015, RECORD - 0.03, r);
 		col = vec3(0.016, 0.016, 0.019) + vec3(0.03, 0.03, 0.034) * g * grooved;
 		// The lamp's reflection: two streaks across the grooves at fixed angles, narrow and
 		// bright where the grooves are, softer on the smooth gaps.
@@ -93,7 +101,7 @@ void fragment() {
 		float guide = band(lane_here - round(lane_here), fwidth(lane_here) * 0.8 + 0.01) * step(abs(lane_here), 6.4);
 		col += vec3(0.8, 0.85, 1.0) * guide * 0.035 * smoothstep(0.4, 0.9, r);
 		// The raised rim.
-		col += vec3(0.5) * band(r - (RECORD - 0.0015), raa * 1.5 + 0.0004);
+		col += vec3(0.5) * band(r - (RECORD - 0.008), raa * 1.5 + 0.002);
 		// The label: the song's cover turning with the record, a ring pressed round it, and the
 		// silver spindle.
 		if (r < LABEL + 0.004) {
@@ -109,11 +117,11 @@ void fragment() {
 		for (int i = 0; i < 8; i++) {
 			vec4 h = hits[i];
 			if (h.y > 0.8) continue;
-			vec2 hp = vec2(h.x, W);
+			vec2 hp = record_point(vec2(h.x * line_width, bar_center));
 			float hr = length(hp) / W;
 			float ha = atan(hp.x, hp.y);
 			float along = abs(ang - ha) * hr;
-			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.2, 0.01 + h.y * 0.02);
+			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.6, 0.03 + h.y * 0.05);
 			col += vec3(1.0, 0.85, 0.6) * glint * exp(-h.y * 3.0) * h.z * 1.4;
 		}
 	} else if (r < PLATTER) {
@@ -121,10 +129,10 @@ void fragment() {
 		alpha = 1.0;
 		float lit = 0.35 + 0.25 * cos(ang * 2.0) + 0.3 * (pow(max(cos(ang - 0.62), 0.0), 20.0) + pow(max(cos(ang + 0.62), 0.0), 20.0));
 		col = vec3(0.6, 0.62, 0.66) * lit;
-		float dots = step(0.5, fract(a / TAU * 900.0));
-		float row = smoothstep(mix(RECORD, PLATTER, 0.25), mix(RECORD, PLATTER, 0.3), r) * smoothstep(mix(RECORD, PLATTER, 0.8), mix(RECORD, PLATTER, 0.75), r);
+		float dots = step(0.5, fract(a / TAU * 90.0));
+		float row = smoothstep(mix(RECORD, PLATTER, 0.2), mix(RECORD, PLATTER, 0.28), r) * smoothstep(mix(RECORD, PLATTER, 0.82), mix(RECORD, PLATTER, 0.74), r);
 		col = mix(col, col * 0.35, dots * row);
-		col *= smoothstep(PLATTER, PLATTER - 0.002, r);
+		col *= smoothstep(PLATTER, PLATTER - 0.004, r);
 	}
 
 	// The needle line: where the stylus sits, a fine silver line across the lanes.
@@ -138,8 +146,8 @@ void fragment() {
 	float bump = 0.0;
 	for (int i = 0; i < 8; i++) bump += exp(-hits[i].y * 14.0) * hits[i].z;
 	// Drawn on the road like the record, in lane widths.
-	vec2 head = vec2(edge + 0.35, W + 0.04 * bump);
-	vec2 pivot = vec2(10.8, W - 2.2);   // right of the platter, just up the road
+	vec2 head = record_point(vec2((edge + 0.35) * line_width, bar_center)) + vec2(0.0, 0.04 * bump);
+	vec2 pivot = head + vec2(3.2, -6.5);   // right of the record, up the road from the headshell
 	vec2 bend = mix(pivot, head, 0.78) + vec2(0.5, 0.0);
 	vec2 c2 = d;
 	float tube = min(segment(c2, pivot, bend), segment(c2, bend, head + vec2(0.5, -0.2)));
