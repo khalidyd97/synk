@@ -33,8 +33,9 @@ float hash(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453);
 float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
 // The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
 // on screen: from just under the cover tile at the top to just below the judgment line.
-const float FIT = 0.78;
-const float LIFT = 3.95;
+const float FIT = 0.5;
+const float LAMP = 0.3;    // the lamp streaks, either side of straight down the road (radians)
+const float LIFT = 3.2;
 // A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
 // toward the player, from the spindle.
 vec2 record_point(vec2 c) {
@@ -86,12 +87,12 @@ void fragment() {
 		col = vec3(0.016, 0.016, 0.019) + vec3(0.03, 0.03, 0.034) * g * grooved;
 		// The lamp's reflection: two streaks across the grooves at fixed angles, narrow and
 		// bright where the grooves are, softer on the smooth gaps.
-		float streak = pow(max(cos(ang - 0.62), 0.0), 600.0) + pow(max(cos(ang + 0.62), 0.0), 600.0);
-		float wide = pow(max(cos(ang - 0.62), 0.0), 18.0) + pow(max(cos(ang + 0.62), 0.0), 18.0);
+		float streak = pow(max(cos(ang - LAMP), 0.0), 600.0) + pow(max(cos(ang + LAMP), 0.0), 600.0);
+		float wide = pow(max(cos(ang - LAMP), 0.0), 18.0) + pow(max(cos(ang + LAMP), 0.0), 18.0);
 		vec3 sheen = vec3(0.9, 0.92, 1.0) * (streak * (0.16 + 0.3 * g) * grooved + wide * 0.035 + streak * gaps * 0.6);
 		// A faint rainbow along the streaks, as the groove walls split the light.
 		sheen += vec3(0.5 + 0.5 * sin(r * 40.0), 0.5 + 0.5 * sin(r * 40.0 + 2.1), 0.5 + 0.5 * sin(r * 40.0 + 4.2)) * streak * grooved * 0.08;
-		col += sheen * (1.0 + 0.5 * pulse) * smoothstep(0.1, 0.5, r);
+		col += sheen * 0.55 * (1.0 + 0.5 * pulse) * smoothstep(0.1, 0.5, r);
 		// Dust specks that turn with the record.
 		vec2 cell = vec2(floor(a / TAU * 400.0), floor(r * 120.0));
 		float speck = step(0.996, hash(cell)) * band(fract(a / TAU * 400.0) - 0.5, 0.18) * band(fract(r * 120.0) - 0.5, 0.18);
@@ -106,7 +107,7 @@ void fragment() {
 			vec2 local = vec2(cos(turn) * d.x - sin(turn) * d.y, sin(turn) * d.x + cos(turn) * d.y) / (W * LABEL);
 			vec3 paper = vec3(0.62, 0.1, 0.1) * (0.8 + 0.2 * band(length(local) - 0.6, 0.3));
 			if (has_label) paper = texture(label_art, local * 0.5 + 0.5).rgb;
-			paper *= 0.8 + 0.25 * (pow(max(cos(ang - 0.62), 0.0), 30.0) + pow(max(cos(ang + 0.62), 0.0), 30.0));
+			paper *= 0.8 + 0.25 * (pow(max(cos(ang - LAMP), 0.0), 30.0) + pow(max(cos(ang + LAMP), 0.0), 30.0));
 			col = mix(col, paper, smoothstep(LABEL + 0.004, LABEL - 0.002, r));
 			col = mix(col, vec3(0.0), band(r - LABEL * 0.94, raa * 1.5 + 0.0015) * 0.6);
 		}
