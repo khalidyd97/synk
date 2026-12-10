@@ -24,9 +24,11 @@ uniform sampler2D label_art : source_color, filter_linear_mipmap, repeat_disable
 uniform bool has_label = false;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
-const float RECORD = 1.3;
-const float PLATTER = 1.38;
-const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
+// The spindle sits far up the road, so the record is big enough to reach every lane at the
+// judgment line and its near edge still ends just below the line, inside the screen.
+const float SPINDLE = 40.0;   // how far up the road the spindle sits, in lane widths
+const float RECORD = 1.0 + 0.55 / SPINDLE;   // the record's edge, 0.55 lanes below the line
+const float PLATTER = 1.0 + 1.0 / SPINDLE;   // the platter's rim, 1 lane below it
 
 varying vec3 canvas;
 void vertex() { canvas = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -72,7 +74,7 @@ void fragment() {
 			float at = 0.44 + float(i) * 0.17 + 0.012 * hash(vec2(float(i), 3.0));
 			gaps = max(gaps, smoothstep(0.009 + raa, 0.004, abs(rr - at)));
 		}
-		float grooved = (1.0 - gaps) * smoothstep(LABEL + 0.02, LABEL + 0.05, r) * smoothstep(RECORD - 0.015, RECORD - 0.03, r);
+		float grooved = (1.0 - gaps) * smoothstep(LABEL + 0.02, LABEL + 0.05, r) * smoothstep(RECORD - 0.003, RECORD - 0.006, r);
 		col = vec3(0.016, 0.016, 0.019) + vec3(0.03, 0.03, 0.034) * g * grooved;
 		// The lamp's reflection: two streaks across the grooves at fixed angles, narrow and
 		// bright where the grooves are, softer on the smooth gaps.
@@ -91,7 +93,7 @@ void fragment() {
 		float guide = band(lane_here - round(lane_here), fwidth(lane_here) * 0.8 + 0.01) * step(abs(lane_here), 6.4);
 		col += vec3(0.8, 0.85, 1.0) * guide * 0.035 * smoothstep(0.4, 0.9, r);
 		// The raised rim.
-		col += vec3(0.5) * band(r - (RECORD - 0.008), raa * 1.5 + 0.002);
+		col += vec3(0.5) * band(r - (RECORD - 0.0015), raa * 1.5 + 0.0004);
 		// The label: the song's cover turning with the record, a ring pressed round it, and the
 		// silver spindle.
 		if (r < LABEL + 0.004) {
@@ -111,7 +113,7 @@ void fragment() {
 			float hr = length(hp) / W;
 			float ha = atan(hp.x, hp.y);
 			float along = abs(ang - ha) * hr;
-			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.6, 0.03 + h.y * 0.05);
+			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.2, 0.01 + h.y * 0.02);
 			col += vec3(1.0, 0.85, 0.6) * glint * exp(-h.y * 3.0) * h.z * 1.4;
 		}
 	} else if (r < PLATTER) {
@@ -119,10 +121,10 @@ void fragment() {
 		alpha = 1.0;
 		float lit = 0.35 + 0.25 * cos(ang * 2.0) + 0.3 * (pow(max(cos(ang - 0.62), 0.0), 20.0) + pow(max(cos(ang + 0.62), 0.0), 20.0));
 		col = vec3(0.6, 0.62, 0.66) * lit;
-		float dots = step(0.5, fract(a / TAU * 90.0));
-		float row = smoothstep(RECORD + 0.03, RECORD + 0.035, r) * smoothstep(PLATTER - 0.03, PLATTER - 0.035, r);
+		float dots = step(0.5, fract(a / TAU * 900.0));
+		float row = smoothstep(mix(RECORD, PLATTER, 0.25), mix(RECORD, PLATTER, 0.3), r) * smoothstep(mix(RECORD, PLATTER, 0.8), mix(RECORD, PLATTER, 0.75), r);
 		col = mix(col, col * 0.35, dots * row);
-		col *= smoothstep(PLATTER, PLATTER - 0.01, r);
+		col *= smoothstep(PLATTER, PLATTER - 0.002, r);
 	}
 
 	// The needle line: where the stylus sits, a fine silver line across the lanes.
@@ -137,7 +139,7 @@ void fragment() {
 	for (int i = 0; i < 8; i++) bump += exp(-hits[i].y * 14.0) * hits[i].z;
 	// Drawn on the road like the record, in lane widths.
 	vec2 head = vec2(edge + 0.35, W + 0.04 * bump);
-	vec2 pivot = vec2(W * RECORD + 1.6, W * 0.15);
+	vec2 pivot = vec2(10.8, W - 2.2);   // right of the platter, just up the road
 	vec2 bend = mix(pivot, head, 0.78) + vec2(0.5, 0.0);
 	vec2 c2 = d;
 	float tube = min(segment(c2, pivot, bend), segment(c2, bend, head + vec2(0.5, -0.2)));
