@@ -6,7 +6,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 // outward across the grooves toward the judgment line.
 //   - the record turns once a bar; the song's cover is its label
 //   - fine grooves, smooth gaps between tracks, dust specks turning with it
-//   - two fixed light streaks across the grooves, as a lamp reflects in real vinyl
+//   - the rails: a lamp's reflection in the grooves, two streaks along the road's edges
 //   - a hit scratches: the record jerks, a streak is cut along its groove and a glint runs round it
 // Drawn on the flat stage canvas like the Horizon floor: a circle there is the record seen
 // at the highway's angle. Timing, lanes and notes are untouched.
@@ -34,7 +34,7 @@ float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
 // The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
 // on screen: from just under the cover tile at the top to just below the judgment line.
 const float FIT = 0.5;
-const float LAMP = 0.3;    // the lamp streaks, either side of straight down the road (radians)
+const float LAMP = 0.3;    // the label's lamp light, either side of straight down the road (radians)
 const float LIFT = 3.2;
 // A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
 // toward the player, from the spindle.
@@ -85,14 +85,19 @@ void fragment() {
 		}
 		float grooved = (1.0 - gaps) * smoothstep(LABEL + 0.02, LABEL + 0.05, r) * smoothstep(RECORD - 0.015, RECORD - 0.03, r);
 		col = vec3(0.016, 0.016, 0.019) + vec3(0.03, 0.03, 0.034) * g * grooved;
-		// The lamp's reflection: two streaks across the grooves at fixed angles, narrow and
-		// bright where the grooves are, softer on the smooth gaps.
-		float streak = pow(max(cos(ang - LAMP), 0.0), 600.0) + pow(max(cos(ang + LAMP), 0.0), 600.0);
-		float wide = pow(max(cos(ang - LAMP), 0.0), 18.0) + pow(max(cos(ang + LAMP), 0.0), 18.0);
+		// The highway's rails: the lamp's reflection in the grooves, two shining streaks lying
+		// along the road's edges (where the judgment line ends) and running into the vanishing
+		// point with the lanes; narrow and bright on the grooves, softer on the smooth gaps.
+		float road_q = 1.0 + canvas.z / ssrg_warp.z;
+		float road_lane = canvas.x / (lane_step * ssrg_width(clamp(road_q, 0.0001, 1.6)));
+		float rail_d = abs(abs(road_lane) - edge);
+		float rail_len = smoothstep(0.0, 0.12, road_q);
+		float streak = band(rail_d, 0.32) * rail_len;
+		float wide = band(rail_d, 1.5) * rail_len;
 		vec3 sheen = vec3(0.9, 0.92, 1.0) * (streak * (0.16 + 0.3 * g) * grooved + wide * 0.035 + streak * gaps * 0.6);
 		// A faint rainbow along the streaks, as the groove walls split the light.
 		sheen += vec3(0.5 + 0.5 * sin(r * 40.0), 0.5 + 0.5 * sin(r * 40.0 + 2.1), 0.5 + 0.5 * sin(r * 40.0 + 4.2)) * streak * grooved * 0.08;
-		col += sheen * 0.55 * (1.0 + 0.5 * pulse) * smoothstep(0.1, 0.5, r);
+		col += sheen * 0.8 * (1.0 + 0.5 * pulse);
 		// Dust specks that turn with the record.
 		vec2 cell = vec2(floor(a / TAU * 400.0), floor(r * 120.0));
 		float speck = step(0.996, hash(cell)) * band(fract(a / TAU * 400.0) - 0.5, 0.18) * band(fract(r * 120.0) - 0.5, 0.18);
