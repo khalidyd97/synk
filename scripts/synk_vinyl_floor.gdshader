@@ -5,9 +5,8 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 // is the highway's vanishing point, so the lanes are radii of the record and the notes ride
 // outward across the grooves toward the judgment line.
 //   - the record turns once a bar; the song's cover is its label
-//   - fine grooves, smooth gaps between tracks, a raised rim, dust specks turning with it
+//   - fine grooves, smooth gaps between tracks, dust specks turning with it
 //   - two fixed light streaks across the grooves, as a lamp reflects in real vinyl
-//   - a silver platter edge with strobe dots
 //   - a hit sends a glint round its groove
 // Drawn on the flat stage canvas like the Horizon floor: a circle there is the record seen
 // at the highway's angle. Timing, lanes and notes are untouched.
@@ -25,7 +24,6 @@ uniform bool has_label = false;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
 const float RECORD = 1.3;
-const float PLATTER = 1.322;
 const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
 
 varying vec3 canvas;
@@ -100,8 +98,6 @@ void fragment() {
 		float lane_here = d.x / max(lane_step * d.y / W, 0.0001);
 		float guide = band(lane_here - round(lane_here), fwidth(lane_here) * 0.8 + 0.01) * step(abs(lane_here), 6.4);
 		col += vec3(0.8, 0.85, 1.0) * guide * 0.035 * smoothstep(0.4, 0.9, r);
-		// The raised rim.
-		col += vec3(0.5) * band(r - (RECORD - 0.008), raa * 1.5 + 0.002);
 		// The label: the song's cover turning with the record, a ring pressed round it, and the
 		// silver spindle.
 		if (r < LABEL + 0.004) {
@@ -124,15 +120,6 @@ void fragment() {
 			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.6, 0.03 + h.y * 0.05);
 			col += vec3(1.0, 0.85, 0.6) * glint * exp(-h.y * 3.0) * h.z * 1.4;
 		}
-	} else if (r < PLATTER) {
-		// The platter's silver edge with its strobe dots.
-		alpha = 1.0;
-		float lit = 0.35 + 0.25 * cos(ang * 2.0) + 0.3 * (pow(max(cos(ang - 0.62), 0.0), 20.0) + pow(max(cos(ang + 0.62), 0.0), 20.0));
-		col = vec3(0.6, 0.62, 0.66) * lit;
-		float dots = step(0.5, fract(a / TAU * 90.0));
-		float row = smoothstep(mix(RECORD, PLATTER, 0.2), mix(RECORD, PLATTER, 0.28), r) * smoothstep(mix(RECORD, PLATTER, 0.82), mix(RECORD, PLATTER, 0.74), r);
-		col = mix(col, col * 0.35, dots * row);
-		col *= smoothstep(PLATTER, PLATTER - 0.004, r);
 	}
 
 	// The judgment line: a fine silver line across the lanes.
