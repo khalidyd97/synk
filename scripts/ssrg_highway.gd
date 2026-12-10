@@ -156,7 +156,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 			if sustain_entry.is_empty() and not old.sustain_entry.is_empty(): sustain_entry = old.sustain_entry; pointer_id = int(old.pointer_id)
 			hits.remove_at(i); release(old)
 	var h: Dictionary = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
-	h.channel = channel
+	h.channel = channel; h.open_age = 0.0
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
@@ -226,6 +226,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# A replica flash set: the hit note is hidden under a swirl of its own size (ssrg_hit "swirl").
 	if h.style == "ssrg" and exact and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind):
 		start_cover(h, kind, false); h.swirl = true
+		# The hit lands at full strength on the touch frame: the flash opens on its brightest
+		# frames instead of building up to them over the next few frames.
+		h.age = SYNK_HIT_OPEN_FRAME/HIT_FPS; h.open_age = h.age
 		# Sized to the note as drawn on the line (the cover's own size runs wide and tall here).
 		h.cover_size *= SWIRL_FIT; h.material.set_shader_parameter("cover_size", h.cover_size)
 		h.material.set_shader_parameter("swirl", true)
@@ -248,6 +251,7 @@ const COVER_SWELL = .08
 const SWIRL_LIFE = .34   # as ssrg_hit.gdshader's SWIRL_LIFE
 const SWIRL_TINT = Color("57e3ff")
 const SWIRL_FIT = Vector2(.78, .6)
+const SYNK_HIT_OPEN_FRAME = 2.0   # replica sets: the flash opens on this frame (its brightest)
 # Head art 212x116 and end caps 132x72 (highway_3d make_ssrg_cap), as drawn on the line. The
 # disc's outline sits a little inside the art's frame; flicks are drawn on the same disc.
 const COVER_HEAD = Vector2(212.0, 116.0)
@@ -810,8 +814,9 @@ func advance_hits(delta: float, playing: bool) -> void:
 				if target.is_empty():
 					spawn(flash_lane_value(now), str(h.kind), entry, int(h.pointer_id))
 					stop_cover(hits[hits.size()-1])   # no note sits there: no swirl
-				else: target.sustain_entry = entry; target.pointer_id = h.pointer_id
-			elif h.age > HOLD_RETRIGGER: h.age = 0.0
+				else: target.sustain_entry = entry; target.pointer_id = h.pointer_id; target.open_age = 0.0
+			# (A flash that opened on its bright frames restarts there too, so a held note stays lit.)
+			elif h.age > HOLD_RETRIGGER + float(h.get("open_age",0.0)): h.age = float(h.get("open_age",0.0))
 		# While a hold or slide is held, the flash plays to its .3 point and then reverses, over
 		# and over (like SSRG), instead of snapping back to its first frame.
 		var procedural: bool = h.get("procedural",false)
