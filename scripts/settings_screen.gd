@@ -493,7 +493,7 @@ func build_highway(items: VBoxContainer) -> void:
     var synk_row=row(items,"SYNK mode","SYNK's own highway, rails, judgment bar and notes on the SSRG stage.",112)
     synk_mode_switch=Switch.new();add_control(synk_row,synk_mode_switch,152)
     connect_switch(synk_mode_switch,func(on:bool): game.change_highway_look("style","synk" if on else "ssrg"))
-    highway_design_row=row(items,"Highway","SYNK mode: Classic rails and judgment bar, or a Horizon floor running into a sunset glow.")
+    highway_design_row=row(items,"Highway","SYNK mode: Classic rails and judgment bar, a Horizon floor, or one of five floors: strings, a runway, a record, glass stairs or a light table.")
     highway_design_input=OptionButton.new()
     for key in game.SYNK_HIGHWAY_DESIGNS: highway_design_input.add_item(game.SYNK_HIGHWAY_DESIGNS[key])
     highway_design_input.add_theme_font_size_override("font_size",21); highway_design_input.get_popup().add_theme_font_size_override("font_size",21)
@@ -701,7 +701,7 @@ func refresh() -> void:
     refresh_backdrop_cards()
     if highway_design_input: highway_design_input.select(game.SYNK_HIGHWAY_DESIGNS.keys().find(game.synk_highway_design))
     # The Horizon floor has no rails.
-    if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"
+    if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design=="classic"
     if note_thickness_input: note_thickness_input.select(game.note_thickness)
     if note_design_input: note_design_input.select(game.synk_note_design_index())
     if hit_size_input: hit_size_input.sync_value(game.hit_size*100)

@@ -272,7 +272,7 @@ var synk_note_shape = "round"
 const SYNK_RAIL_DESIGNS = {"kerb":"Kerb","hairline":"Hairline","dashes":"Dashes","beads":"Beads","chevrons":"Chevrons","glass":"Glass","beam":"Beam (first)"}
 var synk_rail_design = "kerb"
 # SYNK mode's highway: "classic" (rails and judgment bar) or "horizon" (Horizon floor).
-const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
+const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor","strings":"Tuning Fork","runway":"Runway at Night","vinyl":"Vinyl Groove","stairs":"Glass Stairs","ink":"Light Table"}
 var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
 const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust","dust_only":"Dust only","event_horizon":"Event Horizon","cathedral":"Cathedral","orbital":"Orbital","neon_ridges":"Neon Ridges","cymatic_bloom":"Cymatic Bloom"}
