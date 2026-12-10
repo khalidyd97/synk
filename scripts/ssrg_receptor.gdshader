@@ -29,6 +29,12 @@ vec4 glow_bar_mark(vec2 uv){
     float alpha=clamp(rim+glow*(1.0-rim)+fill,0.0,1.0);
     // Uncoloured: gray, lifting to white along the rim.
     vec3 col=mix(vec3(0.72),vec3(0.95),rim/0.6);
+    if(note_design==6){
+        // Record: a fine champagne ring with the label's edge pressed inside it.
+        float inner=exp(-pow((d+0.46*SYNK_DISC_HALF_H*MARK_K)/max(0.02,aa),2.0))*0.25;
+        col=vec3(1.0,0.88,0.66);
+        alpha=clamp(rim*0.85+inner+glow*0.6,0.0,1.0);
+    }
     return vec4(col,alpha);
 }
 void fragment(){
