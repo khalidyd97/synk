@@ -7,7 +7,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 //   - the record turns once a bar; the song's cover is its label
 //   - fine grooves, smooth gaps between tracks, dust specks turning with it
 //   - two fixed light streaks across the grooves, as a lamp reflects in real vinyl
-//   - a hit sends a glint round its groove
+//   - a hit scratches: the record jerks, a streak is cut along its groove and a glint runs round it
 // Drawn on the flat stage canvas like the Horizon floor: a circle there is the record seen
 // at the highway's angle. Timing, lanes and notes are untouched.
 #include "res://scripts/ssrg_warp.gdshaderinc"
@@ -62,6 +62,8 @@ void fragment() {
 	float r = length(d) / W;
 	float ang = atan(d.x, d.y);
 	float turn = beat_now / 4.0 * TAU;               // once a bar
+	// A hit scratches: the record is jerked back and forth for a moment.
+	for (int i = 0; i < 8; i++) turn += sin(hits[i].y * 38.0) * exp(-hits[i].y * 9.0) * hits[i].z * 0.09;
 	float a = ang + turn;
 	float raa = max(fwidth(r), 0.000002);
 	vec3 col = vec3(0.0);
@@ -119,6 +121,10 @@ void fragment() {
 			float along = abs(ang - ha) * hr;
 			float glint = band(r - hr, 0.004 + raa * 2.0) * band(along - h.y * 0.6, 0.03 + h.y * 0.05);
 			col += vec3(1.0, 0.85, 0.6) * glint * exp(-h.y * 3.0) * h.z * 1.4;
+			// The scratch: a bright streak along the groove either side of the hit, cut in at once
+			// and fading as the groove carries it away.
+			float scratch = band(r - hr, 0.0025 + raa * 1.5) * smoothstep(0.08 + h.y * 0.3, 0.0, along) * exp(-h.y * 5.0);
+			col += vec3(1.0, 0.95, 0.85) * scratch * h.z * 2.2;
 		}
 	}
 

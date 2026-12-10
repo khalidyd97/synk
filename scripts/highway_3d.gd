@@ -257,7 +257,7 @@ func curved_road_on() -> bool:
 const HORIZON_SPREAD = .05   # 5% wider than the standard road
 var road_spread = 0.0
 func horizon_spread() -> float:
-	if game == null or game.synk_highway_design != "horizon" or not game.synk_stage(): return 0.0
+	if game == null or game.stage_highway_design() != "horizon" or not game.synk_stage(): return 0.0
 	if not uses_projected_highway() or even_view(): return 0.0
 	return HORIZON_SPREAD
 # Mirrors ssrg_width() in ssrg_warp.gdshaderinc.

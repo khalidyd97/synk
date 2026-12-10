@@ -22,9 +22,9 @@ var floor_seen_judged = -1
 # The Horizon judgment bar's half depth at 100% note size, per note design: measured on screen so
 # the bar is a little taller than the note (glow included) sitting on the line. (The Bar keeps
 # its roomier .55.) The whole bar scales with Note size, like the notes and their markers.
-const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98}
+const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98,"record":.98}
 func judgment_bar_half(world) -> float:
-	var design:String=world.game.synk_note_design if world.game.synk_art() else "disc"
+	var design:String=world.game.stage_note_design() if world.game.synk_art() else "disc"
 	return float(JUDGMENT_BAR_HALF.get(design,1.08))*world.ssrg_art_scale()
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}
@@ -368,9 +368,9 @@ func configure(world: Node3D) -> void :
 	var synk=world.game.synk_stage()
 	# SYNK mode's Horizon floor has no rails and no judgment bar: its floor draws the lanes and
 	# a straight line of light for the judgment line.
-	var horizon=synk and world.game.synk_highway_design=="horizon"
+	var horizon=synk and world.game.stage_highway_design()=="horizon"
 	horizon_floor.visible=horizon
-	var floor_design=FLOOR_DESIGNS.get(world.game.synk_highway_design,0) if synk else 0
+	var floor_design=FLOOR_DESIGNS.get(world.game.stage_highway_design(),0) if synk else 0
 	design_floor.visible=floor_design>0
 	stock_road=stock_road and not horizon and floor_design==0
 	press.visible = stock_road

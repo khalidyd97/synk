@@ -4,6 +4,7 @@ extends Node
 # effects. Silk ribbons of amber light and an amber glow in the bottom corners, on black;
 # they move with the music, grow brighter the longer the combo and answer a held trail.
 const SHADER = preload("res://scripts/synk_stage_aura.gdshader")
+const VINYL_DECK = preload("res://scripts/synk_vinyl_deck.gdshader")
 var world: Node3D
 var material: ShaderMaterial
 var energy = 0.0
@@ -74,6 +75,9 @@ func update(on: bool, delta: float) -> void:
 	var game = world.game
 	if material == null:
 		material = ShaderMaterial.new(); material.shader = SHADER; material.render_priority = -20
+	# Vinyl mode: the turntable deck (synk_vinyl_deck.gdshader) in place of the Aura.
+	var wanted: Shader = VINYL_DECK if game.vinyl_stage() else SHADER
+	if material.shader != wanted: material.shader = wanted
 	if backdrop.material_override != material: backdrop.material_override = material
 	backdrop.visible = true
 	var view: Vector2 = world.get_viewport().get_visible_rect().size
@@ -101,7 +105,7 @@ func update(on: bool, delta: float) -> void:
 	var brightness: float = game.features.effect("Background brightness")
 	if game.uses_recorder_colors(): brightness = float(game.features.effects.get("Background brightness", 1.0))
 	material.set_shader_parameter("brightness", brightness)
-	material.set_shader_parameter("horizon", 1.0 if game.synk_highway_design == "horizon" else 0.0)
+	material.set_shader_parameter("horizon", 1.0 if game.stage_highway_design() == "horizon" else 0.0)
 	material.set_shader_parameter("style", maxi(0, game.SYNK_BACKDROPS.keys().find(game.synk_backdrop_style)))
 	follow_held(delta, view)
 	material.set_shader_parameter("beats_total", beats)
