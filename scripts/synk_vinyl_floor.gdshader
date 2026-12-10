@@ -22,9 +22,17 @@ uniform float reveal = 1.0;
 uniform vec4 hits[8];
 uniform sampler2D label_art : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool has_label = false;
+// The wooden player (assets/vinyl_mode): the walnut plinth, the platter's strobe rim, the
+// controls on the deck, a spare label for songs without a cover, and the brass judgment bar.
+uniform sampler2D wood_art : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rim_art : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D controls_art : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D blank_label : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D brass_art : source_color, filter_linear_mipmap, repeat_disable;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
 const float RECORD = 1.3;
+const float PLATTER = 1.335;   // the platter's strobe rim, round the record
 const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
 
 varying vec3 canvas;
@@ -34,9 +42,9 @@ float hash(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453);
 float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
 // The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
 // on screen: from just under the cover tile at the top to just below the judgment line.
-const float FIT = 0.5;
+const float FIT = 1.0;
 const float LAMP = 0.3;    // the label's lamp light, either side of straight down the road (radians)
-const float LIFT = 3.2;
+const float LIFT = 4.85;
 // A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
 // toward the player, from the spindle.
 vec2 record_point(vec2 c) {
@@ -48,6 +56,28 @@ vec2 record_point(vec2 c) {
 	// into a teardrop, so the record uses the plane's true depth instead.
 	float ahead = (ssrg_warp.z / lane_step) * (1.0 / q - 1.0);
 	return vec2(lane, SPINDLE - ahead);
+}
+// The controls on the deck: where each sits in controls.png (u0, v0, u1, v1), where on the stage
+// canvas (x, z), and how wide it is in lane widths (its height follows the art).
+const vec4 START_ART = vec4(0.0347, 0.074, 0.3057, 0.4974);
+const vec4 SPEED_ART = vec4(0.3682, 0.181, 0.6353, 0.3912);
+const vec4 SLIDER_ART = vec4(0.7466, 0.0278, 0.9067, 0.5333);
+const vec4 KNOB_ART = vec4(0.0532, 0.5905, 0.2837, 0.9487);
+const vec4 POWER_ART = vec4(0.4048, 0.6425, 0.564, 0.8872);
+const vec4 REST_ART = vec4(0.7021, 0.5839, 0.9307, 0.9458);
+const float ATLAS_ASPECT = 2048.0 / 1365.0;
+// One control on the deck, at a canvas position (x, z) and a width in world units: drawn facing
+// the camera, a little squashed to suggest the deck's tilt (laid fully flat, the deck's wide
+// perspective at the screen's edges skews them). Returns its colour and coverage, and a soft
+// shadow under it.
+vec4 deck_control(vec2 c, vec2 at, float width, vec4 art, out float shadow) {
+	float aspect = (art.z - art.x) / (art.w - art.y) * ATLAS_ASPECT;
+	vec2 size = vec2(width, width / aspect * 0.82);
+	vec2 local = (c - at) / size;
+	vec2 sh = (c - at - vec2(0.06, 0.1) * width) / size;
+	shadow = (1.0 - smoothstep(0.3, 0.6, length(sh))) * 0.55;
+	if (abs(local.x) > 0.5 || abs(local.y) > 0.5) return vec4(0.0);
+	return texture(controls_art, mix(art.xy, art.zw, local + 0.5));
 }
 float segment(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a, ba = b - a;
@@ -123,7 +153,7 @@ void fragment() {
 		if (r < LABEL + 0.004) {
 			vec2 local = vec2(cos(turn) * d.x - sin(turn) * d.y, sin(turn) * d.x + cos(turn) * d.y) / (W * LABEL);
 			vec3 paper = vec3(0.62, 0.1, 0.1) * (0.8 + 0.2 * band(length(local) - 0.6, 0.3));
-			if (has_label) paper = texture(label_art, local * 0.5 + 0.5).rgb;
+			paper = has_label ? texture(label_art, local * 0.5 + 0.5).rgb : texture(blank_label, local * 0.5 + 0.5).rgb;
 			paper *= 0.8 + 0.25 * (pow(max(cos(ang - LAMP), 0.0), 30.0) + pow(max(cos(ang + LAMP), 0.0), 30.0));
 			col = mix(col, paper, smoothstep(LABEL + 0.004, LABEL - 0.002, r));
 			col = mix(col, vec3(0.0), band(r - LABEL * 0.94, raa * 1.5 + 0.0015) * 0.6);
@@ -146,11 +176,47 @@ void fragment() {
 		}
 	}
 
-	// The judgment line: a fine champagne line between the rails, with a soft glow under it.
+	else if (r < PLATTER) {
+		// The platter's brushed rim with its strobe dots, turning with the record.
+		alpha = 1.0;
+		float t = (r - RECORD) / (PLATTER - RECORD);
+		vec3 rim = texture(rim_art, vec2(a / TAU * 48.0, t)).rgb;
+		col = rim * 0.75 * (0.85 + 0.15 * pulse);
+	} else {
+		// The walnut plinth, lit warm, in the platter's shadow next to it, with the controls.
+		alpha = 1.0;
+		vec2 wuv = d / 18.0;
+		vec2 mirrored = abs(fract(wuv * 0.5) * 2.0 - 1.0);
+		vec3 wood = textureGrad(wood_art, mirrored, dFdx(wuv), dFdy(wuv)).rgb;
+		float shade = mix(0.35, 1.0, smoothstep(PLATTER, PLATTER + 0.06, r));
+		col = wood * 0.9 * shade;
+		float sh1, sh2, sh3, sh4, sh5, sh6;
+		vec2 c = canvas.xz;
+		vec4 start_b = deck_control(c, vec2(-9.5, 0.95), 1.45, START_ART, sh1);
+		vec4 power_b = deck_control(c, vec2(-10.15, -0.5), 0.5, POWER_ART, sh2);
+		vec4 speed_b = deck_control(c, vec2(-10.0, -1.6), 0.95, SPEED_ART, sh3);
+		vec4 knob_b = deck_control(c, vec2(9.5, 0.95), 1.3, KNOB_ART, sh4);
+		vec4 rest_b = deck_control(c, vec2(10.15, -0.6), 0.8, REST_ART, sh5);
+		vec4 slider_b = deck_control(c, vec2(10.25, -2.6), 0.42, SLIDER_ART, sh6);
+		col *= 1.0 - max(max(max(sh1, sh2), max(sh3, sh4)), max(sh5, sh6));
+		col = mix(col, start_b.rgb, start_b.a);
+		col = mix(col, speed_b.rgb, speed_b.a);
+		col = mix(col, knob_b.rgb, knob_b.a);
+		col = mix(col, rest_b.rgb, rest_b.a);
+		col = mix(col, slider_b.rgb, slider_b.a);
+		col = mix(col, power_b.rgb * (0.8 + 0.5 * pulse), power_b.a);
+	}
+
+	// The judgment line: a brushed brass bar between the rails, catching the lamp on the beat.
 	float dz = canvas.z - bar_center;
-	float zaa = max(fwidth(canvas.z), 0.0005);
-	float reach = smoothstep(edge + 0.1, edge - 0.3, abs(lane));
-	col += vec3(1.0, 0.9, 0.72) * band(dz, zaa * 1.2 + 0.02) * reach * 0.6 * (1.0 + 0.4 * pulse);
+	float reach = smoothstep(edge + 0.6, edge + 0.3, abs(lane));
+	float bar_reach = edge + 1.15;   // the brass art has rounded ends inside its image
+	float bar_h = 0.16;
+	if (abs(dz) < bar_h && abs(lane) < bar_reach) {
+		vec4 brass = texture(brass_art, vec2((lane + bar_reach) / (2.0 * bar_reach), dz / (2.0 * bar_h) + 0.5));
+		col = mix(col, brass.rgb * (1.0 + 0.35 * pulse), brass.a);
+		alpha = max(alpha, brass.a);
+	}
 	col += vec3(1.0, 0.82, 0.55) * band(dz, bar_half * 0.8) * reach * 0.04;
 
 	ALBEDO = col * reveal;

@@ -437,6 +437,12 @@ func configure(world: Node3D) -> void :
 		var design_mat: ShaderMaterial=design_floor.material_override
 		# The Vinyl highway is a whole record, with its own shader; its label is the song's cover.
 		design_mat.shader=VINYL_FLOOR if floor_design==3 else DESIGN_FLOOR
+		if floor_design==3:
+			design_mat.set_shader_parameter("wood_art",preload("res://assets/vinyl_mode/wood_walnut.png"))
+			design_mat.set_shader_parameter("rim_art",preload("res://assets/vinyl_mode/platter_rim.png"))
+			design_mat.set_shader_parameter("controls_art",preload("res://assets/vinyl_mode/controls.png"))
+			design_mat.set_shader_parameter("blank_label",preload("res://assets/vinyl_mode/label_blank.png"))
+			design_mat.set_shader_parameter("brass_art",preload("res://assets/vinyl_mode/judgment_brass.png"))
 		design_mat.set_shader_parameter("design",floor_design)
 		design_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		design_mat.set_shader_parameter("tone",world.synk_tone("stage"))
