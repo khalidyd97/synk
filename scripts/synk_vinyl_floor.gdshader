@@ -25,7 +25,7 @@ uniform bool has_label = false;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
 const float RECORD = 1.3;
-const float PLATTER = 1.345;
+const float PLATTER = 1.322;
 const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
 
 varying vec3 canvas;
@@ -35,8 +35,8 @@ float hash(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453);
 float band(float d, float w) { return exp(-pow(d / max(w, 0.00001), 2.0)); }
 // The record is drawn at FIT of its size, raised by LIFT world units, so the whole disc sits
 // on screen: from just under the cover tile at the top to just below the judgment line.
-const float FIT = 1.45;
-const float LIFT = 7.9;
+const float FIT = 1.18;
+const float LIFT = 5.1;
 // A point on the stage canvas (x, z) to the record's flat coordinates: lane widths across and
 // toward the player, from the spindle.
 vec2 record_point(vec2 c) {
