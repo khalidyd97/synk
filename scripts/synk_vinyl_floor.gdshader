@@ -10,7 +10,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 //   - a silver platter edge with strobe dots, a tonearm from the right with its headshell
 //   - a hit sends a glint round its groove and bumps the needle
 // Drawn on the flat stage canvas like the Horizon floor: a circle there is the record seen
-// from the camera's tilt. Timing, lanes and notes are untouched.
+// at the highway's angle. Timing, lanes and notes are untouched.
 #include "res://scripts/ssrg_warp.gdshaderinc"
 uniform float lane_step = 1.0;
 uniform float beat_now = 0.0;
@@ -24,8 +24,9 @@ uniform sampler2D label_art : source_color, filter_linear_mipmap, repeat_disable
 uniform bool has_label = false;
 
 const float LABEL = 0.3;      // radii in units of spindle-to-judgment-line distance
-const float RECORD = 1.24;
-const float PLATTER = 1.33;
+const float RECORD = 1.3;
+const float PLATTER = 1.38;
+const float SPINDLE = 9.5;    // how far up the road the spindle sits, in lane widths
 
 varying vec3 canvas;
 void vertex() { canvas = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -38,8 +39,18 @@ float segment(vec2 p, vec2 a, vec2 b) {
 }
 
 void fragment() {
-	float W = ssrg_warp.z;
-	vec2 d = vec2(canvas.x, canvas.z + W);          // from the spindle, +y toward the player
+	// The record lies flat on the road, in the highway's own perspective: back from the canvas
+	// to the track (lanes across, lane widths of road ahead), as the notes are placed.
+	float q = 1.0 + canvas.z / ssrg_warp.z;
+	if (q <= 0.002) discard;
+	float lane = (canvas.x - ssrg_bend_at(q)) / (lane_step * ssrg_width(min(q, 1.6)));
+	// The lanes already run in true perspective to the vanishing point (x scales with q), so
+	// the road is a real tilted plane: depth is 1/q. Note timing has its own curve, which would
+	// pull a circle into a teardrop, so the record uses the plane's true depth instead. The scale
+	// makes a lane of depth as long as a lane is wide at the judgment line.
+	float ahead = (ssrg_warp.z / lane_step) * (1.0 / q - 1.0);
+	float W = SPINDLE;
+	vec2 d = vec2(lane, SPINDLE - ahead);          // from the spindle, +y toward the player
 	float r = length(d) / W;
 	float ang = atan(d.x, d.y);
 	float turn = beat_now / 4.0 * TAU;               // once a bar
@@ -96,7 +107,7 @@ void fragment() {
 		for (int i = 0; i < 8; i++) {
 			vec4 h = hits[i];
 			if (h.y > 0.8) continue;
-			vec2 hp = vec2(h.x * lane_step, W + bar_center);
+			vec2 hp = vec2(h.x, W);
 			float hr = length(hp) / W;
 			float ha = atan(hp.x, hp.y);
 			float along = abs(ang - ha) * hr;
@@ -117,7 +128,6 @@ void fragment() {
 	// The needle line: where the stylus sits, a fine silver line across the lanes.
 	float dz = canvas.z - bar_center;
 	float zaa = max(fwidth(canvas.z), 0.0005);
-	float lane = canvas.x / lane_step;
 	float reach = smoothstep(edge + 0.25, edge - 0.05, abs(lane));
 	col += vec3(0.85, 0.87, 0.95) * band(dz, zaa * 1.4 + 0.03) * reach * 0.5 * (1.0 + 0.4 * pulse);
 	col += vec3(0.8, 0.8, 0.9) * band(dz, bar_half) * reach * 0.05;
@@ -125,12 +135,13 @@ void fragment() {
 	// The tonearm, from its pivot right of the record to the headshell at the line's end.
 	float bump = 0.0;
 	for (int i = 0; i < 8; i++) bump += exp(-hits[i].y * 14.0) * hits[i].z;
-	vec2 head = vec2((edge + 0.4) * lane_step, bar_center - 0.04 * bump);
-	vec2 pivot = vec2(W * 1.02, -W * 0.42);
-	vec2 bend = mix(pivot, head, 0.78) + vec2(0.55, 0.0);
-	vec2 c2 = canvas.xz;
-	float tube = min(segment(c2, pivot, bend), segment(c2, bend, head + vec2(0.6, -0.25)));
-	float tube_r = 0.13;
+	// Drawn on the road like the record, in lane widths.
+	vec2 head = vec2(edge + 0.35, W + 0.04 * bump);
+	vec2 pivot = vec2(W * RECORD + 1.6, W * 0.15);
+	vec2 bend = mix(pivot, head, 0.78) + vec2(0.5, 0.0);
+	vec2 c2 = d;
+	float tube = min(segment(c2, pivot, bend), segment(c2, bend, head + vec2(0.5, -0.2)));
+	float tube_r = 0.12;
 	if (tube < tube_r + 0.02) {
 		float across = tube / tube_r;
 		vec3 metal = vec3(0.78, 0.8, 0.85) * (0.45 + 0.55 * band(across - 0.35, 0.4));
@@ -138,7 +149,7 @@ void fragment() {
 		col = mix(col, metal, m); alpha = max(alpha, m);
 	}
 	// Headshell: a dark block with a silver edge, holding the cartridge over the line.
-	vec2 hs = abs(c2 - (head + vec2(0.35, -0.12))) - vec2(0.55, 0.32);
+	vec2 hs = abs(c2 - (head + vec2(0.3, -0.1))) - vec2(0.48, 0.28);
 	float shell = length(max(hs, 0.0)) + min(max(hs.x, hs.y), 0.0);
 	if (shell < 0.03) {
 		float m = smoothstep(0.03, 0.0, shell);
@@ -147,11 +158,11 @@ void fragment() {
 	}
 	// Pivot: a black base with a silver collar and counterweight behind it.
 	float pv = length(c2 - pivot);
-	float cw = length(c2 - (pivot + normalize(pivot - bend) * 0.9));
-	float base = smoothstep(0.72, 0.69, pv);
-	vec3 base_col = mix(vec3(0.05), vec3(0.7, 0.72, 0.78), band(pv - 0.6, 0.04) + band(pv - 0.25, 0.03));
+	float cw = length(c2 - (pivot + normalize(pivot - bend) * 0.8));
+	float base = smoothstep(0.62, 0.59, pv);
+	vec3 base_col = mix(vec3(0.05), vec3(0.7, 0.72, 0.78), band(pv - 0.52, 0.04) + band(pv - 0.22, 0.03));
 	col = mix(col, base_col, base); alpha = max(alpha, base);
-	float weight = smoothstep(0.42, 0.39, cw);
+	float weight = smoothstep(0.36, 0.33, cw);
 	col = mix(col, vec3(0.55, 0.56, 0.6) * (0.6 + 0.4 * band(cw - 0.15, 0.2)), weight); alpha = max(alpha, weight);
 
 	ALBEDO = col * reveal;
