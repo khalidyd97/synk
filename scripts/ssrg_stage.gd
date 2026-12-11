@@ -12,19 +12,12 @@ var entrance_shadow: MeshInstance3D
 # SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
 # into a sunset glow, drawn in place of the rails and the judgment bar.
 var horizon_floor: MeshInstance3D
-# The other floor designs (synk_design_floor.gdshader), on the same plane as the Horizon floor.
-const FLOOR_DESIGNS = {"strings":1,"runway":2,"vinyl":3,"stairs":4,"ink":5}
-var design_floor: MeshInstance3D
-const DESIGN_FLOOR = preload("res://scripts/synk_design_floor.gdshader")
-const VINYL_FLOOR = preload("res://scripts/synk_vinyl_floor.gdshader")
-var floor_hits: Array = []   # [{"lane": -6..6, "at": render time}], newest last
-var floor_seen_judged = -1
 # The Horizon judgment bar's half depth at 100% note size, per note design: measured on screen so
 # the bar is a little taller than the note (glow included) sitting on the line. (The Bar keeps
 # its roomier .55.) The whole bar scales with Note size, like the notes and their markers.
-const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98,"record":.98}
+const JUDGMENT_BAR_HALF = {"disc":1.08,"glow_bar":.55,"lens":.58,"brackets":.62,"shard":.65,"glow_disc":.98}
 func judgment_bar_half(world) -> float:
-	var design:String=world.game.stage_note_design() if world.game.synk_art() else "disc"
+	var design:String=world.game.synk_note_design if world.game.synk_art() else "disc"
 	return float(JUDGMENT_BAR_HALF.get(design,1.08))*world.ssrg_art_scale()
 var feedback_marks:Array=[]
 var feedback_states:Dictionary={}
@@ -86,14 +79,6 @@ func _init() -> void :
 	var floor_mat=ShaderMaterial.new(); floor_mat.shader=preload("res://scripts/synk_horizon_floor.gdshader")
 	floor_mat.render_priority=-9
 	horizon_floor.material_override=floor_mat; horizon_floor.visible=false; add_child(horizon_floor)
-	# Taller than the Horizon floor, past the vanishing point, so the whole record shows.
-	var design_plane=PlaneMesh.new(); design_plane.size=Vector2(1700,1300)*UNIT
-	design_floor=MeshInstance3D.new(); design_floor.name="DesignFloor"; design_floor.mesh=design_plane
-	design_floor.position=Vector3(0,.02,-364*UNIT); design_floor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	design_floor.extra_cull_margin=1000.0
-	var design_mat=ShaderMaterial.new(); design_mat.shader=preload("res://scripts/synk_design_floor.gdshader")
-	design_mat.render_priority=-9
-	design_floor.material_override=design_mat; design_floor.visible=false; add_child(design_floor)
 	press=MeshInstance3D.new(); var plane=PlaneMesh.new()
 	plane.size=Vector2(1156,130)*UNIT; press.mesh=plane
 	press.position=Vector3(-5*UNIT,.035,16*UNIT)
@@ -341,7 +326,6 @@ func update_entrance(world: Node3D) -> void:
 		# The judgment bar covers the notes: as tall as the chosen design, at the chosen Note size.
 		floor_mat.set_shader_parameter("bar_half",judgment_bar_half(world))
 		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
-	if design_floor.visible: update_design_floor(world,judgment_in,floor_in,intro)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.
@@ -368,11 +352,9 @@ func configure(world: Node3D) -> void :
 	var synk=world.game.synk_stage()
 	# SYNK mode's Horizon floor has no rails and no judgment bar: its floor draws the lanes and
 	# a straight line of light for the judgment line.
-	var horizon=synk and world.game.stage_highway_design()=="horizon"
+	var horizon=synk and world.game.synk_highway_design=="horizon"
 	horizon_floor.visible=horizon
-	var floor_design=FLOOR_DESIGNS.get(world.game.stage_highway_design(),0) if synk else 0
-	design_floor.visible=floor_design>0
-	stock_road=stock_road and not horizon and floor_design==0
+	stock_road=stock_road and not horizon
 	press.visible = stock_road
 	press_glow.visible = stock_road
 	var judgment_art:Texture2D=preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png")
@@ -388,7 +370,7 @@ func configure(world: Node3D) -> void :
 	entrance_shadow.material_override.set_shader_parameter("rail_art",rail_art)
 	# Horizon floor: no shade where the road comes out of the distance; the glass stays clear.
 	entrance_shadow.material_override.set_shader_parameter("strength",1.0)
-	entrance_shadow.visible=not old_ui and not horizon and floor_design==0
+	entrance_shadow.visible=not old_ui and not horizon
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
@@ -433,52 +415,9 @@ func configure(world: Node3D) -> void :
 		var floor_mat: ShaderMaterial=horizon_floor.material_override
 		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
-	if floor_design>0:
-		var design_mat: ShaderMaterial=design_floor.material_override
-		# The Vinyl highway is a whole record, with its own shader; its label is the song's cover.
-		design_mat.shader=VINYL_FLOOR if floor_design==3 else DESIGN_FLOOR
-		if floor_design==3:
-			design_mat.set_shader_parameter("wood_art",preload("res://assets/vinyl_mode/wood_walnut.png"))
-			design_mat.set_shader_parameter("rim_art",preload("res://assets/vinyl_mode/platter_rim.png"))
-			design_mat.set_shader_parameter("controls_art",preload("res://assets/vinyl_mode/controls.png"))
-			design_mat.set_shader_parameter("blank_label",preload("res://assets/vinyl_mode/label_blank.png"))
-			design_mat.set_shader_parameter("brass_art",preload("res://assets/vinyl_mode/judgment_brass.png"))
-		design_mat.set_shader_parameter("design",floor_design)
-		design_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
-		design_mat.set_shader_parameter("tone",world.synk_tone("stage"))
 	for rail in old_rails:
 		rail.visible=stock_road and old_ui
 	for rail in old_rail_glows:
 		rail.visible=stock_road and old_ui
 	for dot in old_rail_dots:
 		dot.visible=stock_road and old_ui
-
-# The floor designs: the beat, and the latest hits for the strings, cracks, ripples and seals.
-func update_design_floor(world: Node3D, judgment_in: float, floor_in: float, intro) -> void:
-	var game=world.game
-	var mat: ShaderMaterial=design_floor.material_override
-	var now: float=world.render_time()
-	var beats=(now-game.chart_offset())*game.chart_bpm()/60.0
-	mat.set_shader_parameter("travel_seconds",game.note_travel_seconds())
-	mat.set_shader_parameter("beat_now",beats)
-	mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
-	mat.set_shader_parameter("lane_count",float(game.gameplay_lane_count()))
-	var cover=world.cover_material.get_shader_parameter("cover") if world.cover_material else null
-	mat.set_shader_parameter("label_art",cover); mat.set_shader_parameter("has_label",cover!=null)
-	mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
-	mat.set_shader_parameter("bar_half",judgment_bar_half(world))
-	mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
-	if game.judged!=floor_seen_judged:
-		if floor_seen_judged>=0 and game.judged>floor_seen_judged and not str(game.judgement).begins_with("MISS"):
-			floor_hits.append({"lane":world.lane_world_x(float(game.flash_lane))/world.SSRG_STEP,"at":now})
-			if floor_hits.size()>8: floor_hits.pop_front()
-		floor_seen_judged=game.judged
-	var packed: Array=[]
-	for i in 8:
-		if i<floor_hits.size():
-			var hit: Dictionary=floor_hits[i]
-			var age=now-float(hit.at)
-			packed.append(Vector4(hit.lane,age if age>=0.0 else 99.0,1.0,0.0))
-		else: packed.append(Vector4(0,99.0,0,0))
-	mat.set_shader_parameter("hits",packed)
-

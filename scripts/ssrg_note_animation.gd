@@ -62,14 +62,32 @@ const SYNK_HOLD_TAIL_FRAMES := [
 	preload("res://assets/synk_mode/tail5.png"), preload("res://assets/synk_mode/tail6.png"),
 ]
 
+# SYNK mode's Glass notes: blue glass taps, gold glass holds and tails.
+const GLASS_TAP_FRAMES := [
+	preload("res://assets/synk_mode/glass/tap1.png"), preload("res://assets/synk_mode/glass/tap2.png"),
+	preload("res://assets/synk_mode/glass/tap3.png"), preload("res://assets/synk_mode/glass/tap4.png"),
+	preload("res://assets/synk_mode/glass/tap5.png"), preload("res://assets/synk_mode/glass/tap6.png"),
+]
+const GLASS_HOLD_HEAD_FRAMES := [
+	preload("res://assets/synk_mode/glass/hold1.png"), preload("res://assets/synk_mode/glass/hold2.png"),
+	preload("res://assets/synk_mode/glass/hold3.png"), preload("res://assets/synk_mode/glass/hold4.png"),
+	preload("res://assets/synk_mode/glass/hold5.png"), preload("res://assets/synk_mode/glass/hold6.png"),
+]
+const GLASS_HOLD_TAIL_FRAMES := [
+	preload("res://assets/synk_mode/glass/tail1.png"), preload("res://assets/synk_mode/glass/tail2.png"),
+	preload("res://assets/synk_mode/glass/tail3.png"), preload("res://assets/synk_mode/glass/tail4.png"),
+	preload("res://assets/synk_mode/glass/tail5.png"), preload("res://assets/synk_mode/glass/tail6.png"),
+]
+
 static func frame_index(beat01: float) -> int:
 	# Caller supplies the beat phase, shared by all visible notes.
 	return FRAME_ORDER[clampi(int(clampf(beat01, 0.0, 1.0) * BEAT_FRAME_MULTIPLIER), 0, 11)]
 
-# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "synk" for SYNK mode.
+# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "synk" for SYNK mode, "synk_glass" for its Glass notes.
 static func artwork(is_long: bool, is_long_start: bool, beat01: float, skin: String = "") -> Texture2D:
 	var frames = TAP_FRAMES if not is_long else (HOLD_HEAD_FRAMES if is_long_start else HOLD_TAIL_FRAMES)
 	if skin == "old": frames = OLD_TAP_FRAMES if not is_long else (OLD_HOLD_HEAD_FRAMES if is_long_start else OLD_HOLD_TAIL_FRAMES)
+	elif skin == "synk_glass": frames = GLASS_TAP_FRAMES if not is_long else (GLASS_HOLD_HEAD_FRAMES if is_long_start else GLASS_HOLD_TAIL_FRAMES)
 	elif skin == "synk": frames = SYNK_TAP_FRAMES if not is_long else (SYNK_HOLD_HEAD_FRAMES if is_long_start else SYNK_HOLD_TAIL_FRAMES)
 	return frames[frame_index(beat01)]
 

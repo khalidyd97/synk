@@ -257,7 +257,7 @@ func curved_road_on() -> bool:
 const HORIZON_SPREAD = .05   # 5% wider than the standard road
 var road_spread = 0.0
 func horizon_spread() -> float:
-	if game == null or game.stage_highway_design() != "horizon" or not game.synk_stage(): return 0.0
+	if game == null or game.synk_highway_design != "horizon" or not game.synk_stage(): return 0.0
 	if not uses_projected_highway() or even_view(): return 0.0
 	return HORIZON_SPREAD
 # Mirrors ssrg_width() in ssrg_warp.gdshaderinc.
@@ -1342,21 +1342,24 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	# Connector pucks along slides (and the end puck) are the head note's own art at 60%.
 	var phase=fposmod((render_time()-game.chart_offset())*game.chart_bpm()/60.0,1.0)
 	var skin:String=game.note_skin()
-	var art := ssrg_cap_artwork(palette,tail,phase,skin)
+	# SYNK mode's Glass notes swap in their own art and keep its own blue and gold.
+	var glass:bool=skin=="synk" and game.synk_glass_notes()
+	var art_skin:String="synk_glass" if glass else skin
+	var art := ssrg_cap_artwork(palette,tail,phase,art_skin)
 	# Note thickness: extra quad height under the art, as a share of the art's height.
 	# SYNK mode note design: 1 draws a glowing bar in place of the disc art (no side wall).
 	var design:int=game.synk_note_design_index() if skin=="synk" else 0
-	var wall=0.0 if tail or design>0 else synk_note_wall()
+	var wall=0.0 if tail or design>0 or glass else synk_note_wall()
 	# SYNK mode adaptive colours: the gold art turned to this note type's colour.
-	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
+	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" and not glass else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
 	var shape:int=game.synk_note_shape_index() if skin=="synk" and not tail else 0
-	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d" % [palette,tail,skin,wall,tone,shape,design], func():
+	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d" % [palette,tail,art_skin,wall,tone,shape,design], func():
 		var m = ShaderMaterial.new(); m.shader = preload("res://scripts/reference_note.gdshader")
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
-		m.set_meta("ssrg_palette",palette);m.set_meta("ssrg_tail",tail);m.set_meta("ssrg_skin",skin)
+		m.set_meta("ssrg_palette",palette);m.set_meta("ssrg_tail",tail);m.set_meta("ssrg_skin",art_skin)
 		# SYNK mode's discs grow more vibrant and glowing as they come down the highway.
-		if skin=="synk": m.set_shader_parameter("approach_vibrance",1.0)
+		if skin=="synk" and not glass: m.set_shader_parameter("approach_vibrance",1.0)
 		m.set_shader_parameter("wall",wall)
 		m.set_shader_parameter("note_shape",shape); m.set_shader_parameter("shape_box",SYNK_NOTE_BOX)
 		m.set_shader_parameter("note_design",design); m.set_shader_parameter("bar_glow",synk_bar_glow(palette))

@@ -9,11 +9,18 @@ func run() -> void:
 	var notes=[]
 	for i in 64: notes.append(SynkChart.note(2.0+i*.25,[0,4,8,12,2,6,10,1,5,9,3,7,11][i%13]))
 	for key in (OS.get_cmdline_user_args() if OS.get_cmdline_user_args().size()>0 else game.SYNK_HIGHWAY_DESIGNS.keys()):
-		game.highway_style="synk";game.stage_intro_enabled=false
-		# "vinyl_mode": the whole Vinyl mode stage; anything else is a SYNK highway design.
-		game.vinyl_mode=key=="vinyl_mode"
-		if key!="vinyl_mode": game.synk_highway_design=key
-		game.start_game(notes.duplicate(true),true)
+		game.highway_style="ssrg" if key=="ssrg" else "synk";game.stage_intro_enabled=false
+		# "ssrg": the SSRG stage; "glass" / "glass_horizon": SYNK mode's Glass notes on the Classic /
+		# Horizon highway; anything else is a SYNK highway design.
+		var glass:bool=key.begins_with("glass")
+		game.synk_note_design="glass" if glass else "disc"
+		if glass: game.synk_highway_design="horizon" if key=="glass_horizon" else "classic"
+		elif key!="ssrg": game.synk_highway_design=key
+		var run_notes=notes.duplicate(true)
+		# The SSRG capture mixes in holds so the hold head and tail show too.
+		if key=="ssrg" or glass:
+			for i in range(1,run_notes.size(),4): run_notes[i].kind="hold";run_notes[i].duration=.6
+		game.start_game(run_notes,true)
 		var world=game.field.world
 		world.refresh_highway_look()
 		var start=Time.get_ticks_msec()
@@ -22,5 +29,4 @@ func run() -> void:
 		root.get_texture().get_image().save_png("res://recordings/highway_designs/"+key+".png")
 		print("captured ",key," at ",game.song_time)
 		game.set_mode("menu");await process_frame
-	game.vinyl_mode=false
 	quit(0)

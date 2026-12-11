@@ -1,5 +1,5 @@
 // SYNK mode note designs drawn by shader in place of the disc art (Settings > Visuals > Notes):
-// 1 Bar, 2 Lens, 3 Brackets, 4 Shard, 5 Glow disc, 6 Record (the Glow disc's outline). Shared by the notes (reference_note_body) and their hit
+// 1 Bar, 2 Lens, 3 Brackets, 4 Shard, 5 Glow disc. Shared by the notes (reference_note_body) and their hit
 // marks (ssrg_receptor), so a note lands exactly in its mark.
 //
 // synk_design_sd: signed distance to a design's outline, negative inside. `a` is the folded
@@ -24,7 +24,7 @@ float synk_design_depth(int design, float k){
     if(design==2) return SYNK_LENS_HALF_H*k;
     if(design==3) return SYNK_BRACKET_STROKE;
     if(design==4) return SYNK_SHARD_HALF_H*k;
-    if(design==5||design==6) return SYNK_DISC_HALF_H*k;
+    if(design==5) return SYNK_DISC_HALF_H*k;
     return SYNK_BAR_HALF_H*k;
 }
 float synk_design_sd(int design, vec2 a, float half_w, float k, float close){
@@ -50,8 +50,8 @@ float synk_design_sd(int design, vec2 a, float half_w, float k, float close){
         float d=length(a-0.5*b*vec2(1.0-h,1.0+h));
         return d*sign(a.x*b.y+a.y*b.x-b.x*b.y);
     }
-    if(design==5||design==6){
-        // Glow disc (and Record): a circle on the road, seen in perspective (a close approximation of the
+    if(design==5){
+        // Glow disc: a circle on the road, seen in perspective (a close approximation of the
         // distance to that ellipse).
         vec2 r=vec2(half_w,SYNK_DISC_HALF_H*k);
         float k0=length(a/r); float k1=length(a/(r*r));

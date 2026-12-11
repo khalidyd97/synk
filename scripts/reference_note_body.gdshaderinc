@@ -79,29 +79,6 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming, float close){
         float rim=exp(-pow(d/0.035,2.0))*0.5;
         face=min(base*facet+vec3(ridge+rim),vec3(1.0));
     }
-    if(note_design==6){
-        // Record: a little vinyl single lying on the road. Black grooves, a label in the note's
-        // own colour, a spindle hole, two lamp streaks that stay put while it spins, and a
-        // cream rim that brightens as it nears the line.
-        vec2 e=vec2(p.x*SYNK_SHAPE_ASPECT,p.y)/vec2(half_w,SYNK_DISC_HALF_H);
-        float rr=length(e);
-        float ang=atan(e.x,e.y);
-        float spin=ang+synk_time*7.0;
-        float raa=max(fwidth(rr),0.002);
-        float grooves=0.5+0.5*sin(rr*70.0);
-        grooves=mix(grooves,0.5,smoothstep(0.3,0.9,raa*70.0/6.28));
-        vec3 vinyl=vec3(0.03,0.03,0.035)+vec3(0.07)*grooves;
-        float streak=pow(abs(cos(ang-0.7)),40.0)+pow(abs(cos(ang+0.7)),40.0);
-        vinyl+=vec3(0.75,0.78,0.85)*streak*(0.25+0.35*grooves)*smoothstep(0.4,0.6,rr);
-        // The label: the note's colour, with a pressed ring and a mark that shows it turning.
-        float label=smoothstep(0.43+raa,0.43-raa,rr);
-        vec3 paper=min(bar_glow*1.15+0.08,vec3(1.0))*(0.85+0.15*cos(spin*1.0));
-        paper=mix(paper,vec3(1.0,0.97,0.9),exp(-pow((rr-0.3)/0.025,2.0))*0.6);
-        paper=mix(paper,paper*0.45,smoothstep(0.92,0.98,cos(spin))*smoothstep(0.1,0.18,rr));
-        face=mix(vinyl,paper,label);
-        face=mix(face,vec3(0.0),smoothstep(0.075+raa,0.075-raa,rr));
-        face+=vec3(1.0,0.95,0.85)*exp(-pow((rr-0.97)/0.035,2.0))*(0.35+0.65*coming);
-    }
     if(note_design==5){
         // Glow disc: a fine ring of the glow colour just inside its rim, like the painted disc's.
         float ring=exp(-pow((d+0.1)/0.03,2.0));
@@ -111,7 +88,6 @@ vec4 synk_glow_bar(vec2 flat_uv, float coming, float close){
     // both gone before the edges of the note's quad, so it never shows a box.
     float out_d=max(d,0.0);
     float halo=(0.6*exp(-pow(out_d/(0.12+0.04*coming),2.0))+0.28*exp(-pow(out_d/(0.26+0.06*coming),2.0)))*(0.6+0.4*coming);
-    if(note_design==6) halo*=0.55;
     if(note_design==3){
         // Brackets: the frame fills with a warm light as it closes on the line.
         float inside=smoothstep(0.01,-0.01,max(a.x-half_w+SYNK_BRACKET_STROKE,a.y-SYNK_BRACKET_HALF_H));

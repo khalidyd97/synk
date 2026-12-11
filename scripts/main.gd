@@ -272,30 +272,22 @@ var synk_note_shape = "round"
 const SYNK_RAIL_DESIGNS = {"kerb":"Kerb","hairline":"Hairline","dashes":"Dashes","beads":"Beads","chevrons":"Chevrons","glass":"Glass","beam":"Beam (first)"}
 var synk_rail_design = "kerb"
 # SYNK mode's highway: "classic" (rails and judgment bar) or "horizon" (Horizon floor).
-const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor","strings":"Tuning Fork","runway":"Runway at Night","vinyl":"Vinyl","stairs":"Glass Stairs","ink":"Light Table"}
+const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
 var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
-const SYNK_BACKDROPS = {"waves":"Waves","rings":"Sun rings","dust":"Light dust","aurora":"Aurora","skyline":"Ember skyline","rings_dust":"Rings & dust","dust_only":"Dust only","event_horizon":"Event Horizon","cathedral":"Cathedral","orbital":"Orbital","neon_ridges":"Neon Ridges","cymatic_bloom":"Cymatic Bloom"}
+const SYNK_BACKDROPS = {"dust_only":"Dust","dust":"Dust glow","aurora":"Aurora"}
+# Each one's animation number in synk_stage_aura.gdshader "style".
+const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
-const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","record":"Record"}
+const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass"}
 var synk_note_design = "disc"
-func synk_note_design_index() -> int: return maxi(0, SYNK_NOTE_DESIGNS.keys().find(stage_note_design()))
+# The shader's design number. Glass is painted art like the disc, so it draws as design 0.
+func synk_note_design_index() -> int: return 0 if synk_glass_notes() else maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
+# Glass: the blue glass taps and gold glass holds (assets/synk_mode/glass), in their own colours.
+func synk_glass_notes() -> bool: return synk_note_design == "glass"
 # Every design but the disc is drawn by shader: thin hold lines, small connectors, a slim judgment bar.
-func synk_drawn_note_design() -> bool: return stage_note_design() != "disc"
-# Vinyl mode (Settings > Highway): SYNK mode turned into a record room. It takes over the
-# highway (a record), the notes (little singles), the stage behind and the hits, without
-# changing the SYNK mode choices kept for when it is off.
-var vinyl_mode = false
-func vinyl_stage() -> bool: return vinyl_mode and synk_stage()
-func stage_highway_design() -> String: return "vinyl" if vinyl_mode else synk_highway_design
-func stage_note_design() -> String: return "record" if vinyl_mode else synk_note_design
-func change_vinyl_mode(on: bool) -> void:
-	vinyl_mode = on
-	prefs.set_value("gameplay","vinyl_mode",vinyl_mode); prefs.save("user://preferences.cfg")
-	if on and highway_style != "synk": change_highway_look("style","synk")
-	if field and field.world: field.world.clear_notes(); field.world.refresh_highway_look()
-	if settings_panel: settings_panel.refresh()
+func synk_drawn_note_design() -> bool: return synk_note_design not in ["disc","glass"]
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
 var curved_road = false
@@ -575,7 +567,6 @@ func _ready() -> void:
 	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="dust_only"
 	synk_note_design=str(prefs.get_value("gameplay","synk_note_design","disc"))
 	if not SYNK_NOTE_DESIGNS.has(synk_note_design): synk_note_design="disc"
-	vinyl_mode=bool(prefs.get_value("gameplay","vinyl_mode",false))
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"

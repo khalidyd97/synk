@@ -217,9 +217,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if h.style == "ssrg":
 		# A colour picked on the Hit effects page wins; by default each flash takes its note's
 		# colour (blue taps, gold holds and slides, pink flicks). Special notes keep Effect_B.
-		var recolor = world.game.hit_color != "" or world.game.vinyl_stage() or (NOTE_HIT_KEYS.has(kind) and not exact)
-		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour (or Vinyl
-		# mode's champagne) changes it.
+		var recolor = world.game.hit_color != "" or (NOTE_HIT_KEYS.has(kind) and not exact)
+		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour changes it.
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
 		h.material.set_shader_parameter("recolor", recolor)
 	stop_cover(h)
@@ -655,8 +654,6 @@ const SSRG_NOTE_COLORS = {"tap": Color("19acf5"), "hold": Color("ebb521"), "slid
 const SYNK_NOTE_COLORS = {"tap": Color("ffb43c"), "hold": Color("ff7a2e"), "slide": Color("ff7a2e"), "flick": Color("ffe9c0")}
 func hit_tint(kind: String) -> Color:
 	if world.game.hit_color != "": return Color.from_string(world.game.hit_color, Color.WHITE)
-	# Vinyl mode: every hit in warm champagne, like the lamp on the record.
-	if world.game.vinyl_stage(): return Color("ffd9a0")
 	# SYNK mode: taps, holds, slides and flicks all light the same hit, in one colour.
 	if synk_hit_look(): return world.synk_toned("tap", SYNK_NOTE_COLORS.tap)
 	if world.game.uses_ssrg_gameplay(): return SSRG_NOTE_COLORS.get(kind, SSRG_NOTE_COLORS.tap)

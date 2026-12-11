@@ -23,8 +23,6 @@ var style_tiles: Dictionary = {}
 var old_ssrg_ui_row: PanelContainer
 var old_ssrg_ui_switch: Switch
 var synk_mode_switch: Switch
-var vinyl_mode_switch: Switch
-var vinyl_mode_row: Control
 var road_bends_switch: Switch
 var curved_road_switch: Switch
 # The SSRG highway is a fixed flat view: its style hides the angle row.
@@ -495,11 +493,7 @@ func build_highway(items: VBoxContainer) -> void:
     var synk_row=row(items,"SYNK mode","SYNK's own highway, rails, judgment bar and notes on the SSRG stage.",112)
     synk_mode_switch=Switch.new();add_control(synk_row,synk_mode_switch,152)
     connect_switch(synk_mode_switch,func(on:bool): game.change_highway_look("style","synk" if on else "ssrg"))
-    # Vinyl mode: SYNK mode as a record room, with its own highway, notes, stage and hits.
-    vinyl_mode_row=row(items,"Vinyl mode","A record room: the highway is a turning record, notes are little singles, hits scratch the groove.",112)
-    vinyl_mode_switch=Switch.new();add_control(vinyl_mode_row,vinyl_mode_switch,152)
-    connect_switch(vinyl_mode_switch,func(on:bool): game.change_vinyl_mode(on))
-    highway_design_row=row(items,"Highway","SYNK mode: Classic rails and judgment bar, a Horizon floor, or one of five floors: strings, a runway, a record, glass stairs or a light table.")
+    highway_design_row=row(items,"Highway","SYNK mode: Classic rails and judgment bar, or a Horizon floor running into a sunset glow.")
     highway_design_input=OptionButton.new()
     for key in game.SYNK_HIGHWAY_DESIGNS: highway_design_input.add_item(game.SYNK_HIGHWAY_DESIGNS[key])
     highway_design_input.add_theme_font_size_override("font_size",21); highway_design_input.get_popup().add_theme_font_size_override("font_size",21)
@@ -702,17 +696,14 @@ func refresh() -> void:
         color_reset_buttons[key].set_selected(not game.gameplay_colors.has(key))
     if trail_style_input: trail_style_input.select(1 if game.trail_style=="solid" else 0)
     if rail_design_input: rail_design_input.select(game.SYNK_RAIL_DESIGNS.keys().find(game.synk_rail_design))
-    # Vinyl mode chooses its own highway and notes.
-    if highway_design_row: highway_design_row.visible=game.highway_style=="synk" and not game.vinyl_mode
-    if vinyl_mode_switch: vinyl_mode_switch.set_pressed_no_signal(game.vinyl_mode)
-    if vinyl_mode_row: vinyl_mode_row.visible=game.highway_style=="synk"
+    if highway_design_row: highway_design_row.visible=game.highway_style=="synk"
     if backdrop_row: backdrop_row.visible=game.highway_style=="synk"
     refresh_backdrop_cards()
     if highway_design_input: highway_design_input.select(game.SYNK_HIGHWAY_DESIGNS.keys().find(game.synk_highway_design))
     # The Horizon floor has no rails.
-    if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.stage_highway_design()=="classic"
+    if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"
     if note_thickness_input: note_thickness_input.select(game.note_thickness)
-    if note_design_input: note_design_input.select(game.synk_note_design_index())
+    if note_design_input: note_design_input.select(maxi(0,game.SYNK_NOTE_DESIGNS.keys().find(game.synk_note_design)))
     if hit_size_input: hit_size_input.sync_value(game.hit_size*100)
     for value in render_scale_buttons: render_scale_buttons[value].set_selected(is_equal_approx(value,game.render_scale()))
     for kind in style_tiles: style_tiles[kind].selected=kind==game.highway_style
