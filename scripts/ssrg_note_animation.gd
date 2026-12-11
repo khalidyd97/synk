@@ -62,32 +62,26 @@ const SYNK_HOLD_TAIL_FRAMES := [
 	preload("res://assets/synk_mode/tail5.png"), preload("res://assets/synk_mode/tail6.png"),
 ]
 
-# SYNK mode's Glass notes: blue glass taps, gold glass holds and tails.
-const GLASS_TAP_FRAMES := [
-	preload("res://assets/synk_mode/glass/tap1.png"), preload("res://assets/synk_mode/glass/tap2.png"),
-	preload("res://assets/synk_mode/glass/tap3.png"), preload("res://assets/synk_mode/glass/tap4.png"),
-	preload("res://assets/synk_mode/glass/tap5.png"), preload("res://assets/synk_mode/glass/tap6.png"),
-]
-const GLASS_HOLD_HEAD_FRAMES := [
-	preload("res://assets/synk_mode/glass/hold1.png"), preload("res://assets/synk_mode/glass/hold2.png"),
-	preload("res://assets/synk_mode/glass/hold3.png"), preload("res://assets/synk_mode/glass/hold4.png"),
-	preload("res://assets/synk_mode/glass/hold5.png"), preload("res://assets/synk_mode/glass/hold6.png"),
-]
-const GLASS_HOLD_TAIL_FRAMES := [
-	preload("res://assets/synk_mode/glass/tail1.png"), preload("res://assets/synk_mode/glass/tail2.png"),
-	preload("res://assets/synk_mode/glass/tail3.png"), preload("res://assets/synk_mode/glass/tail4.png"),
-	preload("res://assets/synk_mode/glass/tail5.png"), preload("res://assets/synk_mode/glass/tail6.png"),
-]
+# SYNK mode's art notes ("synk_<design>" skins, e.g. synk_glass): tap1-6, hold1-6, tail1-6 and flick1-6 (768 px squares, disc centred at y 553)
+# in assets/synk_mode/<design>/, loaded the first time they are drawn.
+static var art_note_frames := {}
+static func art_note_set(design: String, kind: String) -> Array:
+	var key := design + "/" + kind
+	if not art_note_frames.has(key):
+		var frames: Array = []
+		for i in 6: frames.append(load("res://assets/synk_mode/%s/%s%d.png" % [design, kind, i + 1]))
+		art_note_frames[key] = frames
+	return art_note_frames[key]
 
 static func frame_index(beat01: float) -> int:
 	# Caller supplies the beat phase, shared by all visible notes.
 	return FRAME_ORDER[clampi(int(clampf(beat01, 0.0, 1.0) * BEAT_FRAME_MULTIPLIER), 0, 11)]
 
-# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "synk" for SYNK mode, "synk_glass" for its Glass notes.
+# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "synk" for SYNK mode, "synk_<design>" for its art notes (Glass, Champagne).
 static func artwork(is_long: bool, is_long_start: bool, beat01: float, skin: String = "") -> Texture2D:
 	var frames = TAP_FRAMES if not is_long else (HOLD_HEAD_FRAMES if is_long_start else HOLD_TAIL_FRAMES)
 	if skin == "old": frames = OLD_TAP_FRAMES if not is_long else (OLD_HOLD_HEAD_FRAMES if is_long_start else OLD_HOLD_TAIL_FRAMES)
-	elif skin == "synk_glass": frames = GLASS_TAP_FRAMES if not is_long else (GLASS_HOLD_HEAD_FRAMES if is_long_start else GLASS_HOLD_TAIL_FRAMES)
+	elif skin.begins_with("synk_"): frames = art_note_set(skin.substr(5), "tap" if not is_long else ("hold" if is_long_start else "tail"))
 	elif skin == "synk": frames = SYNK_TAP_FRAMES if not is_long else (SYNK_HOLD_HEAD_FRAMES if is_long_start else SYNK_HOLD_TAIL_FRAMES)
 	return frames[frame_index(beat01)]
 

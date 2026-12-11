@@ -1342,16 +1342,17 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	# Connector pucks along slides (and the end puck) are the head note's own art at 60%.
 	var phase=fposmod((render_time()-game.chart_offset())*game.chart_bpm()/60.0,1.0)
 	var skin:String=game.note_skin()
-	# SYNK mode's Glass notes swap in their own art and keep its own blue and gold.
-	var glass:bool=skin=="synk" and game.synk_glass_notes()
-	var art_skin:String="synk_glass" if glass else skin
+	# SYNK mode's art notes (Glass, Champagne) swap in their own art, painted in SYNK's golds so
+	# adaptive colours turn them like the disc.
+	var glass:bool=skin=="synk" and game.synk_art_notes()
+	var art_skin:String="synk_"+game.synk_note_design if glass else skin
 	var art := ssrg_cap_artwork(palette,tail,phase,art_skin)
 	# Note thickness: extra quad height under the art, as a share of the art's height.
 	# SYNK mode note design: 1 draws a glowing bar in place of the disc art (no side wall).
 	var design:int=game.synk_note_design_index() if skin=="synk" else 0
 	var wall=0.0 if tail or design>0 or glass else synk_note_wall()
 	# SYNK mode adaptive colours: the gold art turned to this note type's colour.
-	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" and not glass else SYNK_PLAIN_TONE
+	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
 	var shape:int=game.synk_note_shape_index() if skin=="synk" and not tail else 0
 	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d" % [palette,tail,art_skin,wall,tone,shape,design], func():
@@ -1471,15 +1472,18 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 	var synk = game.synk_art()
 	# The flick's disc is 623 px wide in its 768 px frame.
 	var design: int = game.synk_note_design_index() if synk else 0
-	var wall = 0.0 if design > 0 else synk_note_wall(768.0, 623.0)
+	# SYNK mode's art notes (Glass, Champagne) have their own flick frames.
+	var art_set: String = game.synk_note_design if synk and game.synk_art_notes() else ""
+	var wall = 0.0 if design > 0 or art_set != "" else synk_note_wall(768.0, 623.0)
 	var tone: Vector3 = synk_tone("flick") if synk else SYNK_PLAIN_TONE
 	var shape: int = game.synk_note_shape_index() if synk else 0
-	return shared("flick_frame|%s|%d|%s|%s|%s|%d|%d" % [projected, frame, synk, wall, tone, shape, design], func():
+	return shared("flick_frame|%s|%d|%s|%s|%s|%d|%d|%s" % [projected, frame, synk, wall, tone, shape, design, art_set], func():
 		var material = ShaderMaterial.new()
 		material.shader = preload("res://scripts/synk_canvas_note.gdshader") if projected else preload("res://scripts/reference_note.gdshader")
 		material.render_priority = 3
-		material.set_shader_parameter("artwork", (SYNK_FLICK_FRAMES if synk else FLICK_FRAMES)[frame])
-		if synk: material.set_shader_parameter("approach_vibrance",1.0)
+		var frames: Array = SsrgNotes.art_note_set(art_set, "flick") if art_set != "" else (SYNK_FLICK_FRAMES if synk else FLICK_FRAMES)
+		material.set_shader_parameter("artwork", frames[frame])
+		if synk and art_set == "": material.set_shader_parameter("approach_vibrance",1.0)
 		material.set_shader_parameter("hue_shift",tone.x); material.set_shader_parameter("saturation_scale",tone.y); material.set_shader_parameter("value_scale",tone.z)
 		# The disc takes the note shape; the chevrons above it keep theirs.
 		material.set_shader_parameter("note_shape",shape); material.set_shader_parameter("shape_box",SYNK_FLICK_BOX); material.set_shader_parameter("shape_keep_above",1.0)

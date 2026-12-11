@@ -12,14 +12,15 @@ func run() -> void:
 		game.highway_style="ssrg" if key=="ssrg" else "synk";game.stage_intro_enabled=false
 		# "ssrg": the SSRG stage; "glass" / "glass_horizon": SYNK mode's Glass notes on the Classic /
 		# Horizon highway; anything else is a SYNK highway design.
-		var glass:bool=key.begins_with("glass")
-		game.synk_note_design="glass" if glass else "disc"
-		if glass: game.synk_highway_design="horizon" if key=="glass_horizon" else "classic"
+		var glass:bool=key.begins_with("glass") or key.begins_with("champagne")
+		game.synk_note_design=key.split("_")[0] if glass else "disc"
+		if glass: game.synk_highway_design="horizon" if key.ends_with("_horizon") else "classic"
 		elif key!="ssrg": game.synk_highway_design=key
 		var run_notes=notes.duplicate(true)
 		# The SSRG capture mixes in holds so the hold head and tail show too.
 		if key=="ssrg" or glass:
 			for i in range(1,run_notes.size(),4): run_notes[i].kind="hold";run_notes[i].duration=.6
+			for i in range(3,run_notes.size(),4): run_notes[i].kind="flick"
 		game.start_game(run_notes,true)
 		var world=game.field.world
 		world.refresh_highway_look()

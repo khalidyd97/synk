@@ -280,14 +280,17 @@ const SYNK_BACKDROPS = {"dust_only":"Dust","dust":"Dust glow","aurora":"Aurora"}
 const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
-const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass"}
+const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass","champagne":"Champagne"}
 var synk_note_design = "disc"
-# The shader's design number. Glass is painted art like the disc, so it draws as design 0.
-func synk_note_design_index() -> int: return 0 if synk_glass_notes() else maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
-# Glass: the blue glass taps and gold glass holds (assets/synk_mode/glass), in their own colours.
-func synk_glass_notes() -> bool: return synk_note_design == "glass"
+# The shader's design number. The art notes are painted like the disc, so they draw as design 0.
+func synk_note_design_index() -> int: return 0 if synk_art_notes() else maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
+# Art notes: Glass (deep glass with a metal rim) and Champagne (pale domed glass). Like the disc they
+# are painted in SYNK's golds (amber taps, ember holds, cream flicks), so adaptive colours turn them
+# too. Their frames are in assets/synk_mode/<design>/.
+const SYNK_ART_NOTE_DESIGNS = ["glass","champagne"]
+func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
 # Every design but the disc is drawn by shader: thin hold lines, small connectors, a slim judgment bar.
-func synk_drawn_note_design() -> bool: return synk_note_design not in ["disc","glass"]
+func synk_drawn_note_design() -> bool: return synk_note_design != "disc" and not synk_art_notes()
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
 var curved_road = false
