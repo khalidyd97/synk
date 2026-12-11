@@ -452,7 +452,10 @@ func update_synk_tones() -> void:
 		var target: Color = targets[role]
 		# Blues and violets are dark at full strength: ease them toward white so they glow like the gold does.
 		var cool = clampf(1.0 - absf(wrapf(target.h - .68, -.5, .5)) / .16, 0.0, 1.0)
-		var richness = (2.0 if role == "flick" else 1.0) * (1.0 - .28 * cool)
+		# The pale piece is pushed harder: the flick, or the tap for Glass and Champagne notes,
+		# whose taps are the cream ones and flicks the deep gold.
+		var pale_role = "tap" if game.synk_art_notes() else "flick"
+		var richness = (2.0 if role == pale_role else 1.0) * (1.0 - .28 * cool)
 		synk_tones[role] = Vector3(wrapf(target.h - SYNK_ART_HUES[role], -.5, .5), richness, 1.0)
 
 # Recolors notes, rails, the judgment bar, track and sky to the cover's colors.

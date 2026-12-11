@@ -808,7 +808,11 @@ func advance_hits(delta: float, playing: bool) -> void:
 			# the touched channel's flash restarts once it has stopped or passed .3 of its run, so a
 			# held note repeats its opening burst. Moving to another channel leaves this one to play
 			# out and drives that channel's flash instead.
-			var now = flash_lane_index(world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time())))
+			# The flash goes where the finger is (not where the slide's path has got to, which lags
+			# a quick swipe), always on the nearest lane and never past the first or last one.
+			var held_x = world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
+			if game.ssrg_playable_run: held_x = sustain_finger_x(h.sustain_entry, game.pointers, held_x)
+			var now = flash_lane_index(held_x)
 			if now != int(h.channel):
 				var entry: Dictionary = h.sustain_entry; h.sustain_entry = {}; held = false
 				var target: Dictionary = {}
