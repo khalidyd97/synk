@@ -293,6 +293,8 @@ func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
 func synk_drawn_note_design() -> bool: return synk_note_design != "disc" and not synk_art_notes()
 # Prototypes to try in play (Settings > Visual effects > Highway).
 var road_bends = false
+# The oval rings on the judgment bar that light up in a lane as its next note comes close.
+var lane_rings = true
 var curved_road = false
 func synk_note_shape_index() -> int: return maxi(0, SYNK_NOTE_SHAPES.find(synk_note_shape))
 var resume_grace = 0.0
@@ -571,6 +573,7 @@ func _ready() -> void:
 	synk_note_design=str(prefs.get_value("gameplay","synk_note_design","disc"))
 	if not SYNK_NOTE_DESIGNS.has(synk_note_design): synk_note_design="disc"
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
+	lane_rings=bool(prefs.get_value("gameplay","lane_rings",true))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"
 	hold_trail_width=1.0
@@ -1421,6 +1424,9 @@ func change_note_brightness(value: float) -> void:
 	RenderingServer.global_shader_parameter_set("synk_note_brightness",note_brightness)
 	prefs.set_value("gameplay","note_brightness",note_brightness)
 	prefs.save("user://preferences.cfg")
+
+func change_lane_rings(on: bool) -> void:
+	lane_rings=on; prefs.set_value("gameplay","lane_rings",on); prefs.save("user://preferences.cfg")
 
 func change_note_thickness(level: int) -> void:
 	note_thickness=clampi(level,0,3); prefs.set_value("gameplay","note_thickness",note_thickness); prefs.save("user://preferences.cfg")

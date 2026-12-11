@@ -222,6 +222,8 @@ func update(world: Node3D) -> void :
 	if game.countdown>0 or not (game.mode == "play" or (game.mode == "paused" and game.paused_mode == "play")): return
 	var now: float = world.render_time()
 	update_touch_feedback(world)
+	# Lane rings switched off (Settings): the judgment bar shows none.
+	if not game.lane_rings: return
 	var travel: float = game.note_travel_seconds()
 	# Original RenderNoteGuide: fade starts at projected q=.3 and is complete
 	# by q=.8. Sprite padding, not an offset hit line, places the visible ellipse.

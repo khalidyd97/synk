@@ -30,10 +30,10 @@ const float SSRG_FLARE_FAR = .068;   // the road's width at the far end, against
 // up, so the lanes stay straight lines into the vanishing point. Mirrored by width_at().
 global uniform float ssrg_spread;
 float ssrg_width(float q){
-    float spread=1.0+ssrg_spread;
-    if(ssrg_flare<=0.0) return q*spread;
-    if(q>=1.0) return (1.0+(q-1.0)*(1.0-SSRG_FLARE_FAR)*ssrg_flare)*spread;
-    return (SSRG_FLARE_FAR+(1.0-SSRG_FLARE_FAR)*pow(max(q,0.0),ssrg_flare))*spread;
+    float widen=1.0+ssrg_spread;
+    if(ssrg_flare<=0.0) return q*widen;
+    if(q>=1.0) return (1.0+(q-1.0)*(1.0-SSRG_FLARE_FAR)*ssrg_flare)*widen;
+    return (SSRG_FLARE_FAR+(1.0-SSRG_FLARE_FAR)*pow(max(q,0.0),ssrg_flare))*widen;
 }
 float ssrg_progress(float z){ return max(1.0+z/ssrg_warp.w,0.0); }
 // Height on the canvas for a chart progress p.
@@ -73,6 +73,20 @@ vec3 ssrg_warp_section(vec3 vertex, float section_z, mat4 model){
     float q=ssrg_scale(centre);
     vec3 target=vec3(point.x*ssrg_width(q)+ssrg_bend_at(q),point.y,ssrg_warp_z(centre)+(point.z-centre)*q);
     return vertex+inverse(mat3(model))*(target-point);
+}
+
+// A flat piece drawn lying on the road (a hit flash): already placed on the canvas, it is bent
+// to the road's perspective round its anchor, narrowing toward the vanishing point above it
+// and widening below, so on an outer lane it leans with the lane's own slant. Returns the
+// vertex in model space; anchor is in model space too.
+vec3 ssrg_lie_on_road(vec3 vertex, mat4 model, vec3 anchor){
+    if(ssrg_warp.x<0.5||ssrg_warp.z<=0.0) return vertex;
+    vec3 point=(model*vec4(vertex,1.0)).xyz;
+    vec3 centre=(model*vec4(anchor,1.0)).xyz;
+    float qc=max(1.0+centre.z/ssrg_warp.z,.05);
+    float qp=max(1.0+point.z/ssrg_warp.z,.05);
+    point.x=(point.x-ssrg_bend_at(qc))*ssrg_width(qp)/max(ssrg_width(qc),.001)+ssrg_bend_at(qp);
+    return (inverse(model)*vec4(point,1.0)).xyz;
 }
 
 // Static SYNK road/rail geometry uses the same canvas and cross-section taper.

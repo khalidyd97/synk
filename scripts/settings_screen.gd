@@ -24,6 +24,7 @@ var old_ssrg_ui_row: PanelContainer
 var old_ssrg_ui_switch: Switch
 var synk_mode_switch: Switch
 var road_bends_switch: Switch
+var lane_rings_switch: Switch
 var curved_road_switch: Switch
 # The SSRG highway is a fixed flat view: its style hides the angle row.
 var color_pickers: Dictionary = {}
@@ -542,6 +543,9 @@ func build_highway(items: VBoxContainer) -> void:
     add_control(rail_design_row,rail_design_input)
     preload("res://scripts/modal_input.gd").register(rail_design_input.get_popup())
     rail_design_input.item_selected.connect(func(index): game.change_synk_rail_design(game.SYNK_RAIL_DESIGNS.keys()[index]))
+    var rings_row=row(items,"Lane rings","The rings on the judgment bar that light up in a lane as its next note comes close.",112)
+    lane_rings_switch=Switch.new();add_control(rings_row,lane_rings_switch,152)
+    connect_switch(lane_rings_switch,game.change_lane_rings)
     # Gameplay prototypes, off unless switched on.
     var bends_row=row(items,"Bending road (test)","The road swings sideways in an S every 16 beats and the lanes move with it.",112)
     road_bends_switch=Switch.new();add_control(bends_row,road_bends_switch,152)
@@ -709,6 +713,7 @@ func refresh() -> void:
     for kind in style_tiles: style_tiles[kind].selected=kind==game.highway_style
     if synk_mode_switch: synk_mode_switch.set_pressed_no_signal(game.highway_style=="synk")
     if road_bends_switch: road_bends_switch.set_pressed_no_signal(game.road_bends)
+    if lane_rings_switch: lane_rings_switch.set_pressed_no_signal(game.lane_rings)
     if curved_road_switch: curved_road_switch.set_pressed_no_signal(game.curved_road)
     if old_ssrg_ui_row:
         old_ssrg_ui_row.visible=game.highway_style=="ssrg"

@@ -207,6 +207,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
 	if exact and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
 	h.node.rotation = world.camera.rotation
+	# SYNK mode: the flash and its sparks take the highway's perspective (ssrg_lie_on_road).
+	h.material.set_shader_parameter("on_road", world.game.synk_art())
+	h.spark_material.set_shader_parameter("on_road", world.game.synk_art())
 	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
 	# over its neighbours (synk_hit_sparks.gdshader "spread").
 	var spread = 1.0
@@ -592,6 +595,8 @@ const SYNK_HIGHWAY_SCALE = 1.25
 func make_hit() -> Dictionary:
 	# Source centered 310x186 sprite under def_c_trans scale (2,2,1).
 	var mesh = QuadMesh.new(); mesh.size = Vector2(620,372)*world.SSRG_UNIT*HIT_SCALE
+	# Subdivided so SYNK mode can bend it to the road's perspective smoothly (ssrg_lie_on_road).
+	mesh.subdivide_width = 12; mesh.subdivide_depth = 8
 	var mat = ShaderMaterial.new(); mat.render_priority = 6
 	# Hits live on their own layer, so they also show when the SSRG stage itself is hidden.
 	if hit_layer == null:

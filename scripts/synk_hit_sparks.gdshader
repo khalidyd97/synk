@@ -17,6 +17,10 @@ uniform bool recolor = false;
 uniform float opacity = 1.0;
 uniform float spread = 1.0;     // how wide they may fly sideways (SYNK keeps them in the note's lane)
 uniform float count = 8.0;      // only the first this many sparks fly (a held note throws a few)
+// SYNK mode: they rise along the highway's perspective (ssrg_hit.gdshader on_road), leaning
+// toward the vanishing point round the flash's centre, a quarter of quad_size below this node.
+#include "res://scripts/ssrg_warp.gdshaderinc"
+uniform bool on_road = false;
 const vec3 CORAL = vec3(1.0, .4196, .2392);
 
 varying vec2 offset;            // this pixel from the spark's centre, in sprite pixels (y down)
@@ -50,6 +54,7 @@ void vertex(){
     offset = vec2(VERTEX.x, -VERTEX.y) * 2.0 * reach * step(.001, alive);
     vec2 pixel = centre + offset;
     VERTEX = vec3((pixel.x / 310.0 - .5) * quad_size.x, (.5 - pixel.y / 372.0) * quad_size.y, 0.0);
+    if(on_road) VERTEX = ssrg_lie_on_road(VERTEX, MODEL_MATRIX, vec3(0.0, -quad_size.y * .25, 0.0));
 }
 
 void fragment(){

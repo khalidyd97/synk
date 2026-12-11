@@ -28,6 +28,12 @@ uniform float cover = 0.0;
 uniform vec2 cover_size = vec2(.1, .07);
 uniform vec2 cover_center = vec2(.5, .5);
 uniform vec4 cover_tint : source_color = vec4(1.0, .75, .35, 1.0);
+// SYNK mode: the flash follows the highway's perspective, as if lying on the road.
+#include "res://scripts/ssrg_warp.gdshaderinc"
+uniform bool on_road = false;
+void vertex(){
+    if(on_road) VERTEX=ssrg_lie_on_road(VERTEX,MODEL_MATRIX,vec3(0.0));
+}
 // The hit's swirl (SYNK mode with a replica flash set): on the hit frame a solid disc the size
 // and shape of the note hides it, then a swirling glow spins out of it and fades.
 // swirl_t is seconds since the hit; cover_size is the note's radius, so it fits any note size.
