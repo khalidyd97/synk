@@ -11,7 +11,7 @@ extends Node
 #   SOUND_PAUSE -> cardselect    SOUND_RESUMEBEEP -> resumebeep
 #   SOUND_CANCEL (and CLOSE) -> cancel   SOUND_SELECT -> easy   SOUND_GAMEOVER -> gameover
 #   SOUND_START -> start         SOUND_LOADINGCHEER -> loadingcheer   SOUND_RESULTCHEER -> resultcheer
-#   BGM_RESULT -> bgm_result
+#   BGM_RESULT -> bgm_result     SOUND_HEART_ON (field 0x318) -> heart_on (the song select's favourite heart)
 const DIR="res://assets/ssrg/imported/sfx/"
 const CLIPS={
 	"rave1":preload(DIR+"rave1.ogg"),
@@ -25,6 +25,7 @@ const CLIPS={
 	"start":preload(DIR+"start.ogg"),
 	"loadingcheer":preload(DIR+"loadingcheer.ogg"),
 	"resultcheer":preload(DIR+"resultcheer.ogg"),
+	"heart_on":preload(DIR+"heart_on.ogg"),
 }
 const RESULT_BGM=preload(DIR+"bgm_result.ogg")
 # IngameView.PlaySfx (0x143B2BC) and SoundFx.Play(string) (0xD9F228) both pass volume 0.7 (float at
@@ -56,7 +57,8 @@ static func find(context:Node) -> Node:
 	if context==null or not context.is_inside_tree():return null
 	return context.get_tree().get_first_node_in_group("ssrg_skd_audio")
 
-## Plays one of SKD's clips once at SKD's SFX volume, for an imported run (or its result screen).
+## Plays one of SKD's clips once at SKD's SFX volume, for an imported run, its result screen or the
+## imported games' song list (SelectMusicScene's SoundFx.Play calls).
 static func play(context:Node,clip:String) -> void:
 	var node=find(context)
 	if node:node.emit_clip(clip)

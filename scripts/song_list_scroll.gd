@@ -73,7 +73,9 @@ func handle(id:int,point:Vector2,down:bool,up:bool,cancelled:bool=false) -> void
 	set_position(origin-primary/factor)
 	var now=Time.get_ticks_usec();var dt=maxf(.001,(now-last_us)/1000000.0)
 	var movement=previous.x-point.x if horizontal else previous.y-point.y
-	velocity=lerpf(velocity,clampf(movement/factor/dt,-6000,6000),1.0-exp(-dt*24.0))
+	# motion-4: SKD's ScrollRect smooths the drag velocity by lerp(v, new, dt*10).
+	var smoothing=minf(1.0,dt*10.0) if skd_braking else 1.0-exp(-dt*24.0)
+	velocity=lerpf(velocity,clampf(movement/factor/dt,-6000,6000),smoothing)
 	previous=point;last_us=now;moved_us=now
 	get_viewport().set_input_as_handled()
 func _input(event:InputEvent) -> void:
@@ -90,7 +92,8 @@ func _process(delta:float) -> void:
 	if scroll==null:return
 	if not scroll.is_visible_in_tree() or MODAL.blocked(scroll):stop();return
 	if skd_braking and brake_time>=0:brake_time+=delta
-	if pressing or absf(velocity)<8:return
+	# motion-4: SKD's list stops below 1 px/s; SYNK's own lists below 8.
+	if pressing or absf(velocity)<(1.0 if skd_braking else 8.0):return
 	if skd_braking:
 		var rate=.1 if brake_time<0 or brake_time>1.2 else maxf(.1,1.0-.95*brake_time)
 		velocity*=pow(rate,delta)

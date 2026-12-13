@@ -154,8 +154,9 @@ func run() -> void:
 	audio.played.clear();game.ssrg_screens.result_sound("select");check(clips().is_empty(),"Non-imported results play no SKD clip")
 	game.set_mode("menu")
 
-	# Item 3: preview stays SYNK's (no preview start/length data in the dumps).
-	check(game.ssrg_playables.preview_player!=null and is_equal_approx(game.ssrg_playables.preview_player.volume_db,-10.0),"The song-list preview is unchanged (-10 dB)")
+	# Item 3: the preview is still the song itself (no preview clips in the dumps); since the song-select
+	# batch it plays at SKD's full BGM volume, i.e. SYNK's music volume (docs/ssrg-song-select-vs-skd.md preview-3).
+	check(game.ssrg_playables.preview_player!=null and is_equal_approx(game.ssrg_playables.preview_player.volume_db,game.ssrg_playables.preview_db()),"The song-list preview plays at the music volume")
 
 	print("SSRG SKD audio batch failures: %d" % failures)
 	quit(1 if failures else 0)
