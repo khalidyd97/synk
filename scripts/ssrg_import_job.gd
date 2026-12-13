@@ -4,6 +4,9 @@ const TX=preload("res://scripts/ssrg_import_transaction.gd")
 const ARCHIVE=preload("res://scripts/ssrg_import_archive.gd")
 const CSV=preload("res://scripts/ssrg_import_csv.gd")
 var csv_songs:Dictionary={}   # details CSV rows by audio ID, shared by every song in the plan
+# Group art, matched by the song's CSV group code: <code>.png in an emblem or group photo folder.
+const EMBLEM_FOLDERS=["emblem","emblems"]
+const GROUP_PHOTO_FOLDERS=["group_photo","groupphoto","group_photos","groupbg"]
 const COVER_FOLDERS=["cover","covers","album","albums","albumart","jacket","jackets"]
 var root="user://"
 var target_game=""
@@ -46,7 +49,7 @@ func phase() -> String:
 func publish(phase_name:String,message:String) -> void:
 	var public=[]
 	for item in plan:
-		var row=item.duplicate(false);row.erase("audio_files");row.erase("image_files");row.erase("cover_files");public.append(row)
+		var row=item.duplicate(false);row.erase("audio_files");row.erase("image_files");row.erase("cover_files");row.erase("emblem_files");row.erase("group_photo_files");public.append(row)
 	update({"phase":phase_name,"message":message,"items":public,"reports":reports.duplicate(true),"scan_messages":scan_messages.duplicate()})
 
 func scan(paths:PackedStringArray,songs:Array) -> void:
@@ -97,12 +100,17 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 			else:expanded.append_array(extracted.files)
 		else:expanded.append(path)
 	if files.size()>=10000:scan_messages.append("Scan reached its 10,000-file limit. Select a smaller folder to review the rest.")
-	var chart_files=PackedStringArray();var audio_files=PackedStringArray();var images=PackedStringArray();var covers=PackedStringArray()
+	var chart_files=PackedStringArray();var audio_files=PackedStringArray();var images=PackedStringArray();var covers=PackedStringArray();var emblems=PackedStringArray();var group_photos=PackedStringArray()
 	for path in expanded:
 		if is_canceled():break
 		var ext=path.get_extension().to_lower()
 		# Images in a cover/album folder are album art; every other image is a gameplay background.
-		if ext in PARSER.IMAGE_EXTENSIONS:(covers if path.get_base_dir().get_file().to_lower() in COVER_FOLDERS else images).append(path)
+		if ext in PARSER.IMAGE_EXTENSIONS:
+			var folder=path.get_base_dir().get_file().to_lower()
+			if folder in COVER_FOLDERS:covers.append(path)
+			elif folder in EMBLEM_FOLDERS:emblems.append(path)
+			elif folder in GROUP_PHOTO_FOLDERS:group_photos.append(path)
+			else:images.append(path)
 		elif ext in PARSER.AUDIO_EXTENSIONS+PARSER.CHART_EXTENSIONS:
 			if not TX.audio_format(path).is_empty():audio_files.append(path)
 			elif ext in PARSER.CHART_EXTENSIONS:chart_files.append(path)
@@ -119,7 +127,7 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 		if is_canceled():break
 		update({"message":"Checking song %d of %d" % [i+1,entries.size()],"done":i,"total":entries.size()})
 		var item:Dictionary=entries[i]
-		item.audio_files=audio_files;item.image_files=images;item.cover_files=covers
+		item.audio_files=audio_files;item.image_files=images;item.cover_files=covers;item.emblem_files=emblems;item.group_photo_files=group_photos
 		plan.append(inspect_item(item,songs))
 	var same_audio={}
 	for i in plan.size():
@@ -186,6 +194,12 @@ func inspect_item(original:Dictionary,songs:Array) -> Dictionary:
 		var art=candidates(item.get("cover_files",PackedStringArray()),[item.song_id,audio_name],str(item.base),str(item.song_id))
 		if not art.is_empty() and (art.size()==1 or art[0].score>art[1].score):item.cover=str(art[0].path)
 		else:item.erase("cover")
+	for kind in ["emblem","photo"]:
+		var files:PackedStringArray=item.get("emblem_files" if kind=="emblem" else "group_photo_files",PackedStringArray())
+		var group=str(item.get("group",""))
+		var art=candidates(files,[group],str(item.base),group) if not group.is_empty() else []
+		if not art.is_empty() and (art.size()==1 or art[0].score>art[1].score):item["group_"+kind]=str(art[0].path)
+		else:item.erase("group_"+kind)
 	item.audio_hash="";item.duration=0.0;item.existing=false
 	if str(item.audio).is_empty():item.errors.append("Choose the matching audio file." if matches.size()<2 else "Audio match is ambiguous. Choose the correct file.")
 	elif file_size(item.audio)<=0 or file_size(item.audio)>150*1024*1024:item.errors.append("Audio is unreadable, empty, or exceeds 150 MB.")

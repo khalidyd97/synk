@@ -16,6 +16,11 @@ var last_us=0
 var moved_us=0
 var motion_position=0.0
 var friction=7.0
+# SKD's song select (SelectMusicSlotView.Update): from the start of a drag the deceleration rate
+# falls from 1 (no braking) by 0.95 per second to 0.1, or drops to 0.1 after 1.2 s; velocity is
+# multiplied by rate^dt each frame. Swipes glide at first, then stop quickly. No snapping.
+var skd_braking=false
+var brake_time=-1.0
 var on_press:Callable
 var on_drag:Callable
 var on_release:Callable
@@ -30,7 +35,7 @@ func set_position(value:float) -> void:
 	if horizontal:scroll.scroll_horizontal=roundi(motion_position)
 	else:scroll.scroll_vertical=roundi(motion_position)
 func stop() -> void:
-	pressing=false;dragged=false;pointer=-2;velocity=0
+	pressing=false;dragged=false;pointer=-2;velocity=0;brake_time=-1.0
 func cancel_gui_press() -> void:
 	var away=Vector2(-10000,-10000)
 	if pointer>=0:
@@ -61,7 +66,7 @@ func handle(id:int,point:Vector2,down:bool,up:bool,cancelled:bool=false) -> void
 	var secondary=distance.y if horizontal else distance.x
 	if not dragged:
 		if absf(primary)<=12 or absf(primary)<absf(secondary)*.8:return
-		dragged=true;cancel_gui_press()
+		dragged=true;cancel_gui_press();brake_time=0.0
 		if on_drag.is_valid():on_drag.call()
 	var scale=scroll.get_global_transform_with_canvas().get_scale()
 	var factor=maxf(.01,absf(scale.x if horizontal else scale.y))
@@ -84,7 +89,15 @@ func _input(event:InputEvent) -> void:
 func _process(delta:float) -> void:
 	if scroll==null:return
 	if not scroll.is_visible_in_tree() or MODAL.blocked(scroll):stop();return
+	if skd_braking and brake_time>=0:brake_time+=delta
 	if pressing or absf(velocity)<8:return
+	if skd_braking:
+		var rate=.1 if brake_time<0 or brake_time>1.2 else maxf(.1,1.0-.95*brake_time)
+		velocity*=pow(rate,delta)
+		var moved=motion_position+velocity*delta
+		set_position(moved)
+		if moved<0 or moved>limit():velocity=0
+		return
 	var decay=exp(-friction*delta)
 	var requested=motion_position+velocity*(1.0-decay)/friction
 	set_position(requested);velocity*=decay

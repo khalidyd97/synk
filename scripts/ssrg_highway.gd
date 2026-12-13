@@ -65,6 +65,14 @@ func use_synk_hit_set(set_name: String) -> void:
 	if synk_set_frames.size() != 11: synk_set_frames.clear()
 func ssrg_exact() -> bool:
 	return SYNK_SSRG_HITS and world.game.synk_art()
+# SKD's per-lane hold and slide flashes (IngameRenderer.RenderCoolbomb / RenderLongCoolbombTouch):
+# one flash per lane; a held note's flash rewinds to its start once past .3 of its run (0.1 s; the
+# legacy NoteCoolbomb clip is 12 frames over 0.333 s); it sits on the lane under the finger
+# (touch AutoAimChannelId, else the lane the touch began on); entering another lane restarts that
+# lane's flash while the old one plays out; letting go lets it play out where it is. SSRG gameplay
+# always works this way; SYNK mode does when SYNK_SSRG_HITS is on.
+func skd_channel_hits() -> bool:
+	return ssrg_exact() or (world.game.uses_ssrg_gameplay() and not world.game.synk_art())
 func synk_hit_look() -> bool:
 	return world.game.synk_art() and not SYNK_SSRG_HITS
 var active = false
@@ -147,7 +155,8 @@ func refresh() -> void:
 func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int, direction: int = -1) -> void:
 	# SSRG (IngameRenderer.RenderCoolbomb): one Effect_A per channel (NoteCoolbombs[channel]); a
 	# new hit rewinds that channel's flash rather than adding another.
-	var exact = ssrg_exact()
+	var exact = skd_channel_hits()
+	var replica = ssrg_exact()   # SYNK mode's replica frames, swirl and Effect_A cyan
 	var channel = flash_lane_index(world.note_x(lane)) if exact else -1
 	if exact:
 		for i in range(hits.size()-1,-1,-1):
@@ -162,7 +171,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	var frames=special_frames if kind=="special" else imported_frames
 	# SYNK mode: its own saved flash frames (tools/make_synk_mode_art.py), drawn like SSRG's.
 	if kind!="special" and synk_hit_look() and not synk_frames.is_empty() and not SYNK_PROCEDURAL_HITS: frames=synk_frames
-	if kind!="special" and exact and not synk_set_frames.is_empty(): frames=synk_set_frames
+	if kind!="special" and replica and not synk_set_frames.is_empty(): frames=synk_set_frames
 	h.frames=frames
 	# SYNK_PROCEDURAL_HITS: the impact drawn live by ssrg_hit.gdshader instead of the frames.
 	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and synk_hit_look()
@@ -203,9 +212,12 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("seed", randf() * 100.0)
 		h.material.set_shader_parameter("particles", world.game.features.effect("Particles"))
 	# Hit effects page: size, and an optional colour over the source art.
-	h.node.scale = Vector3.ONE * world.game.hit_size * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if synk_hit_look() else 1.0)
+	# SSRG gameplay draws SKD's coolbomb at its own size (310x186 under def_c_trans 2x, every parent 1x),
+	# so the Hit effects size setting does not apply there; it still sizes SYNK's other looks.
+	var size_setting = 1.0 if world.game.uses_ssrg_gameplay() and not world.game.synk_art() else world.game.hit_size
+	h.node.scale = Vector3.ONE * size_setting * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if synk_hit_look() else 1.0)
 	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
-	if exact and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
+	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
 	h.node.rotation = world.camera.rotation
 	# SYNK mode: the flash and its sparks take the highway's perspective (ssrg_lie_on_road).
 	h.material.set_shader_parameter("on_road", world.game.synk_art())
@@ -218,8 +230,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		spread = clampf(synk_lane_width()*.5*.8/(SPARK_REACH_PX*px), .05, 1.0)
 	h.spark_material.set_shader_parameter("spread", spread)
 	if h.style == "ssrg":
-		# A colour picked on the Hit effects page wins; by default each flash takes its note's
-		# colour (blue taps, gold holds and slides, pink flicks). Special notes keep Effect_B.
+		# A colour picked on the Hit effects page wins. SSRG gameplay (like SKD) draws Effect_A's own
+		# cyan for every note; SYNK's other looks colour each flash by its note. Special notes keep Effect_B.
 		var recolor = world.game.hit_color != "" or (NOTE_HIT_KEYS.has(kind) and not exact)
 		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour changes it.
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
@@ -229,7 +241,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# crossing a lane, where no note sits).
 	if h.style == "ssrg" and synk_hit_look() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	# A replica flash set: the hit note is hidden under a swirl of its own size (ssrg_hit "swirl").
-	if h.style == "ssrg" and exact and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind):
+	if h.style == "ssrg" and replica and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind):
 		start_cover(h, kind, false); h.swirl = true
 		# The hit lands at full strength on the touch frame: the flash opens on its brightest
 		# frames instead of building up to them over the next few frames.
@@ -242,7 +254,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("cover_tint", Color.from_string(world.game.hit_color, SWIRL_TINT) if world.game.hit_color != "" else SWIRL_TINT)
 	h.node.visible = true; hits.append(h)
 	# SYNK mode: a flick lights the same hit as every other note, without SSRG's splash.
-	if kind == "flick" and not synk_hit_look() and not exact:
+	if kind == "flick" and not synk_hit_look() and not replica:
 		spawn_flick_sparks(h.x, h.node.scale.x)
 
 # SYNK mode's impact core (ssrg_hit.gdshader "cover"): the flash lights a disc the size and
@@ -798,7 +810,8 @@ func advance_hits(delta: float, playing: bool) -> void:
 		# the last connector for a moment instead of stopping short.
 		var finishing = false
 		var strict = game.synk_art()
-		if not strict and not held and playing and not h.sustain_entry.is_empty() and h.get("placed",false) and not h.sustain_entry.has("missed_at") and float(h.get("glide_left",0.0)) > 0.0:
+		var exact = skd_channel_hits()
+		if not strict and not exact and not held and playing and not h.sustain_entry.is_empty() and h.get("placed",false) and not h.sustain_entry.has("missed_at") and float(h.get("glide_left",0.0)) > 0.0:
 			var last: Dictionary = h.sustain_entry.note
 			var end_x = lane_flash_x(world.note_x(SynkChart.lane_at(last, float(last.time)+float(last.duration))))
 			if absf(end_x-float(h.x)) > .001:
@@ -807,7 +820,6 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.node.position = flash_point(h.x)
 		held = held or finishing
 		if playing: h.age += delta; h.spark_age = float(h.get("spark_age",0.0))+delta
-		var exact = ssrg_exact()
 		if exact and held:
 			# SSRG (IngameRenderer.RenderLongCoolbombTouch, every frame a hold or slide is touched):
 			# the touched channel's flash restarts once it has stopped or passed .3 of its run, so a

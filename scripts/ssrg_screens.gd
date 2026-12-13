@@ -14,11 +14,20 @@ var result_combo:Label
 var result_rank:Label
 var result_accuracy:Label
 var result_gauge:Control
+var result_content:Control
+var result_backdrop:TextureRect
+var result_badge:TextureRect
+var result_rank_badge:TextureRect
+var result_new_best:TextureRect
+var result_star_icons:Array=[]
+var result_bonus_tag:TextureRect
 var result_bonus:Label
-var result_stars:Label
 var result_rows:Array=[]
 const RESULT_EDGE=Color(.2,.85,1,.45)
-const JUDGEMENT_ROWS=[["S-PERFECT","PERFECT",Color("ffd36a")],["PERFECT","GREAT",Color("7fe3ff")],["GOOD","GOOD",Color("9dffa8")],["MISS","MISS",Color("ff7a8a")]]
+# Result rows: the judgement bar sprite and the count key it shows.
+const JUDGEMENT_ROWS=[["judge_sperfect","PERFECT"],["judge_perfect","GREAT"],["judge_good","GOOD"],["judge_miss","MISS"]]
+const RANK_BADGES={"SS":"rank_ss","S":"rank_s","A":"rank_a","B":"rank_b","C":"rank_c","D":"rank_d"}
+static func art(name:String) -> Texture2D:return load("res://assets/ssrg_ui/result/"+name+".png")
 var speed_label:Label
 var speed_controls:Array=[]
 var result_info:Dictionary={}
@@ -44,58 +53,85 @@ func _ready() -> void:
 	speed_label=label(card,"",.37,.83,.26,.14,18)
 	speed_controls.append_array([speed_label,make_button(card,"+",.64,.83,.08,.14,func():pass)])
 	game.ssrg_playables.hold_speed(speed_controls[2],.1)
-	result_root=make_root();result_root.hide()
-	# The source result layout: the album card on the left, the judgement counts in the middle,
-	# rank, accuracy, total score and the stage stamp on the right, and the actions along the bottom.
-	result_context=label(result_root,"",.3,.012,.4,.05,16);result_context.add_theme_color_override("font_color",Color("ffd36a"))
-	# Left: album card with title and artist, the stars under it.
-	var album=result_panel(.015,.07,.17,.7)
-	result_cover=TextureRect.new();album.add_child(result_cover);place(result_cover,.07,.04,.86,.6)
-	result_cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;result_cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	result_title=label(album,"",.05,.66,.9,.14,20);result_title.autowrap_mode=TextServer.AUTOWRAP_OFF;result_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	result_artist=label(album,"",.05,.8,.9,.12,15);result_artist.add_theme_color_override("font_color",Color(1,1,1,.6))
+	# The result screen fills the whole display: the song's art, blurred and darkened, and a shade run
+	# past the safe area to every edge; only the panels and buttons keep to the safe area.
+	result_root=Control.new();add_child(result_root);result_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	result_root.mouse_filter=Control.MOUSE_FILTER_STOP;result_root.hide()
+	result_backdrop=TextureRect.new();result_backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;result_backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	result_root.add_child(result_backdrop);bleed(result_backdrop);result_backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var shade=ColorRect.new();result_root.add_child(shade);bleed(shade);shade.color=Color(.05,.035,.05,.62);shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	result_content=Control.new();result_root.add_child(result_content);result_content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	result_new_best=sprite(result_content,"new_best",.42,.005,.16,.085)
+	result_context=label(result_content,"",.3,.02,.4,.05,16);result_context.add_theme_color_override("font_color",Color("ffd36a"))
+	# Left: album card (cover in its gold frame), title, artist, stars, and a FULL COMBO / ALL PERFECT badge.
+	var album=result_panel(.015,.09,.2,.77,"panel_left")
+	var cover_box=AspectRatioContainer.new();album.add_child(cover_box);place(cover_box,.08,.04,.84,.5);cover_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var cover_slot=Control.new();cover_box.add_child(cover_slot);cover_slot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	result_cover=TextureRect.new();cover_slot.add_child(result_cover);place(result_cover,.06,.06,.88,.88)
+	result_cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;result_cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;result_cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var frame=sprite(cover_slot,"cover_frame",0,0,1,1);frame.stretch_mode=TextureRect.STRETCH_SCALE
+	result_badge=sprite(album,"full_combo",.56,.4,.42,.2)
+	result_title=label(album,"",.06,.57,.88,.1,22);result_title.autowrap_mode=TextServer.AUTOWRAP_OFF;result_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	result_artist=label(album,"",.06,.67,.88,.07,15);result_artist.add_theme_color_override("font_color",Color(1,1,1,.6))
 	result_artist.autowrap_mode=TextServer.AUTOWRAP_OFF;result_artist.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	result_stars=label(result_root,"",.015,.78,.17,.08,34);result_stars.add_theme_color_override("font_color",Color("ffd36a"))
-	# Middle: NOTE header with max combo, then one row per judgement.
-	var notes=result_panel(.2,.07,.59,.79)
-	var note_title=label(notes,"NOTE",.04,.02,.4,.12,24);note_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	result_combo=label(notes,"",.5,.02,.46,.12,18);result_combo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	result_star_icons=[]
+	for i in 3:result_star_icons.append(sprite(album,"star_empty",.14+i*.25,.79,.22,.13))
+	# Middle: MAX COMBO, then one judgement bar per row with its count on the dark side.
+	var notes=result_panel(.23,.09,.54,.77,"panel_center")
+	sprite(notes,"label_max_combo",.05,.06,.22,.075)
+	result_combo=label(notes,"",.3,.03,.3,.13,36);result_combo.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	result_rows=[]
 	for i in JUDGEMENT_ROWS.size():
-		var top=.16+i*.205
-		var rule=ColorRect.new();notes.add_child(rule);place(rule,.04,top,.92,.003);rule.color=Color(1,1,1,.12);rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var caption=label(notes,JUDGEMENT_ROWS[i][0],.05,top+.02,.45,.17,26);caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-		caption.add_theme_color_override("font_color",JUDGEMENT_ROWS[i][2])
-		var count=label(notes,"0",.5,top+.02,.45,.17,44);count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var top=.22+i*.185
+		var bar=NinePatchRect.new();notes.add_child(bar);place(bar,.05,top,.9,.13);bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		bar.texture=art(JUDGEMENT_ROWS[i][0]);bar.patch_margin_left=250;bar.patch_margin_right=34
+		var count=label(notes,"0",.5,top,.42,.13,38);count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		result_rows.append(count)
-	# Right: rank, accuracy with its gauge, total score with the rave bonus, and the stage stamp.
-	var side=result_panel(.805,.07,.18,.79)
-	label(side,"RANK",.05,.02,.9,.07,17).add_theme_color_override("font_color",Color(1,1,1,.6))
-	result_rank=label(side,"",.05,.08,.9,.14,52);result_rank.add_theme_color_override("font_color",Color("ffd36a"))
-	var rule_a=ColorRect.new();side.add_child(rule_a);place(rule_a,.06,.245,.88,.003);rule_a.color=Color(1,1,1,.12)
-	label(side,"ACCURACY",.05,.27,.9,.07,17).add_theme_color_override("font_color",Color(1,1,1,.6))
-	result_accuracy=label(side,"",.05,.33,.9,.09,32)
-	result_gauge=Control.new();side.add_child(result_gauge);place(result_gauge,.08,.44,.84,.02);result_gauge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	result_gauge.draw.connect(func():
-		var full=Rect2(Vector2.ZERO,result_gauge.size)
-		result_gauge.draw_rect(full,Color(1,1,1,.12))
-		result_gauge.draw_rect(Rect2(Vector2.ZERO,Vector2(full.size.x*clampf(float(result_info.get("accuracy",0))/100.0,0,1),full.size.y)),Color(.2,.85,1)))
-	var rule_b=ColorRect.new();side.add_child(rule_b);place(rule_b,.06,.5,.88,.003);rule_b.color=Color(1,1,1,.12)
-	label(side,"TOTAL SCORE",.05,.52,.9,.07,17).add_theme_color_override("font_color",Color(1,1,1,.6))
-	result_score=label(side,"0",.02,.58,.96,.1,30)
-	result_bonus=label(side,"",.05,.68,.9,.06,15);result_bonus.add_theme_color_override("font_color",Color("ffd36a"))
-	var banner=TextureRect.new();side.add_child(banner);place(banner,.08,.8,.84,.15)
-	banner.texture=preload("res://assets/ssrg/imported/presentation/stage_cleared.png");banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	banner.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	# Bottom: RETRY, LOBBY and SONG LIST, as the source's RETRY / LOBBY / MUSIC SELECT.
-	# SSRG runs end on this screen alone; SYNK's own results screen never opens on top of it.
-	make_button(result_root,"RETRY",.015,.88,.17,.105,retry)
-	make_button(result_root,"LOBBY",.405,.88,.19,.105,leave_to_lobby)
-	make_button(result_root,"SONG LIST",.805,.88,.18,.105,leave_results)
-func result_panel(x:float,y:float,w:float,h:float) -> Panel:
-	var box=Panel.new();result_root.add_child(box);place(box,x,y,w,h);box.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var style=StyleBoxFlat.new();style.bg_color=Color(.03,.03,.045,.92);style.border_color=RESULT_EDGE;style.set_border_width_all(1);style.set_corner_radius_all(14)
+	# Right: RANK with its badge over a gold burst, ACCURACY with its gauge, SCORE with the BONUS.
+	var side=result_panel(.785,.09,.2,.77,"panel_right")
+	sprite(side,"label_rank",.2,.035,.6,.06)
+	var burst=sprite(side,"burst",0,.07,1,.32);burst.modulate=Color(1,1,1,.75)
+	result_rank_badge=sprite(side,"rank_s",.14,.1,.72,.26)
+	sprite(side,"label_accuracy",.2,.4,.6,.06)
+	result_accuracy=label(side,"",.05,.46,.9,.08,28)
+	var track=NinePatchRect.new();side.add_child(track);place(track,.08,.555,.84,.03);track.texture=art("bar_track");track.patch_margin_left=14;track.patch_margin_right=14;track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	result_gauge=NinePatchRect.new();side.add_child(result_gauge);place(result_gauge,.08,.555,.84,.03);(result_gauge as NinePatchRect).texture=art("bar_fill")
+	(result_gauge as NinePatchRect).patch_margin_left=14;(result_gauge as NinePatchRect).patch_margin_right=14;result_gauge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	sprite(side,"label_score",.2,.62,.6,.06)
+	result_score=label(side,"0",.02,.68,.96,.09,30)
+	result_bonus_tag=sprite(side,"bonus",.06,.8,.36,.07)
+	result_bonus=label(side,"",.44,.79,.52,.09,18);result_bonus.add_theme_color_override("font_color",Color("ffd36a"));result_bonus.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	# Bottom: RETRY, LOBBY and SONG LIST (gold, the usual next step).
+	sprite_action(result_content,"RETRY",.015,.885,.2,.1,"button_dark",Color.WHITE,retry)
+	sprite_action(result_content,"LOBBY",.4,.885,.2,.1,"button_dark_alt",Color.WHITE,leave_to_lobby)
+	sprite_action(result_content,"SONG LIST",.785,.885,.2,.1,"button_gold",Color(.16,.11,.06),leave_results)
+# A shade or picture that runs past the safe area to every edge of the display.
+func bleed(control:Control) -> void:
+	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	control.offset_left=-800;control.offset_right=800;control.offset_top=-400;control.offset_bottom=400
+func sprite(parent:Control,sprite_name:String,x:float,y:float,w:float,h:float) -> TextureRect:
+	var picture=TextureRect.new();picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	parent.add_child(picture);place(picture,x,y,w,h);picture.texture=art(sprite_name);picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return picture
+func sprite_action(parent:Control,caption:String,x:float,y:float,w:float,h:float,sprite_name:String,ink:Color,action:Callable) -> Button:
+	var button=Button.new();parent.add_child(button);place(button,x,y,w,h);button.text=caption;button.focus_mode=Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus"]:
+		var style=StyleBoxTexture.new();style.texture=art(sprite_name)
+		style.texture_margin_left=22;style.texture_margin_right=22;style.texture_margin_top=18;style.texture_margin_bottom=18
+		style.modulate_color=Color(1.1,1.1,1.1) if state=="hover" else (Color(.85,.85,.85) if state=="pressed" else Color.WHITE)
+		button.add_theme_stylebox_override(state,style)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:button.add_theme_color_override(state,ink)
+	button.add_theme_font_size_override("font_size",22);button.pressed.connect(action)
+	preload("res://scripts/ui_motion.gd").bind_button(button)
+	return button
+func result_panel(x:float,y:float,w:float,h:float,sprite_name:String) -> Panel:
+	var box=Panel.new();result_content.add_child(box);place(box,x,y,w,h);box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var style=StyleBoxTexture.new();style.texture=art(sprite_name)
+	style.texture_margin_left=26;style.texture_margin_right=26;style.texture_margin_top=26;style.texture_margin_bottom=26
 	box.add_theme_stylebox_override("panel",style);return box
+func rule(parent:Control,x:float,y:float,w:float) -> void:
+	var line=TextureRect.new();parent.add_child(line);place(line,x,y-.004,w,.008);line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	line.texture=preload("res://assets/ssrg_ui/judgement_rule.png");line.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;line.stretch_mode=TextureRect.STRETCH_SCALE
 func make_root() -> Control:
 	var root_control=Control.new();add_child(root_control);root_control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_control.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -153,31 +189,47 @@ func _process(delta:float) -> void:
 		age+=delta
 		var panel=pause_root if pausing else result_root
 		panel.modulate.a=clampf(age/.18,0,1)
-		# Keep all controls inside the same safe area as the gameplay HUD.
-		panel.position=safe.position;panel.size=safe.size
+		# Keep all controls inside the same safe area as the gameplay HUD; the result screen's
+		# backdrop and shade still cover the whole display.
+		if pausing:panel.position=safe.position;panel.size=safe.size
+		else:result_content.position=safe.position;result_content.size=safe.size
 func show_results(info:Dictionary) -> void:
 	result_info=info.duplicate(true);age=0
 	game.results_screen.hide()
 	result_title.text=str(info.get("title",""))
 	result_artist.text=str(info.get("artist",""))
-	result_context.text="AUTO PLAY PREVIEW · SCORE NOT SAVED" if info.get("auto_play",false) else ("PRACTICE · SCORE NOT SAVED" if info.get("practice",false) else ("NEW BEST" if info.get("new_best",false) else ""))
+	var new_best=bool(info.get("new_best",false)) and not info.get("auto_play",false) and not info.get("practice",false)
+	result_new_best.visible=new_best
+	result_context.text="AUTO PLAY PREVIEW · SCORE NOT SAVED" if info.get("auto_play",false) else ("PRACTICE · SCORE NOT SAVED" if info.get("practice",false) else "")
 	result_score.text=game.format_score(int(info.get("score",0)))
 	var bonus=int(info.get("rave_bonus",0))
-	result_bonus.text="BONUS +%s" % game.format_score(bonus) if bonus>0 else ""
+	result_bonus.text="+%s" % game.format_score(bonus) if bonus>0 else "";result_bonus_tag.visible=bonus>0
 	var rank=str(info.get("rank",""))
-	result_rank.text=rank
-	result_accuracy.text="%.1f%%" % float(info.get("accuracy",0));result_gauge.queue_redraw()
-	result_combo.text="MAX COMBO  %d" % int(info.get("max_combo",0))
+	result_rank_badge.texture=art(RANK_BADGES.get(rank,"rank_d"))
+	var accuracy=clampf(float(info.get("accuracy",0)),0,100)
+	result_accuracy.text="%.1f%%" % accuracy
+	result_gauge.anchor_right=.08+.84*accuracy/100.0;result_gauge.visible=accuracy>0
+	result_combo.text=str(int(info.get("max_combo",0)))
 	var earned=3 if rank=="SS" else (2 if rank=="S" else 1)
-	result_stars.text="★".repeat(earned)+"☆".repeat(3-earned)
+	for i in 3:result_star_icons[i].texture=art("star_full" if i<earned else "star_empty")
 	var counts:Dictionary=info.get("counts",{})
 	for i in JUDGEMENT_ROWS.size():result_rows[i].text=str(int(counts.get(JUDGEMENT_ROWS[i][1],0)))
+	# FULL COMBO with no misses; ALL PERFECT when every note was an S-PERFECT.
+	var missed=int(counts.get("MISS",0));var lesser=int(counts.get("GREAT",0))+int(counts.get("GOOD",0))
+	result_badge.visible=missed==0 and int(counts.get("PERFECT",0))>0
+	result_badge.texture=art("all_perfect" if lesser==0 else "full_combo")
 	result_cover.texture=info.get("cover",null)
+	# The whole display behind the panels: the song's own background (or its cover), blurred and darkened.
+	var song_id=str(info.get("song_id",""))
+	var picture:Texture2D=game.stage_backdrop_for_id(song_id) if not song_id.is_empty() else null
+	if picture==null:picture=info.get("cover",null)
+	result_backdrop.texture=preload("res://scripts/gaussian_blur.gd").of(picture,48,4.0) if picture else null
+	result_backdrop.modulate=Color(.55,.5,.55)
 	result_root.show()
-	# Stagger content only. The screen shade and shared top-layer pause remain opaque.
+	# Stagger the panels and buttons only; the backdrop and shade stay put.
 	var index=0
-	for child in result_root.get_children():
-		if child is Control and not child is ColorRect:
+	for child in result_content.get_children():
+		if child is Control:
 			game.ssrg_playables.soft_reveal(child,minf(index*.025,.15))
 			index+=1
 func restore_run() -> void:
@@ -191,6 +243,6 @@ func leave_pause() -> void:
 	game.return_home()
 	if imported:game.open_ssrg_playables()
 func leave_to_lobby() -> void:
-	result_info={};game.return_home()
+	result_info={};game.ssrg_playables.return_game="";game.return_home()
 func leave_results() -> void:
 	result_info={};game.set_mode("menu");game.open_ssrg_playables()

@@ -109,6 +109,8 @@ const POST_COUNTDOWN_FLASH_TIME = .9
 var post_countdown_flash = 0.0
 var audio_handoff = 0.0   # seconds after the music starts in which notes ease onto its clock
 var resume_countdown = 0.0
+# A song starts with no 3-2-1: the first frame after the stage entrance starts it (resume keeps its 3-2-1).
+var start_go_pending = false
 var resume_start_audio = false
 var ssrg_resume_position=-1.0
 var start_position = 0.0
@@ -2005,8 +2007,8 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# through a silent approach so even a note at time zero travels in fully.
 	start_position=play_range.x-lead_in
 	var first_note_time=float(sorted[0].time) if not sorted.is_empty() else start_position
-	score=0; displayed_score=0; combo=0; combo_pulse=0; rank_pulse=0; shown_rank="SS"; hold_pulse_time=0; max_combo=0; earned=0; judged=0; ssrg_failed=false; score_panel.energy=.5; score_panel.shown_energy=.5; judgment_counts={"PERFECT":0,"GREAT":0,"GOOD":0,"MISS":0}; countdown=3; start_position=play_range.x-lead_in; song_time=start_position-3; judgement="READY"; flash=1
-	post_countdown_flash=0.0
+	score=0; displayed_score=0; combo=0; combo_pulse=0; rank_pulse=0; shown_rank="SS"; hold_pulse_time=0; max_combo=0; earned=0; judged=0; ssrg_failed=false; score_panel.energy=.5; score_panel.shown_energy=.5; judgment_counts={"PERFECT":0,"GREAT":0,"GOOD":0,"MISS":0}; countdown=0; start_position=play_range.x-lead_in; song_time=start_position; judgement=""; flash=0
+	post_countdown_flash=0.0; start_go_pending=true
 	update_section_volume()
 	# A restart only replays the stage entrance; coming from a menu shows the loading card first.
 	var restarting=mode in ["play","paused"]
@@ -2658,6 +2660,13 @@ func _process(delta: float) -> void:
 				elif resume_start_audio and not (mode=="play" and gameplay_start_lead>0): audio.play(start_position)
 				UiSound.play(self,"go")
 				audio.stream_paused=false; resume_grace=.35
+		elif start_go_pending and mode=="play":
+			# No 3-2-1 and no countdown lane sweep or stage scan: the silent approach (or the
+			# music, when the first note leaves no approach) starts right away.
+			start_go_pending=false
+			audio.stream_paused=false
+			if gameplay_start_lead<=0:audio.play(start_position)
+			if extras: extras.on_song_start()
 		elif countdown>0:
 			countdown=maxf(0,countdown-delta); song_time=start_position-countdown-(gameplay_start_lead if mode=="play" else 0.0)
 			visual_song_time=song_time; visual_clock_ready=false

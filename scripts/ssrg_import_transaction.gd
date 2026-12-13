@@ -2,7 +2,7 @@ extends RefCounted
 # Workers prepare private files. Only the main thread commits to the live library.
 const PARSER=preload("res://scripts/ssrg_import.gd")
 const LEVELS=preload("res://scripts/chart_levels.gd")
-const ALLOWED=["songs/","charts/","backgrounds/","ssrg_sources/"]
+const ALLOWED=["songs/","charts/","backgrounds/","ssrg_sources/","groups/"]
 
 static func fingerprint(value:Variant) -> String:
 	return JSON.stringify(value).sha256_text()
@@ -43,6 +43,10 @@ static func _remove_children(folder:String) -> void:
 
 static func fail(folder:String,message:String) -> Dictionary:
 	remove_private_tree(folder);return {"error":message}
+
+# Group art is stored once per game and artist: groups/<key>_emblem.png and groups/<key>_photo.png.
+static func group_key(game:String,artist:String) -> String:
+	return (game+"|"+artist).sha256_text().substr(0,24)
 
 static func is_png(path:String) -> bool:
 	var f=FileAccess.open(path,FileAccess.READ)
@@ -202,6 +206,17 @@ static func prepare(root:String,item:Dictionary,songs:Array,cancel:Callable=Call
 			var stored=DirAccess.copy_absolute(art,folder.path_join("new/"+target)) if is_png(art) else image.save_png(folder.path_join("new/"+target))
 			if stored!=OK or not add_operation(root,tx,target,"new/"+target):return fail(folder,"Could not prepare background storage.")
 			art_hash=hash_file(folder.path_join("new/"+target))
+	# The group's emblem and photo arrive with its first imported song; later songs reuse them.
+	for kind in ["emblem","photo"]:
+		var source=str(item.get("group_"+kind,""))
+		if source.is_empty() or str(song.get("artist","")).strip_edges().is_empty():continue
+		var target="groups/"+group_key(str(song.ssrg_game),str(song.artist).strip_edges())+"_"+kind+".png"
+		if FileAccess.file_exists(root.path_join(target)) or tx.ops.any(func(op):return str(op.target)==target):continue
+		var picture=Image.load_from_file(ProjectSettings.globalize_path(source))
+		if picture==null or picture.get_width()<16 or picture.get_height()<16:tx.warnings.append("Group %s image is invalid; skipped." % kind);continue
+		DirAccess.make_dir_recursive_absolute(folder.path_join("new/groups"))
+		var saved=DirAccess.copy_absolute(source,folder.path_join("new/"+target)) if is_png(source) else picture.save_png(folder.path_join("new/"+target))
+		if saved!=OK or not add_operation(root,tx,target,"new/"+target):return fail(folder,"Could not prepare group artwork.")
 	if item.get("presentation") is Dictionary:
 		var config:Dictionary=item.presentation.duplicate(true);var cards=[]
 		for card in config.get("cards",[]):

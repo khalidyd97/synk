@@ -45,5 +45,8 @@ static func read(path:String) -> Dictionary:
 				if value.is_valid_int() and int(value)>0 and int(value)<=9999:details.track=int(value)
 				else:result.warnings.append("CSV row %d has an invalid track number." % line)
 			else:details[key]=value
+		# Optional group code (SuperStar's groupData): binds the group's emblem and photo.
+		var group=PARSER.leading_id(field(row,headers,["group","groupcode","groupid"]))
+		if not group.is_empty():details.group=group
 		result.songs[id]=details
 	return result

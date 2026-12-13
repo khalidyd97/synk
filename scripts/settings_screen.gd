@@ -658,7 +658,7 @@ func build_hit_effects(items: VBoxContainer) -> void:
     # The live highway keeps firing hits here, so every change shows at once.
     var preview=preload("res://scripts/hit_effect_preview.gd").new(); preview.game=game; items.add_child(preview)
     hit_size_input=Stepper.new(60,160,10,game.hit_size*100,"%",0)
-    add_control(row(items,"Hit size","How big each hit flash is, on every highway style."),hit_size_input)
+    add_control(row(items,"Hit size","How big each hit flash is. SSRG mode always uses SKD's own size."),hit_size_input)
     hit_size_input.value_changed.connect(func(v): game.change_hit_look("size",v/100))
     look_color_row(items,"hit_color","Hit color","Choose any color, or follow each note with AUTO.")
     effect_row(items,"Hit flashes","Set the brightness of hit flashes and impact rings.")
