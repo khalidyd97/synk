@@ -38,7 +38,12 @@ func run() -> void:
 	var u=browser.unit()
 	# motion-1: the Left and Right containers slide in over 0.4167 s under SKD's TouchLock.
 	check(browser.left_side.position.x<-100.0 and browser.right_side.position.x>100.0 and browser.touch_locked(),"Entry slides the side controls in with the touch lock held")
-	await create_timer(.3).timeout
+	# The cards on screen are built over the first frames (build_near_cards); the slide starts once they are all there.
+	for i in 120:
+		if not browser.slide_pending: break
+		await process_frame
+	check(not browser.slide_pending,"The card slide starts once the cards on screen are built")
+	await create_timer(.15).timeout
 	# motion-2: the visible cards slide in one by one from 1500 canvas px.
 	var offsets=[]
 	for slot in browser.song_list.get_children():

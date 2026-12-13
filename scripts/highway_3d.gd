@@ -1648,15 +1648,10 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
 	if recorder_slide: half_width = 116.0*.4*.5*SSRG_UNIT*game.note_size*1.05
-	# SKD RenderLongLine (imported SSRG songs): each end is 0.4 x that node's drawn height - 116 at the
-	# head, LongNoteScaleMaximum 72 at every later node - with no extra thickness. So the line tapers from
-	# the head to the next node, then stays at the 72-based width.
+	# Imported SSRG songs keep one constant, full-thickness line width (the user found SKD's 116->72
+	# taper too thin and uneven); only the segment reveal follows SKD there.
 	var skd_line = source_visual and not recording and game.ssrg_imported_run() and not game.synk_stage() and not old_source
-	if not skd_line: half_width *= TRAIL_THICKNESS
-	var first_node_t = duration
-	if skd_line and note.kind=="slide":
-		for point in note.get("path",[]):
-			if float(point.offset)>0.0001: first_node_t=minf(first_node_t,float(point.offset)); break
+	half_width *= TRAIL_THICKNESS
 	var count = clampi(ceili(duration*96),32,1024)
 	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -1773,11 +1768,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				if synk_beam:
 					var along: float=beam_along[anchor]
 					st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,clampf(minf(along,beam_length-along)/maxf(lead_length,.0001),0.0,1.0)))
-				var side_scale=1.0
-				if skd_line:
-					var t_here=duration*float(anchor)/float(count)
-					side_scale=lerpf(1.0,72.0/116.0,clampf(t_here/maxf(first_node_t,.0001),0.0,1.0))
-				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]*side_scale))
+				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]))
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
 				st.set_custom(3,bend_around[anchor] if straight else Color(0,0,0,0))

@@ -15,7 +15,14 @@ static func of(texture: Texture2D, side: int = 64, sigma: float = 6.0) -> Textur
 		if cached: return cached
 	var image: Image = texture.get_image()
 	if image == null or image.is_empty(): return texture
-	image = image.duplicate()
+	var result = ImageTexture.create_from_image(of_image(image, side, sigma))
+	if _cache.size() > 48: _cache.clear()
+	_cache[key] = result
+	return result
+
+# The same blur on an Image, returning an Image; touches no GPU state, so it can run on a worker thread.
+static func of_image(source: Image, side: int = 64, sigma: float = 6.0) -> Image:
+	var image = source.duplicate()
 	if image.is_compressed(): image.decompress()
 	image.convert(Image.FORMAT_RGBAF)
 	var aspect = float(image.get_width()) / maxf(1.0, float(image.get_height()))
@@ -26,10 +33,7 @@ static func of(texture: Texture2D, side: int = 64, sigma: float = 6.0) -> Textur
 	image = _pass(image, kernel, true)
 	image = _pass(image, kernel, false)
 	image.convert(Image.FORMAT_RGBA8)
-	var result = ImageTexture.create_from_image(image)
-	if _cache.size() > 48: _cache.clear()
-	_cache[key] = result
-	return result
+	return image
 
 static func _kernel(sigma: float) -> PackedFloat32Array:
 	var radius = maxi(1, ceili(sigma * 3.0))
