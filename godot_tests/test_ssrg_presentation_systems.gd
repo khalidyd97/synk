@@ -14,7 +14,7 @@ func run() -> void:
 	game.features.effects["Lasers"]=1.0
 	var state=game.ssrg_presentation;var world=game.field.world;var fx=world.ssrg_theme
 	state.reset(100)
-	check(state.state==5 and is_equal_approx(float(state.weights[3]),1.0),"Every run starts in Ultra Rave")
+	check(state.state==1 and is_equal_approx(float(state.weights.max()),0.0),"Every run starts in FEVER.Begin with no rave weight, as in SKD")
 	# The fever climb below starts from the energy tier.
 	state.reset(100,{},0)
 	check(state.state==0 and state.collected==0 and state.cards.is_empty(),"Run reset has no invented events or inventory")
@@ -71,8 +71,12 @@ func run() -> void:
 	check(is_equal_approx(remaining,world.miss_shake_remaining),"An active miss shake is not restarted by another miss")
 	world.animate_miss_shake(.1);world.animate_miss_shake(.1);world.animate_miss_shake(.01)
 	check(is_zero_approx(world.ssrg_shake_x),"Native miss returns to zero after 300 ms")
-	game.paused_mode="play";game.set_mode("paused");game.ssrg_screens._process(.2)
-	check(not game.ssrg_screens.pause_root.visible and game.modal.visible and game.pause_layer.visible,"SSRG uses the shared opaque top-layer pause menu")
+	game.paused_mode="play";game.set_mode("paused");game.ssrg_screens._process(.2);game.skd_flow._process(0)
+	# flow-3/-4: an imported song pauses under SKD's dimmed PAUSE popup; a forced SYNK run keeps the shared card.
+	check(not game.ssrg_screens.pause_root.visible and not game.modal.visible and not game.pause_layer.visible and game.skd_flow.pause_card.visible and game.skd_flow.dim.visible,"Imported SSRG uses SKD's dimmed pause popup")
+	game.ssrg_forced_run=true;game.set_mode("paused");game.skd_flow._process(0)
+	check(game.modal.visible and game.pause_layer.visible and not game.skd_flow.pause_card.visible,"Forced SSRG keeps the shared opaque top-layer pause menu")
+	game.ssrg_forced_run=false
 	var info={"ssrg":true,"ssrg_lane_count":7,"ssrg_style":"gold","title":"Fixture","score":12345,"accuracy":98.5,"max_combo":33,"counts":{"PERFECT":30,"GREAT":2,"GOOD":1,"MISS":0}}
 	game.set_mode("results");game.ssrg_screens.show_results(info);game.ssrg_screens._process(.2)
 	check(game.ssrg_screens.result_root.visible and game.ssrg_screens.result_score.text==game.format_score(12345),"Source results display actual run score")

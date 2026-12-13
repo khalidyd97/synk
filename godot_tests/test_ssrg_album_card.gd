@@ -18,8 +18,13 @@ func run():
 		assert(absf(center.x-entrance.x)<1,"Album art is centered on the highway entrance")
 		assert(target.position.y>=0 and target.end.y<cover.size.y*.27,"Album card stays in the top card area")
 		assert(is_equal_approx(target.size.x,target.size.y),"Album art remains square")
-	# The existing loading glide must land on this exact gameplay rectangle.
+	# flow-9/-10: an imported song has no SYNK loading card to glide; it shows SKD's loading view and fades.
 	game.stage_intro.begin(game.cover_texture_for_id("eclipse"),Color.WHITE,"Eclipse","TEST",true)
+	assert(game.stage_intro.skd and game.stage_intro.load_time>0 and not game.stage_intro.card.visible,"Imported songs use SKD's loading view")
+	# The existing loading glide (SYNK charts, forced SSRG runs included) must land on this exact gameplay rectangle.
+	game.ssrg_forced_run=true
+	game.stage_intro.begin(game.cover_texture_for_id("eclipse"),Color.WHITE,"Eclipse","TEST",true)
+	game.ssrg_forced_run=false
 	game.stage_intro.elapsed=game.stage_intro.ENTER_TIME+1.0
 	game.stage_intro.glide_card(1.0)
 	var target=cover.target_rect()

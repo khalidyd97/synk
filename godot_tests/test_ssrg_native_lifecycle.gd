@@ -1,5 +1,6 @@
 extends SceneTree
 const Scores=preload("res://scripts/ssrg_score_rules.gd")
+const Rules=preload("res://scripts/ssrg_input_rules.gd")
 var game
 var failures=0
 func check(ok:bool,label:String):
@@ -28,12 +29,16 @@ func run():
 	while game.field.world.prebuilding:game.field.world.step_prebuild()
 	var timeout_note=SynkChart.note(5,4)
 	var timeout_entry={"note":timeout_note,"key":"timeout","started":false,"done":false,"pointer":-999,"error":0.0}
-	game.live=[timeout_entry];game.live_cursor=0;game.song_time=5.029999
-	game.update_game();check(not timeout_entry.done,"Ordinary head remains hittable immediately before the 30 ms timeout")
-	game.song_time=5.03;game.update_game();check(timeout_entry.done and game.judgement=="MISS","Ordinary head auto-misses at the inclusive 30 ms boundary")
+	# SKD auto-misses an unhit head once its whole 0.2 s window has passed: note+good_window() (0.19998 s),
+	# inclusive. Touch sync is pinned to 0 (the desktop default) so no queue allowance is added.
+	game.ssrg_touch_sync_ms=0.0
+	var timeout_at=5.0+Rules.good_window()
+	game.live=[timeout_entry];game.live_cursor=0;game.song_time=timeout_at-0.000001
+	game.update_game();check(not timeout_entry.done,"Ordinary head remains hittable immediately before the 0.2 s timeout")
+	game.song_time=timeout_at;game.update_game();check(timeout_entry.done and game.judgement=="MISS","Ordinary head auto-misses at the inclusive 0.2 s window boundary")
 	var state=game.ssrg_presentation
 	state.reset(100)
-	check(state.state==5,"Source run starts in Ultra Rave")
+	check(state.state==1,"Source run starts in FEVER.Begin, as in SKD")
 	state.reset(100,{},0)
 	check(state.life==100 and state.gauge_fraction()==1,"Source run starts with full life")
 	state.judged("PERFECT");check(state.state==1,"Full life enters fever entry on first successful judgment")
@@ -78,13 +83,19 @@ func run():
 	var results=[]
 	for fps in [30,60,120]:
 		var sustain={"note":note,"sustain_grade":"PERFECT","ssrg_tick_at":0.0}
-		game.combo=0;game.judged=0;state.reset(100)
+		game.combo=0;game.max_combo=0;game.score=0;game.judged=0;state.reset(100)
 		for frame in range(1,ceili(1.237*fps)+1):
 			game.song_time=minf(1.237,float(frame)/fps)
 			game.update_ssrg_held_ticks(sustain)
-		results.append([game.combo,game.score])
+		results.append([game.combo,game.max_combo,game.score,state.state,state.life,state.gauge,float(sustain.get("ssrg_tick_credit",0.0)),float(sustain.ssrg_tick_at)])
 		check(game.judged==0,"Held ticks never inflate judgment statistics")
-	check(results[0]==results[1] and results[1]==results[2] and results[0][0]>0,"Held tick combo and score remain identical at 30/60/120 FPS")
+		check(game.combo==0 and game.max_combo==0 and game.score==0,"Held ticks award no combo or score, as SKD gates both on Note.IsFirst")
+		check(state.state==1 and state.life==100 and state.gauge==0,"Held ticks leave fever and life unchanged")
+		check(is_equal_approx(sustain.ssrg_tick_at,1.237) and float(sustain.get("ssrg_tick_credit",0.0))>0,"Held ticks still accrue ComboDivision credit up to the current time")
+	var same_ticks=true
+	for i in [1,2]:
+		same_ticks=same_ticks and results[i].slice(0,6)==results[0].slice(0,6) and is_equal_approx(results[i][6],results[0][6]) and is_equal_approx(results[i][7],results[0][7])
+	check(same_ticks,"Held tick timing and its (empty) combo and score are identical at 30/60/120 FPS")
 	state.reset(100,{},0);game.combo=5;game.judgment_counts={"PERFECT":0,"GREAT":0,"GOOD":0,"MISS":0}
 	var seek_note=SynkChart.note(2,4);var seek_entry={"note":seek_note,"key":"seek-miss","pointer":-999,"started":false,"done":false,"error":0.0}
 	game.song_time=2.1;game.judge(seek_entry,-1,true,"",false)

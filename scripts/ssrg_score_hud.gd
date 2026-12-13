@@ -12,10 +12,22 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for i in 10:digits.append(load("res://assets/ssrg/imported/hud/UI_score_%d.png" % i))
+	skd_tail_layer()
 	visible=false
 func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
-	if visible:follow_lost_life(_delta);queue_redraw()
+	if visible:
+		follow_lost_life(_delta);queue_redraw()
+		if tail_layer:tail_layer.queue_redraw()
+# Imported SSRG songs draw SKD's HUD (skd_hud); SYNK's own charts on SSRG rules keep this HUD's own look.
+func uses_skd_hud() -> bool:
+	var presentation=game.ssrg_presentation
+	return presentation!=null and presentation.active and game.ssrg_imported_run() and presentation.skd_hud!=null and not game.synk_mode()
+# The gauge frame: SYNK grows it 4 units in Ultra; SKD keeps every fill 282x16 (hud-8).
+func gauge_rect_for(origin:Vector2,unit:float) -> Rect2:
+	var presentation=game.ssrg_presentation
+	var ultra=float(presentation.phase_weights[5]) if presentation and presentation.active and not uses_skd_hud() else 0.0
+	return Rect2(origin+Vector2(85,42-2*ultra)*unit,Vector2(282,16+4*ultra)*unit)
 func hud_layout() -> Dictionary:
 	# Supplied 1564x720 reference: gauge starts at x176, score at x206.
 	# Anchor to the full stage, then convert into this safe-area control.
@@ -42,12 +54,14 @@ func _draw() -> void:
 		draw_synk_life(presentation,active,origin,unit,alpha)
 		draw_synk_score(presentation,active,origin,unit,alpha)
 		return
-	var ultra=float(presentation.phase_weights[5]) if active else 0.0
-	var gauge_rect=Rect2(origin+Vector2(85,42-2*ultra)*unit,Vector2(282,16+4*ultra)*unit)
+	# Imported SSRG songs: SKD's own gauge, label, rave bonus and extras (skd_hud on the presentation).
+	var skd=uses_skd_hud()
+	var gauge_rect=gauge_rect_for(origin,unit)
 	var fraction=float(presentation.shown_gauge) if active else clampf(float(game.score_panel.shown_energy),0,1)
 	if game.synk_mode():draw_synk_life(presentation,active,origin,unit,alpha)
 	else:draw_texture_rect(gauge,gauge_rect,false,Color(.22,.22,.22,alpha))
-	for phase in (0 if game.synk_mode() else 6):
+	if skd:draw_skd_gauge(presentation.skd_hud,origin,unit,alpha)
+	for phase in (0 if game.synk_mode() or skd else 6):
 		var weight=float(presentation.phase_weights[phase]) if active else (1.0 if phase==0 else 0.0)
 		if weight<.001:continue
 		var phase_color=Color(1,1,1,alpha*weight)
@@ -63,6 +77,8 @@ func _draw() -> void:
 			var fill=Rect2(gauge_rect.position,Vector2(gauge_rect.size.x*fraction,gauge_rect.size.y))
 			draw_texture_rect_region(fill_art,fill,region,phase_color)
 	var value=str(maxi(0,roundi(game.displayed_score)))
+	# hud-10: PlayRaveComplete's topscore_rave tints the score digits (TopScoreBase) for 2 s.
+	if skd:color=Color(presentation.skd_hud.score_tint(),alpha)
 	# Fixed, right-to-left authored slots; commas are independent widgets.
 	for i in value.length():
 		var right=SOURCE.SCORE_RIGHT_EDGES[i] if i<SOURCE.SCORE_RIGHT_EDGES.size() else 249.0-20*i-10*floori(i/3.0)
@@ -71,7 +87,10 @@ func _draw() -> void:
 	if value.length()>3:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(origin+Vector2(169,105)*unit,Vector2(16,19)*unit),false,color)
 	if value.length()>6:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(origin+Vector2(99,105)*unit,Vector2(16,19)*unit),false,color)
 
-	if presentation and presentation.active:draw_source_extras(presentation,origin,unit,color)
+	color=Color(1,1,1,alpha)
+	if skd:draw_skd_extras(presentation,origin,unit,color)
+	if shows_bluetooth():draw_skd_bluetooth(unit,color)
+	elif presentation and presentation.active:draw_source_extras(presentation,origin,unit,color)
 # SYNK mode's HUD, drawn to match the Horizon road: a round pause button ringed in light like
 # the hit rings, and life as a line of light like the rails: a faint track with tick marks, the
 # lit part warming from coral to cream toward a bright head, and a pale trail that shows life
@@ -205,12 +224,20 @@ func draw_source_extras(presentation:Node,origin:Vector2,unit:float,color:Color)
 			var texture:Texture2D=artwork[key];var dimensions=texture.get_size()*unit*.65
 			draw_texture_rect(texture,Rect2(Vector2(size.x*.5,120*unit)-dimensions*.5,dimensions),false,Color(1,1,1,color.a*(1-presentation.event_age)))
 
-func draw_rave_bonus(value:int,phase:int,origin:Vector2,unit:float,color:Color) -> void:
+# root/num_* describe SKD's ravebonus root (anchor units, y down) and its ravebonus_num child (x relative
+# to the root, scale); the defaults are the rest pose that the static SYNK layout uses.
+const RAVE_ROOT=Vector2(568,140)
+func draw_rave_bonus(value:int,phase:int,origin:Vector2,unit:float,color:Color,root:Vector2=RAVE_ROOT,root_scale:float=1.0,num_x:float=-315.0,num_scale:float=.8,num_alpha:float=1.0) -> void:
 	# level10 ravebonus + UINumber Fixed_LeftAlign, including its next-slot offset.
-	draw_texture_rect(artwork.ui_rave_T,Rect2(origin+Vector2(238,59)*unit,Vector2(134,30)*unit),false,color)
+	var at=func(point:Vector2) -> Vector2: return origin+(root+(point-RAVE_ROOT)*root_scale)*unit
+	if root_scale<=.0001:return
+	draw_texture_rect(artwork.ui_rave_T,Rect2(at.call(Vector2(238,59)),Vector2(134,30)*root_scale*unit),false,color)
 	var multiplier=clampi(phase-1,1,4)
 	if SOURCE.RAVE_MULTIPLIERS.has(multiplier):
-		draw_texture_rect(SOURCE.RAVE_MULTIPLIERS[multiplier],Rect2(origin+Vector2(372,64)*unit,Vector2(32,22)*unit),false,color)
+		draw_texture_rect(SOURCE.RAVE_MULTIPLIERS[multiplier],Rect2(at.call(Vector2(372,64)),Vector2(32,22)*root_scale*unit),false,color)
+	var digit_color=Color(color,color.a*num_alpha)
+	var left=RAVE_ROOT.x+num_x
+	var size=Vector2(26,32)*num_scale
 	var digits_value=str(maxi(0,value))
 	var count=digits_value.length()
 	var offset:float=SOURCE.RAVE_DIGIT_CENTERS[count] if count<SOURCE.RAVE_DIGIT_CENTERS.size() else 0.0
@@ -218,12 +245,146 @@ func draw_rave_bonus(value:int,phase:int,origin:Vector2,unit:float,color:Color) 
 	for i in count:
 		var index=count-1-i
 		var authored:float=SOURCE.RAVE_DIGIT_CENTERS[index] if index<SOURCE.RAVE_DIGIT_CENTERS.size() else 14.0-18*(index-6)
-		var center=Vector2(253+.8*(9+authored-offset),100)
+		var center=Vector2(left+num_scale*(9+authored-offset),100)
 		if i==0:leading=center.x
-		draw_texture_rect(artwork["ui_rave_T_"+digits_value[i]],Rect2(origin+(center-Vector2(13,16)*.8)*unit,Vector2(26,32)*.8*unit),false,color)
-	var plus_center=Vector2(leading-23*.8,100)
-	draw_texture_rect(artwork.ui_rave_T_plus,Rect2(origin+(plus_center-Vector2(13,16)*.8)*unit,Vector2(26,32)*.8*unit),false,color)
+		draw_texture_rect(artwork["ui_rave_T_"+digits_value[i]],Rect2(at.call(center-size*.5),size*root_scale*unit),false,digit_color)
+	var plus_center=Vector2(leading-23*num_scale,100)
+	draw_texture_rect(artwork.ui_rave_T_plus,Rect2(at.call(plus_center-size*.5),size*root_scale*unit),false,digit_color)
 	for group in [1,2]:
 		if count<=group*3:continue
-		var center=Vector2(253+.8*((94 if group==1 else 33)-offset),107.2)
-		draw_texture_rect(artwork.ui_rave_T_com,Rect2(origin+(center-Vector2(6,11)*.8)*unit,Vector2(12,22)*.8*unit),false,color)
+		var center=Vector2(left+num_scale*((94 if group==1 else 33)-offset),100+9*num_scale)
+		var comma=Vector2(12,22)*num_scale
+		draw_texture_rect(artwork.ui_rave_T_com,Rect2(at.call(center-comma*.5),comma*root_scale*unit),false,digit_color)
+
+# --- Imported SSRG songs: SKD's HUD (skd_hud = ssrg_skd_hud.gd on the presentation) -------------------
+# Positions come from IngameScene.unity hud/Anchor, converted to this HUD's origin with y pointing down.
+const SKD_GAUGE_ART=["Fever_G_Energy","Fever_G_Fever_0"]
+const SKD_LABEL_RECT=Rect2(284.5-228*.9,25.8-42*.9*.5,228*.9,42*.9)
+const SKD_TAIL_ART=["Fever_L_Energy","Fever_L_Fever_0","Fever_L_Fever_1","Fever_L_Fever_2","Fever_L_Fever_3","Fever_L_Fever_4"]
+func skd_fill_art(index:int,frame:int) -> Texture2D:
+	if index<2:return artwork.get(SKD_GAUGE_ART[index],gauge)
+	return artwork.get("Fever_G_Fever_%d-%d" % [index-1,frame+1],artwork.get("Fever_G_Fever_5",gauge))
+func draw_gauge_fill(art:Texture2D,origin:Vector2,unit:float,value:float,tint:Color) -> void:
+	if value<=0.0:return
+	value=minf(value,1.0)
+	# fill: Fever_G_* 282x16, Left pivot at (85,-50) from the anchor (fever_gauge (568,-320) + gauge (-6,-6)
+	# + fill (-477,276)); width = WidthFull*Value (UIFrameAnimationGauge.UpdateGauge 0x212D2E8).
+	draw_texture_rect_region(art,Rect2(origin+Vector2(85,42)*unit,Vector2(282*value,16)*unit),Rect2(0,0,art.get_width()*value,art.get_height()),tint)
+func draw_skd_gauge(skd:RefCounted,origin:Vector2,unit:float,alpha:float) -> void:
+	# hud-7: gauge_energy_back (Fever_G_Fever 5, z -5) sits behind the energy fill (z -10).
+	draw_gauge_fill(artwork.get("Fever_G_Fever_5",gauge),origin,unit,float(skd.back.value),Color(1,1,1,alpha))
+	# hud-6: every shown tier from 0 to the current level, the higher one on top; a lower tier stays full.
+	for index in int(skd.level)+1:
+		if not skd.shown(index):continue
+		draw_gauge_fill(skd_fill_art(index,skd.frame(index)),origin,unit,skd.gauge_value(index),Color(1,1,1,alpha))
+	# hud-9: gauge_text_trans (-477,260) scale .9 / gauge_text (215,38) 228x42 Right pivot under fever_gauge:
+	# right edge 284.5, centre 25.8 below the anchor, 205.2x37.8; alpha from rave_alpha at TextAnimSpeed.
+	var level=int(skd.level)
+	var text_key="Fever_T_Energy" if level<2 else "Fever_T_Fever_%d" % (level-1)
+	if artwork.has(text_key):
+		draw_texture_rect(artwork[text_key],Rect2(origin+SKD_LABEL_RECT.position*unit,SKD_LABEL_RECT.size*unit),false,Color(1,1,1,alpha*skd.text_alpha()))
+	skd_tail_layer().queue_redraw()
+# hud-8: Fever_L_* tails (43x109, alpha .502, additive ingame_6_eff_sa_one) at each partial fill's head:
+# tail_trans.x = fill.x + width (0x212D2E8), shown only while 0 < Value < 1; tail (1,0) inside tail_trans (-80,271.5).
+var tail_layer:Control
+func skd_tail_layer() -> Control:
+	if tail_layer==null:
+		tail_layer=Control.new();tail_layer.name="SkdGaugeTails";tail_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tail_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var additive=CanvasItemMaterial.new();additive.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+		tail_layer.material=additive;add_child(tail_layer)
+		tail_layer.draw.connect(draw_skd_tails)
+	return tail_layer
+func draw_skd_tails() -> void:
+	var presentation=game.ssrg_presentation
+	if not visible or presentation==null or not presentation.active or not game.ssrg_imported_run() or presentation.skd_hud==null:return
+	var skd=presentation.skd_hud
+	var layout=hud_layout();var unit:float=layout.unit;var origin:Vector2=layout.origin
+	var alpha=float(game.score_panel.modulate.a)
+	for index in int(skd.level)+1:
+		var value=skd.gauge_value(index)
+		if not skd.shown(index) or value<=0.0 or value>=1.0 or not artwork.has(SKD_TAIL_ART[index]):continue
+		var center=Vector2(86+282*value,54.5)
+		tail_layer.draw_texture_rect(artwork[SKD_TAIL_ART[index]],Rect2(origin+(center-Vector2(43,109)*.5)*unit,Vector2(43,109)*unit),false,Color(1,1,1,.5019608*alpha))
+func draw_skd_extras(presentation:Node,origin:Vector2,unit:float,color:Color) -> void:
+	var skd=presentation.skd_hud
+	# hud-17: no BEST readout. mission (568,-418): mission_back UI_max combo 550x64 TopRight at (-724,194),
+	# mission_text ui_mission 80x20 Left at (-554,236), mission_num ui_mission_N 14x20 TopRight at (-408,222).
+	var mission=int(presentation.metadata.get("mission_score",0))
+	if mission>0:
+		draw_texture_rect(backing,Rect2(origin+Vector2(-706,224)*unit,Vector2(550,64)*unit),false,color)
+		if artwork.has("ui_mission"):draw_texture_rect(artwork.ui_mission,Rect2(origin+Vector2(14,172)*unit,Vector2(80,20)*unit),false,color)
+		var text=str(mission)
+		const MISSION_SLOTS=[0.0,-12.0,-24.0,-40.0,-52.0,-64.0,-80.0]
+		for i in mini(text.length(),MISSION_SLOTS.size()):
+			var right=160.0+float(MISSION_SLOTS[i])
+			draw_texture_rect(artwork["ui_mission_"+text[text.length()-1-i]],Rect2(origin+Vector2(right-14,196)*unit,Vector2(14,20)*unit),false,color)
+		for comma in [[3,119.0],[6,80.0]]:
+			if text.length()>int(comma[0]):draw_texture_rect(artwork.ui_mission_com,Rect2(origin+Vector2(float(comma[1])-3,211)*unit,Vector2(6,8)*unit),false,color)
+	if skd.collect_age>=0.0:draw_skd_collect(skd,origin,unit,color)
+	# hud-10: the rave bonus readout with appear / disappear / per-update pulse.
+	if skd.rave_visible():
+		var root:Array=skd.rave_root();var number:Array=skd.rave_number()
+		var tint=Color(color,color.a*float(root[2]))
+		draw_rave_bonus(int(skd.rave_value),int(skd.rave_level),origin,unit,tint,Vector2(root[0].x,-root[0].y),float(root[1]),float(number[0]),float(number[1]),float(number[2]))
+	if skd.rave_complete_age>=0.0 and skd.rave_complete_age<=CURVES.RAVE_ADDED_SECONDS:draw_rave_added(skd,origin,unit,color)
+	if presentation.event_age<1.0:
+		var key="text_bomb" if presentation.event_kind==2 else ("text_item_lv_up" if presentation.event_kind in [3,4] else "")
+		if artwork.has(key):
+			var texture:Texture2D=artwork[key];var dimensions=texture.get_size()*unit*.65
+			draw_texture_rect(texture,Rect2(Vector2(size.x*.5,120*unit)-dimensions*.5,dimensions),false,Color(1,1,1,color.a*(1-presentation.event_age)))
+const CURVES=preload("res://scripts/ssrg_runtime_curves.gd")
+# extra-5 (imported SSRG songs): IngameView.Awake (0x144401C, 144419c-14441e0) sets the HUD 'bluetooth' object
+# active from GameControl.get_IsBluetooth (0xE612D8), which is the player's saved Bluetooth setting
+# (bool.Parse(PlayerPrefs.GetString(...))), not a detected output device. IngameScene.unity: 'bluetooth' at
+# (32,-480) under the top-left Anchor (-568,320.5), child 'image' scale 42x42, pivot centre, sprite icon_bluetooth
+# (ingame_5_hud rect 935,656,55,55). SYNK's Bluetooth mode setting is the same switch.
+const BLUETOOTH_ICON=preload("res://assets/ssrg/imported/hud/icon_bluetooth.png")
+func shows_bluetooth() -> bool:
+	return uses_skd_hud() and bool(game.bluetooth_mode)
+func draw_skd_bluetooth(unit:float,color:Color) -> void:
+	var stage_top_left=get_global_transform_with_canvas().affine_inverse()*(game.get_global_transform_with_canvas()*Vector2.ZERO)
+	var center=Vector2(maxf(0.0,stage_top_left.x)+32.0*unit,stage_top_left.y+480.0*unit)
+	draw_texture_rect(BLUETOOTH_ICON,Rect2(center-Vector2(21,21)*unit,Vector2(42,42)*unit),false,color)
+# topscore_rave_added: ravebonus_to_score (-223,294) under score_default (0,-6) under score (568,-320) = (345,-32);
+# its trans moves (111,-27) -> (-3,-27) -> (-3,-1) -> (-3,6); ravebonus_num x.5 holds ui_rave_T digits
+# (26x32) at (-214,-86) with slots 0,-18,-36,-66,-84,-102,-128 and commas at (-54,-9)/(-116,-9).
+func draw_rave_added(skd:RefCounted,origin:Vector2,unit:float,color:Color) -> void:
+	var age=float(skd.rave_complete_age)
+	var trans=Vector2(CURVES.once(CURVES.RAVE_ADDED_X,age),CURVES.once(CURVES.RAVE_ADDED_Y,age))
+	var tint=Color(color,color.a*CURVES.once(CURVES.RAVE_ADDED_ALPHA,age))
+	var base=Vector2(345,-32)+trans+Vector2(-214,-86)*.5
+	var text=str(maxi(0,int(skd.rave_complete_value)))
+	const SLOTS=[0.0,-18.0,-36.0,-66.0,-84.0,-102.0,-128.0]
+	var leading=0.0
+	for i in mini(text.length(),SLOTS.size()):
+		var unity=base+Vector2(float(SLOTS[i])*.5,0);leading=float(SLOTS[i])
+		draw_texture_rect(artwork["ui_rave_T_"+text[text.length()-1-i]],Rect2(origin+(Vector2(unity.x,-unity.y)-Vector2(6.5,8))*unit,Vector2(13,16)*unit),false,tint)
+	var plus=base+Vector2((leading-23)*.5,0)
+	draw_texture_rect(artwork.ui_rave_T_plus,Rect2(origin+(Vector2(plus.x,-plus.y)-Vector2(6.5,8))*unit,Vector2(13,16)*unit),false,tint)
+	for comma in [[3,-54.0],[6,-116.0]]:
+		if text.length()<=int(comma[0]):continue
+		var unity=base+Vector2(float(comma[1]),-9)*.5
+		draw_texture_rect(artwork.ui_rave_T_com,Rect2(origin+(Vector2(unity.x,-unity.y)-Vector2(3,5.5))*unit,Vector2(6,11)*unit),false,tint)
+# collect_event (568,-208), slid in by collect_appear: collect_back UI_max combo 550x64 Right pivot at
+# (-724,-68), collect_icon 140x140 Right pivot at (-463,-71), collect_num (-457,-71) x.85 (collect_num_loop
+# replays per collect) holding UI_max_N 20x26 at (-31,0)+(56,42,28,10) and UI_max_plus.
+func draw_skd_collect(skd:RefCounted,origin:Vector2,unit:float,color:Color) -> void:
+	var root_x=CURVES.once(CURVES.COLLECT_APPEAR_X,skd.collect_age)
+	var tint=Color(color,color.a*CURVES.once(CURVES.COLLECT_APPEAR_ALPHA,skd.collect_age))
+	draw_texture_rect(backing,Rect2(origin+Vector2(root_x-724-550,276-32)*unit,Vector2(550,64)*unit),false,tint)
+	if artwork.has("collect_icon"):draw_texture_rect(artwork.collect_icon,Rect2(origin+Vector2(root_x-463-140,279-70)*unit,Vector2(140,140)*unit),false,tint)
+	var loop=skd.collect_loop_age
+	var num_x=CURVES.once(CURVES.COLLECT_LOOP_X,loop) if loop>=0.0 else -457.0
+	var num_y=-72.0 if loop>=0.0 else -71.0
+	var num_scale=CURVES.once(CURVES.COLLECT_LOOP_SCALE,loop) if loop>=0.0 else .85
+	var num_tint=Color(tint,tint.a*(CURVES.once(CURVES.COLLECT_LOOP_ALPHA,loop) if loop>=0.0 else 1.0))
+	var text=str(maxi(0,int(skd.collect_value)))
+	const SLOTS=[56.0,42.0,28.0,10.0]
+	var leading=56.0
+	for i in mini(text.length(),SLOTS.size()):
+		leading=float(SLOTS[i])
+		var center=Vector2(root_x+num_x+num_scale*(-31+leading),208-num_y)
+		draw_texture_rect(artwork["UI_max_"+text[text.length()-1-i]],Rect2(origin+(center-Vector2(10,13)*num_scale)*unit,Vector2(20,26)*num_scale*unit),false,num_tint)
+	var plus=Vector2(root_x+num_x+num_scale*(-31+leading-18),208-num_y)
+	draw_texture_rect(artwork.UI_max_plus,Rect2(origin+(plus-Vector2(13,13)*num_scale)*unit,Vector2(26,26)*num_scale*unit),false,num_tint)

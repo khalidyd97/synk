@@ -52,6 +52,16 @@ var gliding = false
 const ARRIVE_TIME = .55
 var arrive_from = Rect2()
 var arriving = false
+# flow-9/-10/-13 (imported SSRG songs only): SKD's run start. The loading view (ssrg_skd_loading.gd, drawn
+# by ssrg_skd_flow.gd) shows for the loading time, IngameLoadingScene.SetStateGoToIngame (0xF4D0C0) fades it
+# to black over 0.7 s (Fade.Out, timeLength from rodata 0x251B138), IngameView.GameReady (0x144426C) fades
+# the ready stage in from black over 1.0 s (Fade.In, s4 at 0x14443BC), then OnDelayTime (0x14444B8) waits
+# Random.Range(1, DelayMillisecondsMax=3000) ms (cctor 0x14464F0) before GameFireRun. Retry always loads.
+const SKD_LOADING_FADE_OUT = .7
+const SKD_FADE_IN = 1.0
+const SKD_DELAY_MAX_MS = 3000
+var skd = false
+var skd_delay = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -121,6 +131,11 @@ func song_colors(cover: Texture2D=null) -> Array:
 	return [Color("a36aff"),Color("38baff")]
 
 func begin(cover: Texture2D, tint: Color, song_title: String, details: String, skip_loading: bool) -> void:
+	skd = game != null and game.ssrg_imported_run()
+	if skd:
+		skip_loading = false; arrive_from = Rect2()
+		var forced_delay = float(game.get("skd_start_delay_override")) if game.get("skd_start_delay_override") != null else -1.0
+		skd_delay = forced_delay if forced_delay >= 0.0 else randi_range(1, SKD_DELAY_MAX_MS - 1) / 1000.0
 	var song_id=str(game.song.id) if game and not game.song.is_empty() else ""
 	var backdrop_source=game.stage_backdrop_for_id(song_id) if game else cover
 	blur_backdrop=game==null or (not game.has_background(song_id) and game.has_album_art(song_id))
@@ -148,6 +163,7 @@ func begin(cover: Texture2D, tint: Color, song_title: String, details: String, s
 	style_cover(cover,tint)
 	load_time = 0.0 if skip_loading else LOAD_TIME
 	elapsed = 0.0; visible = true
+	if skd and game.get("skd_flow"): game.skd_flow.loading.setup(song_title,str(game.song.get("artist","")),int(game.ssrg_lane_count),cover,backdrop_source if backdrop_source else cover,game.ssrg_playables.group_art(game.song,"emblem") if game.ssrg_playables else null)
 	arriving = arrive_from.has_area() and not skip_loading
 	layout(); animate()
 	if not arriving: arrive_from = Rect2()
@@ -164,6 +180,7 @@ func style_cover(cover: Texture2D, tint: Color) -> void:
 	if gliding: play_cover.style_from(cover,tint,frame,rim)
 
 func show_gameplay_cover(cover: Texture2D, tint: Color) -> void:
+	skd = false
 	accent = song_colors(cover)[0]
 	style_cover(cover,tint)
 	skip()
@@ -185,20 +202,35 @@ func home_rect(appear: float) -> Rect2:
 	return rect
 
 func skip() -> void:
-	elapsed = load_time + ENTER_TIME; visible = false
+	elapsed = load_time + enter_time(); visible = false
 
-func running() -> bool: return visible and elapsed < load_time + ENTER_TIME
+func enter_time() -> float: return SKD_LOADING_FADE_OUT + SKD_FADE_IN + skd_delay if skd else ENTER_TIME
+
+func running() -> bool: return visible and elapsed < load_time + enter_time()
+
+# Whether the stage itself is on screen: always once the intro is over, and for an imported song from
+# the moment its loading view has faded to black (GameReady's fade-in shows the ready stage and HUD).
+func stage_visible() -> bool: return not running() or (skd and elapsed >= load_time + SKD_LOADING_FADE_OUT)
+func skd_loading_visible() -> bool: return skd and elapsed < load_time + SKD_LOADING_FADE_OUT
+# Black over everything: the loading view fading out (0.7 s), then the stage fading in (1.0 s).
+func skd_black_alpha() -> float:
+	if not skd or not visible: return 0.0
+	var after = elapsed - load_time
+	if after < 0.0: return 0.0
+	if after < SKD_LOADING_FADE_OUT: return after / SKD_LOADING_FADE_OUT
+	return clampf(1.0 - (after - SKD_LOADING_FADE_OUT) / SKD_FADE_IN, 0.0, 1.0)
 
 # 0 while the loading screen is up, easing to 1 as the stage finishes entering.
 func entrance() -> float:
 	if not visible: return 1.0
+	if skd: return 0.0 if skd_loading_visible() else 1.0
 	var background_wait=(LOADING_UI_FADE_TIME+BLUR_TIME+BACKGROUND_FADE_TIME) if load_time>0.0 else 0.0
 	var e = clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0)
 	return e * e * (3.0 - 2.0 * e)
 
 # Separate windows let the world assemble in readable layers without moving the camera.
 func reveal_part(start:float,finish:float) -> float:
-	if not visible:return 1.0
+	if not visible or skd:return 1.0
 	var background_wait=(LOADING_UI_FADE_TIME+BLUR_TIME+BACKGROUND_FADE_TIME) if load_time>0.0 else 0.0
 	var raw=clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0)
 	return smoothstep(start,finish,raw)
@@ -254,11 +286,14 @@ func _process(delta: float) -> void:
 		if load_time > 0.0 and build_progress() < 1.0: elapsed = minf(elapsed, load_time * .95)
 	elif game and game.mode != "paused": visible = false; return
 	animate()
-	if elapsed >= load_time + ENTER_TIME:
+	if elapsed >= load_time + enter_time():
 		visible = false
 		if gliding: play_cover.take_over()
 
 func animate() -> void:
+	# Imported songs draw SKD's loading view and fades (ssrg_skd_flow.gd); SYNK's card stays hidden.
+	for part in [backdrop,backdrop_art,fx,card,reflection,eyebrow,title,meta_label,status,percent,tip,bar]: part.visible = not skd
+	if skd: return
 	var appear=smoothstep(0.0,.5,elapsed) if load_time>0 else 1.0
 	var e=entrance()
 	# Loading stays completely sharp. Only a genuinely completed load starts this clock.

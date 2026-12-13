@@ -36,6 +36,10 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 		var at = header + i * RECORD
 		if bytes.decode_u32(at + 8) > 12 and bytes.decode_u32(at + 12) == 1:
 			start_tick = maxi(0, bytes.decode_s64(at)); break
+	# Charts with tempo changes (SEQInfo.tempoCount > 1) time every tick through their tempo map; one-tempo
+	# charts keep the single seconds-per-tick conversion below, unchanged.
+	var tempos = tempo_map(bytes, header, ticks)
+	var start_seconds = start_tick * seconds_per_tick if tempos.is_empty() else tick_seconds(tempos, start_tick)
 	var positions = {}
 	var taps: Array = []
 	var chains = {21: [], 11: []}
@@ -47,7 +51,7 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 		var kind = bytes.decode_u32(at + 16)
 		if position > 12 or tick < 0: continue
 		positions[position] = true
-		var point = {"time": (tick - start_tick) * seconds_per_tick, "position": position, "order":i,"tick":tick}
+		var point = {"time": (tick - start_tick) * seconds_per_tick if tempos.is_empty() else tick_seconds(tempos, tick) - start_seconds, "position": position, "order":i,"tick":tick}
 		match kind:
 			0: taps.append(point)
 			21, 11:
@@ -73,9 +77,47 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 	notes.sort_custom(func(a, b): return a.time < b.time if not is_equal_approx(float(a.time),float(b.time)) else int(a.ssrg_order)<int(b.ssrg_order))
 	# Beats stay on chart ticks that are multiples of a beat, now counted from the music start.
 	var beat_offset = posmod(-start_tick, ticks) * seconds_per_tick
-	return {"keys": keys, "bpm": bpm, "length": song_length - start_tick * seconds_per_tick, "beat_offset": beat_offset,
+	var chart = {"keys": keys, "bpm": bpm, "length": song_length - start_seconds, "beat_offset": beat_offset,
 		"title": title_from(bytes, header), "notes": notes,
 		"source":{"ticks_per_beat":ticks,"start_tick":start_tick,"record_count":count,"header_size":header,"header_base64":Marshalls.raw_to_base64(bytes.slice(0,header)),"parser_version":4}}
+	if not tempos.is_empty():
+		chart.source.tempo_map = tempos.map(func(t): return {"tick": t.tick, "bpm": t.bpm, "sec": t.sec})
+		# The music-start event's own time (SKD AudioStartSec = its SecOrigin), which main.gd cannot rebuild
+		# from two notes when the tempo changes.
+		for n in notes: n.ssrg_audio_start = start_seconds
+	return chart
+
+# extra-4: SEQ tempo blocks follow the 0x40-byte SEQInfo header, 0x70 bytes each (SEQTempo without its
+# runtime calculatedStartTick): tick 0x00, tickEnd 0x04, sec 0x08 (float), secEnd 0x0c, beatPerMinute 0x10.
+# The first block's BPM is the header BPM at 0x50. SKD's Note takes SecOrigin from the event's sec (Note..ctor
+# 0x2454E1C: Raw.sec at +0x3C stored to SecOrigin +0x80), which libseq fills from these blocks: each block runs
+# at its own BPM from its start tick. Returns [] for one-tempo charts or an unreadable map.
+static func tempo_map(bytes: PackedByteArray, header: int, ticks: int) -> Array:
+	if bytes.size() < 0x24: return []
+	var count = bytes.decode_s32(0x20)
+	if count <= 1 or count > 4096 or 0x40 + count * 0x70 > header: return []
+	var tempos: Array = []
+	for i in count:
+		var at = 0x40 + i * 0x70
+		var tick = bytes.decode_s32(at)
+		var bpm = bytes.decode_double(at + 0x10)
+		if not is_finite(bpm) or bpm < 1.0 or bpm > 2000.0: return []
+		if tempos.is_empty():
+			if tick != 0: return []
+			tempos.append({"tick": 0, "bpm": bpm, "sec": 0.0, "spt": 60.0 / bpm / ticks})
+			continue
+		var previous: Dictionary = tempos[-1]
+		if tick <= int(previous.tick): return []
+		var sec = float(previous.sec) + (tick - int(previous.tick)) * float(previous.spt)
+		tempos.append({"tick": tick, "bpm": bpm, "sec": sec, "spt": 60.0 / bpm / ticks})
+	return tempos
+
+static func tick_seconds(tempos: Array, tick: int) -> float:
+	var tempo: Dictionary = tempos[0]
+	for t in tempos:
+		if int(t.tick) > tick: break
+		tempo = t
+	return float(tempo.sec) + (tick - int(tempo.tick)) * float(tempo.spt)
 
 static func long_note(chain: Array) -> Dictionary:
 	var first: Dictionary = chain[0]; var last: Dictionary = chain[-1]

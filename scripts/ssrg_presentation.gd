@@ -26,23 +26,34 @@ var active=false
 var life=100.0
 var difficulty_index=2
 var score_rules=preload("res://scripts/ssrg_score_rules.gd").new()
+# Imported SSRG songs only: SKD's HUD motion (gauge tiers, trail, label, rave bonus, collect).
+var skd_hud=preload("res://scripts/ssrg_skd_hud.gd").new()
+# hud-5: the fever backgrounds' weights. Imported songs fade them linearly (FeverFx.Fade 0xCD47E0 is
+# t=(time-start)/len over FeverFadeIn/OutTime 1 s); SYNK's own charts keep the smoothstep weights.
+var bg_weights=[0.0,0.0,0.0,0.0]
 const LIFE_RECOVERY=[1.0,.5,.33340001106262207]
 const LIFE_PENALTY=[10.0,20.0,30.0]
 func _ready() -> void:
 	# Compile/load variants behind the loading screen, not during a chain.
 	for type in 5:
 		for item in 6:special_art(type,item,0.0)
-func reset(count:int,config:Dictionary={},start_state:int=5) -> void:
+func reset(count:int,config:Dictionary={},start_state:int=1) -> void:
 	note_count=maxi(1,count);metadata=config.duplicate(true)
 	state=0;gauge=0;remaining=maxi(1,ceili(note_count/10.0))
 	life=100.0
 	difficulty_index=0 if game.ssrg_lane_count==4 else (1 if game.ssrg_lane_count==7 else 2)
 	score_rules.reset(note_count,game.ssrg_lane_count,metadata)
-	# Every run opens in Ultra Rave (the top fever tier); misses still drop it as usual.
+	# SKD opens every run in FEVER.Begin (1) with full life and no rave bonus: the gauge is filled from
+	# there (RenderFeverAndLifeGaugeFirst 0xF555CC); only a live-theme card starts higher.
 	select_state(start_state)
 	phase_weights=[0.0,0.0,0.0,0.0,0.0,0.0];phase_weights[state]=1.0
 	weights=[float(phase_weights[2]),float(phase_weights[3]),float(phase_weights[4]),float(phase_weights[5])]
-	visual_state=state;transition_from=phase_weights.duplicate();transition_age=1.0;shown_gauge=1.0
+	visual_state=state;transition_from=phase_weights.duplicate();transition_age=1.0
+	# The bar opens at the real gauge (SKD RenderFeverAndLifeGaugeFirst renders gauge 0 at level 1); only
+	# Ultra Rave holds its bar full.
+	shown_gauge=1.0 if state==5 else gauge_fraction()
+	skd_hud.reset(state,shown_gauge)
+	bg_weights=weights.duplicate()
 	beam_color=profile_color(state);collected=0;triggered_specials.clear();event_age=99;event_kind=-1;event_item=-1
 	cards=metadata.get("cards",[]).duplicate(true) if metadata.get("cards",[]) is Array else [];card_index=0
 	best_score=0
@@ -61,8 +72,26 @@ func select_state(value:int) -> void:
 	state=clampi(value,0,5 if rave_enabled() else 1);gauge=0.0;remaining=maxi(1,ceili(note_count/10.0))
 func judged(grade:String,note:Dictionary={}) -> void:
 	if not game.ssrg_playable_run or not active:return
+	var before=state
+	judge_state(grade,note)
+	if game.ssrg_imported_run():rave_sound(before,state,grade)
+# audio-2 (imported songs only): IngameView.SetFeverState (0x1439A54), called by CalcLifeAndFeverState with
+# usingSfx=true (0x143C9F4), sounds only on a rise to fever >= 2: Fever/FeverEx/FeverEx2 (2/3/4) play RAVE1/2/3,
+# which the AssetControl .cctor fills with the one rave1 clip; FeverFinal (5) plays the InGame_Rave_Entry voice with
+# a member voice card, else RAVE4. A MISS while fever >= 2 plays the InGame_Rave_Miss voice, else RAVEFAIL
+# (0x143C5C4-0x143C780); a MISS below 2, a drop and the run's opening state are silent. SYNK has no voice cards.
+func rave_sound(before:int,after:int,grade:String) -> void:
+	var clip=""
 	if grade=="MISS":
-		game.score=score_rules.settle()
+		if before>=2:clip="ravefail"
+	elif after>before and after>=2:clip="rave4" if after==5 else "rave1"
+	if clip!="":preload("res://scripts/ssrg_skd_audio.gd").play(game,clip)
+func judge_state(grade:String,note:Dictionary) -> void:
+	if grade=="MISS":
+		# scoring-5 (imported songs only): CalcLifeAndFeverState (0x143C0A8) reaches ApplyRaveBonus on a miss only
+		# when CurrentFeverState >= 2 (Fever) at 0x143c5c4 'cmp w8,#2; b.lt 0x143c810'; below that the pending bonus
+		# stays pending until OnEnd (0x1444f1c). SYNK's own charts keep settling on every MISS.
+		if state>=2 or not game.ssrg_imported_run():game.score=score_rules.settle()
 		if game.ssrg_health_disabled:
 			life=100.0
 			select_state(1)
@@ -95,6 +124,10 @@ func _process(delta:float) -> void:
 	if not game.ssrg_playable_run:
 		active=false;return
 	if not game.uses_ssrg_gameplay():return
+	# flow-2: an imported song's OnEnd keeps the top HUD alive for its 3 s wait, so the settled rave bonus
+	# plays PlayRaveComplete (topscore_rave / topscore_rave_added) and HideTopRaveBonus's disappear.
+	if active and game.finishing and game.mode=="play" and game.ssrg_imported_run():
+		skd_hud.advance_rave(delta,score_rules.current_pending_bonus(),score_rules.round_half_up(score_rules.awarded_bonus));return
 	if not active or game.mode!="play" or game.countdown>0 or game.resume_countdown>0 or game.finishing:return
 	event_age+=delta
 	if cards.size()>1:
@@ -114,6 +147,13 @@ func _process(delta:float) -> void:
 		phase_weights[index]=lerpf(float(transition_from[index]),target,blend)
 		beam_color+=profile_color(index)*float(phase_weights[index])
 	weights=[float(phase_weights[2]),float(phase_weights[3]),float(phase_weights[4]),float(phase_weights[5])]
+	bg_weights=weights.duplicate()
+	if game.ssrg_imported_run():
+		var linear=transition_age/DATA.FADE_IN_SECONDS
+		for index in 4:bg_weights[index]=lerpf(float(transition_from[index+2]),1.0 if index+2==state else 0.0,linear)
+		skd_hud.advance(delta,state,target_gauge,life/100.0)
+		skd_hud.advance_rave(delta,score_rules.current_pending_bonus(),score_rules.round_half_up(score_rules.awarded_bonus))
+		skd_hud.advance_collect(delta,collected)
 func special_art(type:int,item:int,beat:float) -> Texture2D:
 	var slot=clampi(int(clampf(beat,0,1)*11.989999771),0,11)
 	var group=""

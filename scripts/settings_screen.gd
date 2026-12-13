@@ -423,7 +423,7 @@ func extras_switch(items: VBoxContainer,key: String,title: String,hint: String,j
     return control
 func build_audio(items: VBoxContainer,headset: VBoxContainer) -> void:
     var hits=Stepper.new(0,100,10,float(game.extras.settings.hit_volume)*100,"%",0)
-    add_control(row(items,"Hit sounds","A soft tick on every hit. 0% turns it off."),hits)
+    add_control(row(items,"Hit sounds","A soft tick on every hit in SYNK's own songs (imported SSRG songs stay silent, as in SKD). 0% turns it off."),hits)
     hits.value_changed.connect(func(v): game.extras.set_setting("hit_volume",v/100))
     extras_switch(items,"vibration","Vibration","A short buzz on PERFECT hits and flicks.")
     var music=Stepper.new(0,100,10,game.menu_music.volume*100,"%",0)

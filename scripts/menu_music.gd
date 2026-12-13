@@ -28,7 +28,9 @@ func wanted() -> bool:
 			# The song list plays song previews, so the theme steps aside there.
 			if game.lobby and game.lobby.browser and game.lobby.browser.is_visible_in_tree(): return false
 			return true
-		"library", "results": return true
+		"library": return true
+		# audio-11: an imported song's SKD result screen plays SKD's own BGM_RESULT (ssrg_skd_audio.gd) instead.
+		"results": return not (game.ssrg_screens != null and bool(game.ssrg_screens.result_info.get("ssrg", false)))
 	return false
 
 func set_volume(value: float) -> void:

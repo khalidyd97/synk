@@ -27,6 +27,7 @@ const RESULT_EDGE=Color(.2,.85,1,.45)
 # Result rows: the judgement bar sprite and the count key it shows.
 const JUDGEMENT_ROWS=[["judge_sperfect","PERFECT"],["judge_perfect","GREAT"],["judge_good","GOOD"],["judge_miss","MISS"]]
 const RANK_BADGES={"SS":"rank_ss","S":"rank_s","A":"rank_a","B":"rank_b","C":"rank_c","D":"rank_d"}
+const SkdAudio=preload("res://scripts/ssrg_skd_audio.gd")
 static func art(name:String) -> Texture2D:return load("res://assets/ssrg_ui/result/"+name+".png")
 var speed_label:Label
 var speed_controls:Array=[]
@@ -163,7 +164,13 @@ func _process(delta:float) -> void:
 	if game.mode!="results":result_info.clear()
 	var source=game.uses_ssrg_gameplay()
 	var pausing=source and game.mode=="paused"
-	pause_icon.visible=source and game.mode=="play" and not game.finishing and not game.stage_intro.running()
+	# flow-4: SKD keeps the pause button on screen under the pause dim (p13.png; OnClickResume only resets its
+	# press colour), so an imported song's button stays visible, but inert, behind the pause popup.
+	var skd_paused=pausing and game.ssrg_imported_run() and game.paused_mode=="play"
+	pause_icon.visible=source and (game.mode=="play" or skd_paused) and not game.finishing and game.stage_intro.stage_visible()
+	# flow-10: an imported song's HUD (pause button included) is on the stage while GameReady fades it in and
+	# during DelayTime; the button only works once the run is going.
+	pause_icon.disabled=game.stage_intro.running() or skd_paused
 	# SYNK mode has its own pause button: a dark glass tile with a coral-to-amber rim.
 	var icon:Texture2D=SYNK_PAUSE if game.synk_mode() else SSRG_PAUSE
 	if pause_icon.texture_normal!=icon:pause_icon.texture_normal=icon
@@ -226,6 +233,13 @@ func show_results(info:Dictionary) -> void:
 	result_backdrop.texture=preload("res://scripts/gaussian_blur.gd").of(picture,48,4.0) if picture else null
 	result_backdrop.modulate=Color(.55,.5,.55)
 	result_root.show()
+	# audio-11: ResultScene.OnOpen (0xFCD17C) starts BGM_RESULT (bgm_result, looped, volume 0.7) and SetStateStarAnim
+	# (0xFCFFC8, as ResultMusicView.StartAnim runs) plays the Result_Clear voice with a member voice card, else
+	# SOUND_RESULTCHEER (SoundFx.Play at 0xFD0284). This screen only ever shows an imported song's result.
+	if info.get("ssrg",false):
+		var skd_audio=SkdAudio.find(self)
+		if skd_audio:skd_audio.start_result_bgm()
+		SkdAudio.play(self,"resultcheer")
 	# Stagger the panels and buttons only; the backdrop and shade stay put.
 	var index=0
 	for child in result_content.get_children():
@@ -235,14 +249,24 @@ func show_results(info:Dictionary) -> void:
 func restore_run() -> void:
 	game.ssrg_playable_run=true;game.ssrg_lane_count=int(result_info.get("ssrg_lane_count",13))
 	game.ssrg_playable_previous_style=str(result_info.get("ssrg_style","gold"));game.highway_style="ssrg"
+# ResultScene.OnRetry (0xFD45A0), OnLobby (0xFD446C) and OnSelectMusic (0xFCEA3C) play SOUND_SELECT (easy) on the
+# press; a retry then reaches SetStateGoToIngame (0xFD3CE0), which plays the Game_Retry voice with a member voice
+# card, else SOUND_START (start, SoundFx.Play at 0xFD3E3C).
+func result_sound(clip:String) -> void:
+	if result_info.get("ssrg",false):SkdAudio.play(self,clip)
 func retry() -> void:
+	result_sound("select");result_sound("start")
 	restore_run();game.start_game(game.last_play_notes,game.auto_play,game.last_section)
 func leave_pause() -> void:
 	# SYNK songs on the SSRG look go back to the SYNK song list.
 	var imported=game.ssrg_playable_run and not game.ssrg_forced_run
 	game.return_home()
 	if imported:game.open_ssrg_playables()
+# The result screen's LOBBY goes straight to the lobby (SKD ResultScene.OnLobby). return_home() only
+# serves the pause menu, so it is not used here.
 func leave_to_lobby() -> void:
-	result_info={};game.ssrg_playables.return_game="";game.return_home()
+	result_sound("select")
+	result_info={};game.ssrg_playables.return_game="";game.set_mode("menu");game.close_ssrg_playables()
 func leave_results() -> void:
+	result_sound("select")
 	result_info={};game.set_mode("menu");game.open_ssrg_playables()

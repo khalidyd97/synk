@@ -67,10 +67,17 @@ func good_window() -> float: return GOOD * scale()
 func on_judged(entry: Dictionary, judgement: String, combo: int) -> void:
 	if judgement == "MISS":return
 	var kind = str(entry.note.kind)
-	play_hit("flick" if kind == "flick" else ("hold" if kind in ["hold", "slide"] else "tap"))
-	if bool(settings.vibration) and not game.auto_play and (judgement == "PERFECT" or kind == "flick"):
+	# SKD plays no sound for a hit note (IngameView.INGAME_SFX has no tap, hold, slide or flick sound),
+	# so imported SSRG songs stay silent here. SYNK's own charts (played on SSRG rules as forced runs)
+	# keep their hit sounds.
+	if not (game.ssrg_playable_run and not game.ssrg_forced_run):
+		play_hit("flick" if kind == "flick" else ("hold" if kind in ["hold", "slide"] else "tap"))
+	# SKD never vibrates during play (no Handheld.Vibrate in its build); SYNK's own charts keep it.
+	if bool(settings.vibration) and not game.auto_play and not game.ssrg_imported_run() and (judgement == "PERFECT" or kind == "flick"):
 		Input.vibrate_handheld(20 if kind == "flick" else 12)
-	if combo in MILESTONES: show_milestone(combo)
+	# SKD has no combo-milestone visual (no combo SFX or flare in IngameView), so imported SSRG songs skip SYNK's
+	# milestone flare (rail_flare also pulses the SSRG fever overlay); SYNK's own charts keep it.
+	if combo in MILESTONES and not game.ssrg_imported_run(): show_milestone(combo)
 
 func play_hit(kind: String) -> void:
 	var volume = float(settings.hit_volume)

@@ -6,6 +6,15 @@ const GLOBAL_AREA=Rect2(-610.6000366,-319.0400085,1221.2000732,444.7200012)
 var tracks: Dictionary={}
 var consumed: Dictionary={}
 var frame_token: Variant=null
+## Imported SSRG songs follow SKD IngameView.UpdateInput exactly; SYNK's own charts on SSRG rules
+## (forced runs) keep the earlier SYNK adaptations. main.prepare_ssrg_input sets this every frame.
+##  - A touch outside TouchTrackArea, or on no lane and no long-note rect, is not parsed: ContainsTrack
+##    returns false and UpdateInputParse is skipped (UpdateInput 0x14426F0-0x1442700; ContainsTrack
+##    0x14421B0-0x14421C8, 0x14424AC-0x14424E0), so the lane it left keeps its state (e.g. HELD).
+##  - Moved/Stationary with no old channel only refreshes a lane that is still HELD (UpdateInputParse
+##    0x1442948-0x1442974); there is no SYNK sustain re-entry.
+##  - Canceled is handled like Ended: the track becomes ENDED (UpdateInputParse 0x144290C-0x1442944).
+var skd_rules:=false
 
 func reset() -> void:
 	tracks.clear();consumed.clear();frame_token=null
@@ -42,13 +51,14 @@ func parse(id:int,touch:Dictionary,channel:int,phase:int) -> void:
 		var tracked=current.get("state",State.IDLE)==State.HELD or (old>=0 and previous.state in [State.BEGAN,State.MOVED,State.HELD])
 		if channel>=0 and tracked:
 			current.state=State.HELD if channel==old else State.MOVED;current.pointer=id
-		elif channel>=0 and touch.get("ssrg_sustain_active",false):
+		elif channel>=0 and not skd_rules and touch.get("ssrg_sustain_active",false):
 			# An already-started chain may recover its still-down finger after
 			# a brief lane/band gap. This is not a fresh tap or long-note head.
 			current.state=State.HELD;current.pointer=id
 	elif phase in [3,4]:
-		if channel>=0 and current.pointer in [id,-999]:current.state=State.IDLE if phase==4 else State.ENDED;current.pointer=-999;current.event_time=touch.get("ssrg_event_time",0.0)
-		if old>=0 and old!=channel and previous.pointer in [id,-999]:previous.state=State.IDLE if phase==4 else State.ENDED;previous.pointer=-999
+		var ended_state=State.IDLE if phase==4 and not skd_rules else State.ENDED
+		if channel>=0 and current.pointer in [id,-999]:current.state=ended_state;current.pointer=-999;current.event_time=touch.get("ssrg_event_time",0.0)
+		if old>=0 and old!=channel and previous.pointer in [id,-999]:previous.state=ended_state;previous.pointer=-999
 		touch.ssrg_channel=channel
 		return
 	# Keep a crossing finger from clearing a channel another touch has just
@@ -68,7 +78,8 @@ func route(pointers:Dictionary,candidates:Array,keys:int,token:Variant) -> void:
 		var raw=raw_channel(point,keys)
 		if not GLOBAL_AREA.has_point(point):
 			touch.ssrg_aim={};touch.ssrg_origin=-1
-			parse(int(id),touch,-1,phase)
+			if skd_rules:touch.ssrg_channel=-1
+			else:parse(int(id),touch,-1,phase)
 			continue
 		var aim:Dictionary=touch.get("ssrg_aim",{})
 		if not aim.is_empty():
@@ -98,6 +109,9 @@ func route(pointers:Dictionary,candidates:Array,keys:int,token:Variant) -> void:
 			aim={}
 		touch.ssrg_origin=raw;touch.ssrg_aim=aim
 		var channel=int(aim.channel) if not aim.is_empty() else raw
+		if skd_rules and not found and raw<0:
+			# ContainsTrack is false: no parse, every track keeps its state.
+			touch.ssrg_channel=channel;continue
 		parse(int(id),touch,channel,phase)
 
 func consume(channel:Variant) -> bool:

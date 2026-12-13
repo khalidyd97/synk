@@ -35,9 +35,17 @@ uniform sampler2D ssrg_fever_2 : source_color, filter_linear, repeat_disable;
 uniform sampler2D ssrg_fever_3 : source_color, filter_linear, repeat_disable;
 uniform vec4 ssrg_fever_weights=vec4(0.0);
 uniform float ssrg_fever_dark=0.0;
+// SKD GaugeSiren (imported SSRG songs at low life): the red fever_bg layer's alpha, 0 when off.
+uniform float ssrg_siren=0.0;
 uniform int concept_style=0;
+// hud-15 (imported SSRG songs): SKD's song background is a static UITexture, so no breathing zoom.
+uniform bool static_photo=false;
+// hud-5 (imported SSRG songs): each fever layer takes its own fever_N_bg.anim alpha (ssrg_fever_pulse)
+// and the linear FeverFx fade weights, composited layer over layer like SKD's separate sprites.
+uniform bool skd_fever_clips=false;
+uniform vec4 ssrg_fever_pulse=vec4(1.0);
 void fragment() {
-	float zoom = 1.06 + 0.03 * sin(animation_time * 0.11);
+	float zoom = static_photo ? 1.0 : 1.06 + 0.03 * sin(animation_time * 0.11);
 	// Cover the screen without stretching; square art sits slightly high, as before.
 	vec2 fit = image_aspect > screen_aspect ? vec2(screen_aspect / image_aspect, 1.0) : vec2(1.0, image_aspect / screen_aspect);
 	float center_y = fit.y < 0.999 ? 0.42 : 0.5;
@@ -90,7 +98,17 @@ void fragment() {
 		// The existing cosine beat clock freezes on pause. Keep a soft glow
 		// between beats; state weights supply the one-second entrance fade.
 		float rave_pulse=mix(0.65,1.0,clamp(glow_beat,0.0,1.0));
-		base=mix(base*(1.0-clamp(ssrg_fever_dark,0.0,1.0)),color,clamp(alpha*rave_pulse,0.0,1.0));
+		vec3 under=base*(1.0-clamp(ssrg_fever_dark,0.0,1.0));
+		// GaugeSiren sits with the darkening (fever_bg z 900), under the fever colour layers (z 0).
+		under=mix(under,vec3(1.0,0.0,0.0),clamp(ssrg_siren,0.0,1.0));
+		base=mix(under,color,clamp(alpha*rave_pulse,0.0,1.0));
+		if(skd_fever_clips){
+			vec4 layer_alpha=clamp(vec4(a.a,b.a,c.a,d.a)*ssrg_fever_weights*ssrg_fever_pulse,0.0,1.0);
+			base=mix(under,a.rgb,layer_alpha.x);
+			base=mix(base,b.rgb,layer_alpha.y);
+			base=mix(base,c.rgb,layer_alpha.z);
+			base=mix(base,d.rgb,layer_alpha.w);
+		}
 	}
 	// Concept skins keep a black stage, except for the layered album art.
 	if(concept_style>0 && !album_art){

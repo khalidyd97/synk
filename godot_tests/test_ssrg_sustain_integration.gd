@@ -50,7 +50,10 @@ func run() -> void:
 	game.song_time=2.1;game.pointer_event(2,point,true,false,false);game.update_game()
 	game.update_game() # Flush the source-style per-frame touch batch.
 	check(not entry.done and int(entry.get("checks_done",0))==1,"Another finger regrabs before next checkpoint deadline")
-	check(game.judgment_counts.PERFECT==2 and game.judgment_counts.GOOD==0,"Generic lift/regrab preserves middle inheritance")
+	# Imported songs follow SKD (judgement-2): the lift sets IsReleasedEvenOnce, which is never cleared,
+	# so the regrabbed node is GOOD instead of inheriting the head's grade. SYNK's own charts keep the
+	# inheritance (see test_ssrg_skd_input_batch).
+	check(game.judgment_counts.PERFECT==1 and game.judgment_counts.GOOD==1,"Imported SKD: lift and regrab makes the regrabbed node GOOD")
 	entry=fixture([1.0])
 	game.song_time=1.3;game.pointer_event(1,point,false,true,false)
 	game.update_game() # Flush the source-style per-frame touch batch.
@@ -61,7 +64,7 @@ func run() -> void:
 	game.update_game() # Flush the source-style per-frame touch batch.
 	check(game.judged==scored and game.judgment_counts.MISS==2,"Expired chain cannot revive or double count")
 	entry=fixture()
-	game.song_time=2.78;game.pointer_event(1,point,false,true,false)
+	game.song_time=2.855;game.pointer_event(1,point,false,true,false)
 	game.update_game() # Flush the source-style per-frame touch batch.
 	check(entry.done and game.judgment_counts.PERFECT==2 and game.judgment_counts.GOOD==0,"Accepted terminal release inherits the earned chain grade")
 	entry=fixture()
@@ -69,13 +72,15 @@ func run() -> void:
 	game.song_time=3.12;game.update_game()
 	check(entry.done and game.judgment_counts.PERFECT==2 and game.judgment_counts.GOOD==0,"On-time release is graded at input time instead of forced GOOD")
 	entry=fixture()
-	game.song_time=2.77;game.pointer_event(1,point,false,true,false)
+	game.song_time=2.845;game.pointer_event(1,point,false,true,false)
 	game.update_game() # Flush the source-style per-frame touch batch.
 	check(not entry.done and game.judgment_counts.GOOD==0,"Too-early terminal release waits for regrab")
 	entry=fixture()
-	game.song_time=2.78;game.pointer_event(1,point,false,true,true)
+	game.song_time=2.855;game.pointer_event(1,point,false,true,true)
 	game.update_game() # Flush the source-style per-frame touch batch.
-	check(not entry.done and game.judgment_counts.GOOD==0,"OS cancellation does not award release GOOD")
+	# Imported songs follow SKD (judgement-6): Canceled is handled like Ended, so a cancel inside the end's
+	# release window completes the chain and inherits its grade. SYNK's own charts keep ignoring it.
+	check(entry.done and game.judgment_counts.PERFECT==2 and game.judgment_counts.GOOD==0,"Imported SKD: OS cancellation in the end window completes like a release")
 	game.ssrg_playable_run=false
 	entry=fixture()
 	game.song_time=1.3;game.pointer_event(1,point,false,true,false)

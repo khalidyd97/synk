@@ -1337,6 +1337,8 @@ func make_circle_cap(parent: Node3D, position_value: Vector3, palette: int, size
 	head.set_meta("recorder_billboard",true)
 	return head
 
+# SKD SpecialType: 0 CollectEvent, 1 Superstar, 2 Bomb, 3 ItemLv1, 4 ItemLv2.
+const SKD_SPECIAL_SCALE = {1: 1.1, 3: 1.2, 4: 1.5}
 # SSRG style: glossy pucks coloured by note type (blue tap, gold hold, pink flick, green slide);
 # tail caps use the small gold end puck. SYNK's own art in assets/ssrg.
 const SSRG_ART=[preload("res://assets/ssrg/hold.png"),preload("res://assets/ssrg/tap.png"),preload("res://assets/ssrg/flick.png"),preload("res://assets/ssrg/slide.png")]
@@ -1646,7 +1648,15 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
 	if recorder_slide: half_width = 116.0*.4*.5*SSRG_UNIT*game.note_size*1.05
-	half_width *= TRAIL_THICKNESS
+	# SKD RenderLongLine (imported SSRG songs): each end is 0.4 x that node's drawn height - 116 at the
+	# head, LongNoteScaleMaximum 72 at every later node - with no extra thickness. So the line tapers from
+	# the head to the next node, then stays at the 72-based width.
+	var skd_line = source_visual and not recording and game.ssrg_imported_run() and not game.synk_stage() and not old_source
+	if not skd_line: half_width *= TRAIL_THICKNESS
+	var first_node_t = duration
+	if skd_line and note.kind=="slide":
+		for point in note.get("path",[]):
+			if float(point.offset)>0.0001: first_node_t=minf(first_node_t,float(point.offset)); break
 	var count = clampi(ceili(duration*96),32,1024)
 	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -1763,7 +1773,11 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				if synk_beam:
 					var along: float=beam_along[anchor]
 					st.set_custom(1,Color(float(layer)*SSRG_UNIT,absf(centers[centers.size()-1].z-[a.z,b.z,b.z,a.z][index]),half_width,clampf(minf(along,beam_length-along)/maxf(lead_length,.0001),0.0,1.0)))
-				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]))
+				var side_scale=1.0
+				if skd_line:
+					var t_here=duration*float(anchor)/float(count)
+					side_scale=lerpf(1.0,72.0/116.0,clampf(t_here/maxf(first_node_t,.0001),0.0,1.0))
+				st.set_uv2(Vector2([a.z,b.z,b.z,a.z][index],[-1.0,-1.0,1.0,1.0][index]*side_scale))
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
 				st.set_custom(3,bend_around[anchor] if straight else Color(0,0,0,0))
@@ -1779,7 +1793,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var solid=game.trail_style=="solid" or source_visual or recorder_slide
 	var trail_material: ShaderMaterial
 	if solid:
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight], func():
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
@@ -1797,6 +1811,8 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			m.set_shader_parameter("enhanced_synk",enhanced_synk_long_visuals())
 			m.set_shader_parameter("ssrg_line_x_scale",ssrg_art_scale()*1.3 if source_visual else 1.0)
 			m.set_shader_parameter("ssrg_ribbon",recorder_slide)
+			# notes-5: SKD's LineCutOut shows each node-to-node segment whole once its near node passes 0.5.
+			m.set_shader_parameter("segment_reveal",skd_line)
 			m.set_shader_parameter("tint",trail_color(palette)); m.set_shader_parameter("ssrg_half_width",half_width); return m)
 	else:
 		var still = note.kind=="hold"
@@ -1931,6 +1947,9 @@ func build_note_node(key: String, note: Dictionary, recording = false) -> void:
 		var mat=own_material(head)
 		mat.set_meta("ssrg_special",int(note.ssrg_special));mat.set_meta("ssrg_item",int(note.get("ssrg_item",0)))
 		mat.set_shader_parameter("artwork",game.ssrg_presentation.special_art(int(note.ssrg_special),int(note.get("ssrg_item",0)),0.0))
+		# SKD draws special notes larger (UpdateNotePosition / RenderNote): Superstar 1.1x, item notes
+		# ItemLv1NoteSize 1.2x and ItemLv2NoteSize 1.5x. Imported SSRG songs only.
+		if game.ssrg_imported_run(): head.scale*=float(SKD_SPECIAL_SCALE.get(int(note.ssrg_special),1.0))
 	if note.has("variant") and not recording: game.variants.decorate(self,node,note)
 	var lines: Array = []
 	if recording: lines = make_alignment_lines(node,note,palette)
@@ -2166,7 +2185,10 @@ func animate_miss_shake(delta: float) -> void:
 			ssrg_shake_x=(1.0 if ssrg_shake_x<0 else -1.0)*20.0*SSRG_UNIT*(miss_shake_remaining/.3)
 			miss_shake_remaining=maxf(0,miss_shake_remaining-delta)
 		else:ssrg_shake_x=0
-		apply_camera(Vector3(-ssrg_shake_x,0,0));return
+		apply_camera(Vector3(-ssrg_shake_x,0,0))
+		# effects-7: imported SSRG songs shake only the gameplay layer, as SKD's MainPanel/objects.
+		if ssrg_theme: ssrg_theme.hold_backgrounds_still(-ssrg_shake_x if game.ssrg_imported_run() else 0.0)
+		return
 	ssrg_shake_x=0
 	if game.mode!="play" or (game.stage_intro and game.stage_intro.running()): miss_shake_remaining=0
 	miss_shake_remaining=maxf(0,miss_shake_remaining-delta)

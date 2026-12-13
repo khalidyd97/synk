@@ -18,26 +18,33 @@ func run():
 	var world=game.field.world;world.apply_camera();world.update_ssrg_warp()
 	var bar=world.ssrg_theme.original_stage.press
 	check(bar.material_override.get_shader_parameter("artwork").resource_path.ends_with("judgment_Main_black_BG3.png"),"Judgment bar uses source slanted artwork")
+	# hud-3 / hud-13: an imported song takes SKD's no-card CardTierColors[0] and has no below-bar halo.
+	var stage=world.ssrg_theme.original_stage;stage.configure(world)
+	check(bar.material_override.get_shader_parameter("base_color").is_equal_approx(Color(.31132078,.31132078,.31132078,.5882353)),"Imported judgment bar takes SKD's no-card tier colour")
+	var bar_glow=stage.press_glow
+	check(not bar_glow.visible,"Imported songs have no SYNK under-bar halo")
+	# SYNK's own charts on SSRG rules keep the gold bar and its halo.
+	game.ssrg_forced_run=true;stage.configure(world)
 	check(bar.material_override.get_shader_parameter("base_color").is_equal_approx(Color8(255,220,65,149)),"Judgment bar stays the exact fixed source gold")
-	var bar_glow=world.ssrg_theme.original_stage.press_glow
 	check(bar_glow.visible and is_equal_approx(bar_glow.mesh.size.x,bar.mesh.size.x) and is_equal_approx(bar_glow.mesh.size.y,32.0*world.SSRG_UNIT),"Judgment glow spans the bar and occupies the recorded 32-unit under-band falloff")
 	check(bar_glow.material_override.shader.resource_path.ends_with("ssrg_judgment_glow.gdshader"),"Judgment glow uses a continuous soft falloff rather than the striped bar artwork")
 	var glow_color:Color=bar_glow.material_override.get_shader_parameter("glow_color")
 	var bar_color:Color=bar.material_override.get_shader_parameter("base_color")
 	check(Vector3(glow_color.r,glow_color.g,glow_color.b).is_equal_approx(Vector3(bar_color.r,bar_color.g,bar_color.b)) and is_equal_approx(glow_color.a,150.0/255.0),"Under-bar halo follows the current judgment-bar RGB")
+	game.ssrg_forced_run=false;stage.configure(world)
 	check(bar.material_override.render_priority>world.ssrg_theme.original_stage.rails[0].material_override.render_priority,"Gold bar draws above the rail's dark road shading")
 	game.song_time=5.0;game.visual_clock_ready=false
 	var point=world.camera.unproject_position(Vector3(0,.035,0))/Vector2(game.field.viewport.size)
-	var tap=SynkChart.note(5.12,6);tap.lane=6.0
+	var tap=SynkChart.note(5.10,6);tap.lane=6.0
 	var hit=entry(tap,"tap");game.live=[hit];game.live_cursor=0
 	game.pointer_event(1,point,true,false,false)
 	game.update_game() # Flush the source-style per-frame touch batch.
-	check(hit.done and game.judgement=="GREAT","Imported tap uses packaged 210ms ordinary-perfect threshold")
+	check(hit.done and game.judgement=="GREAT","Imported tap uses SKD's shipped 110 ms PERFECT threshold")
 	game.pointers.clear();game.ssrg_touch_router.reset();world.clear_hit_effects()
-	tap=SynkChart.note(5.25,6);tap.lane=6.0;hit=entry(tap,"early");game.live=[hit];game.live_cursor=0
+	tap=SynkChart.note(5.19,6);tap.lane=6.0;hit=entry(tap,"early");game.live=[hit];game.live_cursor=0
 	game.pointer_event(1,point,true,false,false)
 	game.update_game() # Flush the source-style per-frame touch batch.
-	check(hit.done and game.judgement=="GOOD","Imported tap accepts the full packaged 300ms good window")
+	check(hit.done and game.judgement=="GOOD","Imported tap accepts SKD's full 200 ms GOOD window")
 	game.pointers.clear();game.ssrg_touch_router.reset();world.clear_hit_effects()
 	hit=entry(tap,"wrong_lane");game.live=[hit];game.live_cursor=0
 	var other=world.camera.unproject_position(Vector3(world.SSRG_STEP*2,.035,0))/Vector2(game.field.viewport.size)

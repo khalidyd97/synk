@@ -37,23 +37,27 @@ func run():
 	var old=fixture(.85);old.key="older"
 	var current=old.duplicate(true);current.note.time=1.0;current.key="current"
 	game.live=[old,current];game.song_time=1.0
-	game.pointer_event(1,point,true,false,false);game.song_time=1.06;game.update_game()
-	assert(current.done and not old.done and not old.started and game.judgment_counts.PERFECT==1 and game.judgment_counts.MISS==0,"Dense taps target the closest beat while the older note keeps its full late window")
-	game.song_time=1.151;game.update_game()
-	assert(old.done and game.judgment_counts.MISS==1,"The unplayed older dense tap misses once its full late window closes")
+	game.pointer_event(1,point,true,false,false);game.song_time=1.04;game.update_game()
+	# Imported songs follow SKD (judgement-3): UpdateViewNotes walks the notes in chart order and the first
+	# one with rate > 0 takes the press, even when a later note is closer. This replaces the earlier
+	# nearest-note check for imported runs; SYNK's own charts keep the nearest note
+	# (see test_ssrg_skd_input_batch).
+	assert(old.done and not current.started and game.judgment_counts.GOOD==1 and game.judgment_counts.PERFECT==0 and game.judgment_counts.MISS==0,"Imported SKD: dense taps go to the first note in chart order")
+	game.song_time=1.2;game.update_game()
+	assert(current.done and game.judgment_counts.MISS==1,"Imported SKD: the later dense tap misses once its own window closes")
 	entry=fixture();game.ssrg_touch_sync_ms=50;game.song_time=1.05
 	game.pointer_event(1,point,true,false,false);game.update_game()
 	assert(entry.done and game.judgement=="PERFECT" and is_zero_approx(entry.timing_error),"Positive SSRG touch sync compensates a late gameplay-clock sample without widening windows")
-	# A frame runs after the old 30 ms boundary but before the delayed touch arrives.
+	# A frame runs after the note's beat but before the delayed on-time touch arrives.
 	entry=fixture();game.song_time=1.04;game.update_game()
 	assert(not entry.done,"An on-time press still in transit is not auto-missed before it arrives")
 	game.song_time=1.05;game.pointer_event(1,point,true,false,false);game.update_game()
 	assert(entry.done and game.judgement=="PERFECT" and game.judgment_counts.MISS==0,"The delayed on-time press is judged, not missed")
 	# A press can be delivered late while its calibrated timestamp remains within
-	# SKD's 300 ms grade window. Auto-miss must wait for that event too.
-	entry=fixture();game.song_time=1.34;game.pointer_event(1,point,true,false,false);game.update_game()
+	# SKD's 200 ms grade window. Auto-miss must wait for that event too.
+	entry=fixture();game.song_time=1.24;game.pointer_event(1,point,true,false,false);game.update_game()
 	assert(entry.done and game.judgement=="GOOD" and game.judgment_counts.MISS==0,"A queued calibrated press inside the full late window is judged")
-	entry=fixture();game.song_time=1.351;game.update_game()
+	entry=fixture();game.song_time=1.251;game.update_game()
 	assert(entry.done and game.judgment_counts.MISS==1,"The full calibrated late window still closes")
 	game.ssrg_touch_sync_ms=0
 	game.visual_song_time=8.0;game.visual_clock_target=8.0;game.visual_clock_ready=true

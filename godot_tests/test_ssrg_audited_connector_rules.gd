@@ -20,11 +20,11 @@ func run():
 	await process_frame;await process_frame;freeze(game)
 	game.ssrg_playable_run=true;game.ssrg_lane_count=13;game.auto_play=false;game.set_mode("play");game.countdown=0;game.resume_grace=0
 	game.field.sync_projection_style();game.field.world.apply_camera()
-	var entry=fixture(.85)
+	var entry=fixture(.9)
 	assert(game.judgement=="GREAT")
 	game.song_time=1.81;game.update_game()
 	assert(int(entry.get("checks_done",0))==1 and game.judgment_counts.GREAT==2,"Early continuation inherits head grade")
-	game.song_time=2.71;game.update_game()
+	game.song_time=2.81;game.update_game()
 	assert(entry.done and game.judgment_counts.GREAT==3 and game.judgment_counts.GOOD==0,"Tail inherits prior grade despite low raw eligibility rate")
 	assert(is_equal_approx(entry.sustain_rate,.5),"Prior chain rate is preserved through tail")
 	entry=fixture(1.0)

@@ -30,15 +30,66 @@ func run() -> void:
 	check(is_equal_approx(finger.call(world.note_x(8)+step*.7),world.note_x(9)),"Past halfway, the flash moves to the next lane")
 	check(is_equal_approx(finger.call(world.note_x(12)+step*4.0),world.note_x(12)),"A finger beyond lane 13 leaves the flash on lane 13")
 	check(is_equal_approx(finger.call(world.note_x(0)-step*4.0),world.note_x(0)),"A finger beyond lane 1 leaves the flash on lane 1")
-	# It glides from lane to lane, passing every connector on the way, instead of jumping.
+	# Imported SSRG songs follow SKD's coolbomb rules (ssrg_highway.gd skd_channel_hits): one flash per
+	# lane, on the lane under the finger with no glide and no extra flashes on crossed lanes, a held note
+	# rewinding its lane's flash at 0.1 s, Effect_A's own cyan and SKD's fixed size.
+	game.hit_color="";game.hit_size=1.0
+	effect.clear_hits()
+	game.pointers={7:{"world":Vector3(world.note_x(0),.035,0),"ssrg_identity":41}}
+	effect.spawn(0,"hold",entry,7)
+	for i in 30:effect._process(1.0/60.0)
+	game.pointers[7].world.x=world.note_x(6)
+	effect._process(1.0/60.0)
+	var held_hits=effect.hits.filter(func(hit):return not hit.sustain_entry.is_empty())
+	check(held_hits.size()==1 and is_equal_approx(held_hits[0].node.position.x,world.note_x(6)),"Imported: the held flash is on the finger's lane at once, with no glide")
+	check(effect.hits.size()==2 and effect.hits.all(func(hit):return int(hit.channel) in [0,6]),"Imported: crossing lanes 2-6 adds no flashes on them; the old lane's flash plays out (got %d)" % effect.hits.size())
+	for i in 30:effect._process(1.0/60.0)
+	check(effect.hits.size()==1 and is_equal_approx(effect.hits[0].node.position.x,world.note_x(6)),"Imported: the left lane's flash finishes and the held one stays put")
+	effect.clear_hits()
+	game.pointers={7:{"world":Vector3(world.note_x(6),.035,0),"ssrg_identity":41}}
+	effect.spawn(6,"hold",entry,7)
+	var rewound=false
+	for i in 12:
+		effect._process(1.0/60.0)
+		if float(effect.hits[0].age)<1.0/60.0:rewound=true
+	check(effect.hits.size()==1 and rewound and float(effect.hits[0].age)<=effect.HOLD_RETRIGGER+.0001,"Imported: a held note rewinds its lane's flash once past 0.1 s")
+	check(is_equal_approx(effect.HOLD_RETRIGGER,.1),"Imported: the rewind point is .3 of the 0.333 s NoteCoolbomb run")
+	effect.clear_hits();game.pointers={}
+	effect.spawn(3,"tap",{},-999);effect.spawn(3,"tap",{},-999);effect.spawn(4,"tap",{},-999)
+	check(effect.hits.size()==2,"Imported: one flash per lane; a second hit rewinds that lane's flash")
+	effect.clear_hits();game.hit_size=2.0
+	effect.spawn(3,"hold",{},-999)
+	var skd_flash:Dictionary=effect.hits[0]
+	check(skd_flash.frames==effect.imported_frames and skd_flash.material.get_shader_parameter("tint")==Color.WHITE and not skd_flash.material.get_shader_parameter("recolor"),"Imported: a hold flash is Effect_A in its own cyan")
+	check(skd_flash.node.scale.is_equal_approx(Vector3.ONE),"Imported: flashes keep SKD's fixed size whatever the Hit effects size")
+	game.hit_size=1.0
+	# A slide that ends early: SKD leaves its flash where it is (no finishing glide to the last connector).
+	effect.clear_hits()
+	var early=SynkChart.note(0,2,"slide");early.duration=.05;early.end_lane=9;early.ssrg_path=true
+	early.path=[{"offset":0.0,"lane":2.0},{"offset":.05,"lane":9.0}]
+	var early_entry={"done":false,"note":early,"key":"q","pointer":-999}
+	game.song_time=0.0;game.visual_song_time=0.0
+	effect.spawn(2,"slide",early_entry,-999);effect._process(1.0/60.0)
+	game.song_time=.06;game.visual_song_time=.06;early_entry.done=true
+	var ends_at=float(effect.hits[0].node.position.x)
+	for i in 5:effect._process(1.0/60.0)
+	check(effect.hits.size()==1 and is_equal_approx(effect.hits[0].node.position.x,ends_at) and is_equal_approx(ends_at,world.note_x(2)),"Imported: an ended slide's flash plays out where it is")
+	effect.clear_hits();game.song_time=0.0;game.visual_song_time=0.0
+	# SYNK's own charts on SSRG rules (forced runs) keep SYNK's gliding, chained flashes.
+	game.ssrg_forced_run=true
+	check(not game.ssrg_imported_run() and game.uses_ssrg_gameplay() and not effect.skd_channel_hits(),"A forced run is SSRG gameplay but not an imported song")
+	game.pointers={7:{"world":Vector3(world.note_x(6),.035,0),"ssrg_identity":41}}
+	effect.spawn(6,"hold",entry,7)
+	check(is_equal_approx(finger.call(world.note_x(0)-step*4.0),world.note_x(0)),"Forced: a finger beyond lane 1 leaves the flash on lane 1")
+	# Forced: it glides from lane to lane, passing every connector on the way, instead of jumping.
 	game.pointers={7:{"world":Vector3(world.note_x(6),.035,0),"ssrg_identity":41}}
 	effect._process(1.0/60.0)
 	var before=float(effect.hits[0].node.position.x)
-	check(before<world.note_x(0)+step*2.0 and before>world.note_x(0),"One frame moves the flash part of the way, not all of it")
+	check(before<world.note_x(0)+step*2.0 and before>world.note_x(0),"Forced: one frame moves the flash part of the way, not all of it")
 	var passed:={}
 	for i in 40:
 		effect._process(1.0/60.0);passed[roundi((float(effect.hits[0].node.position.x)-world.note_x(0))/step)]=true
-	check(is_equal_approx(effect.hits[0].node.position.x,world.note_x(6)) and [1,2,3,4,5,6].all(func(lane):return passed.has(lane)),"The glide passes every lane on the way and rests on the target")
+	check(is_equal_approx(effect.hits[0].node.position.x,world.note_x(6)) and [1,2,3,4,5,6].all(func(lane):return passed.has(lane)),"Forced: the glide passes every lane on the way and rests on the target")
 	# A slide too quick to follow: when it ends, the flash still finishes on the last connector.
 	effect.clear_hits()
 	var quick=SynkChart.note(0,2,"slide");quick.duration=.05;quick.end_lane=9;quick.ssrg_path=true
@@ -48,19 +99,24 @@ func run() -> void:
 	effect.spawn(2,"slide",quick_entry,-999);effect._process(1.0/60.0)
 	game.song_time=.06;game.visual_song_time=.06;quick_entry.done=true
 	effect._process(1.0/60.0)
-	check(effect.hits.size()==1 and effect.hits[0].node.position.x<world.note_x(9)-step,"The quick slide ends before the flash has arrived")
+	check(effect.hits.size()==1 and effect.hits[0].node.position.x<world.note_x(9)-step,"Forced: the quick slide ends before the flash has arrived")
 	var seconds=0.0
 	while effect.hits.size()==1 and not is_equal_approx(effect.hits[0].node.position.x,world.note_x(9)) and seconds<1.0:
 		effect._process(1.0/60.0);seconds+=1.0/60.0
-	check(effect.hits.size()==1 and is_equal_approx(effect.hits[0].node.position.x,world.note_x(9)) and seconds<=effect.GLIDE_AFTER+.02,"It reaches the last connector within the brief glide (%.2f s)" % seconds)
+	check(effect.hits.size()==1 and is_equal_approx(effect.hits[0].node.position.x,world.note_x(9)) and seconds<=effect.GLIDE_AFTER+.02,"Forced: it reaches the last connector within the brief glide (%.2f s)" % seconds)
 	for i in 60:effect._process(1.0/60.0)
-	check(effect.hits.is_empty(),"Then the flash plays out and goes")
+	check(effect.hits.is_empty(),"Forced: then the flash plays out and goes")
 	var missed=quick_entry.duplicate();missed.done=false;missed.erase("ssrg_effect_until")
 	effect.spawn(2,"slide",missed,-999);effect._process(1.0/60.0)
 	missed.done=true;missed["missed_at"]=.06;effect._process(1.0/60.0)
 	var stopped=float(effect.hits[0].node.position.x)
 	for i in 5:effect._process(1.0/60.0)
-	check(is_equal_approx(effect.hits[0].node.position.x,stopped),"A missed slide does not glide on")
+	check(is_equal_approx(effect.hits[0].node.position.x,stopped),"Forced: a missed slide does not glide on")
+	effect.clear_hits();game.hit_size=2.0
+	effect.spawn(3,"hold",{},-999)
+	check(effect.hits[0].node.scale.is_equal_approx(Vector3.ONE*2.0) and effect.hits[0].material.get_shader_parameter("recolor"),"Forced: flashes keep the Hit effects size and the note colours")
+	game.hit_size=1.0;effect.clear_hits()
+	game.ssrg_forced_run=false
 	effect.clear_hits();game.song_time=0.0;game.visual_song_time=0.0
 	for lane in 13:
 		check(is_equal_approx(effect.lane_flash_x(world.note_x(lane)),world.note_x(lane)),"Lane %d is a flash position" % (lane+1))

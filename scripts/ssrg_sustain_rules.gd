@@ -27,10 +27,13 @@ static func action(now: float, node_time: float, is_end: bool, state: int, chain
 	if state==TrackState.LOST and not released_chain:return "hit"
 	return "wait"
 
-static func node_grade(_error: float, _is_end: bool, previous_grade: String, _released: bool = false, previously_interrupted: bool = false) -> String:
+static func node_grade(_error: float, _is_end: bool, previous_grade: String, released: bool = false, previously_interrupted: bool = false) -> String:
 	# Source IsLongMiddle means Long2, including the terminal continuation.
 	# Final enum inheritance also overrides a release's provisional rate .1.
-	if previously_interrupted:return "GOOD"
+	# SKD UpdateNoteJudgement tests the ENDED (release) state at 0x14434B8 before IsReleasedEvenOnce
+	# (0x14434E0-0x14434FC), so a release judged at the end still inherits LongPrev.Judge; any other
+	# node after an earlier release is forced to GOOD at rate 0.1 (0x14435AC-0x14435BC).
+	if previously_interrupted and not released:return "GOOD"
 	return previous_grade if previous_grade in ["PERFECT","GREAT","GOOD"] else "GOOD"
 
 static func node_rate(previous_rate:float, released:bool=false, previously_interrupted:bool=false) -> float:

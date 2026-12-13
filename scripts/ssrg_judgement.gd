@@ -7,6 +7,7 @@ const POP_TIME = .14
 const SOURCE_CURVES = preload("res://scripts/ssrg_runtime_curves.gd")
 const SOURCE_HUD = preload("res://scripts/ssrg_hud_source_data.gd")
 var combo_back:Control
+var word_front:Control
 var game: Control
 var word: Label
 var count: Label
@@ -89,27 +90,41 @@ func _draw() -> void:
 	if not visible: return
 	if game.synk_mode():
 		draw_synk(); return
-	var unit = minf(size.x / 1280.0, size.y / 720.0)
-	var source_scale=SOURCE_CURVES.judgement_scale(since_hit,word.text=="MISS")
-	var source_offset=SOURCE_CURVES.judgement_offset(since_hit,word.text=="MISS")*unit
 	var art: Texture2D=grade_art(displayed_grade)
 	if art and displayed_grade=="PERFECT":
 		var rect=super_word_rect()
 		# Keep the complete word readable; never overlay the differently shaped
 		# effects-atlas PERFECT or darken it with the reconstructed colour loop.
-		var shadow=rect;shadow.position.y+=maxf(1.0,rect.size.y/27.0)
-		draw_texture_rect(art,shadow,false,Color(0,0,0,word.modulate.a*.65))
-		draw_texture_rect(art,rect,false,Color(1,1,1,word.modulate.a))
+		# (Imported SSRG songs instead take SKD's colour loop and additive copy: super_word_tint, word_front.)
+		if not game.ssrg_imported_run():
+			var shadow=rect;shadow.position.y+=maxf(1.0,rect.size.y/27.0)
+			draw_texture_rect(art,shadow,false,Color(0,0,0,word.modulate.a*.65))
+		draw_texture_rect(art,rect,false,super_word_tint())
 	elif art:
-		var source_dimensions=Vector2(192,70) if displayed_grade=="MISS" else Vector2(art.get_width(),54)
-		var dimensions = source_dimensions*(44.0/54.0)*unit*source_scale
-		# Keep the user's accepted central layout; use source relative miss placement.
-		var center=Vector2(size.x*.5,size.y*.40)
-		if displayed_grade=="MISS": center.y+=65.0*(44.0/54.0)*unit
-		var top_left=center+source_offset-dimensions*.5
-		draw_texture_rect(art, Rect2(top_left, dimensions), false, Color(1,1,1,word.modulate.a))
+		draw_texture_rect(art,word_rect(),false,Color(1,1,1,word.modulate.a))
 	if not SOURCE_CURVES.combo_visible(since_hit,game.combo): return
 	draw_source_combo(self,false)
+
+# effects-1 (imported SSRG songs): SKD jud_super/trans loops JudgementSuperPerfect (WrapMode 2, stepped
+# keys) into UISpriteColor &2967, whose Widget is this word: grey .794, red, grey, green, grey, blue, grey
+# every 1/6 s. SYNK's own charts keep the plain white word.
+func super_word_tint() -> Color:
+	if game.ssrg_imported_run(): return Color(SOURCE_CURVES.super_color(since_hit),word.modulate.a)
+	return Color(1,1,1,word.modulate.a)
+
+# The PERFECT / GOOD / MISS word: SKD's placement on imported SSRG songs (effects-3), otherwise the
+# user's accepted central layout with source-relative miss placement.
+func word_rect() -> Rect2:
+	if game.ssrg_imported_run(): return skd_word_rect()
+	var art: Texture2D=grade_art(displayed_grade)
+	var unit = minf(size.x / 1280.0, size.y / 720.0)
+	var source_scale=SOURCE_CURVES.judgement_scale(since_hit,word.text=="MISS")
+	var source_offset=SOURCE_CURVES.judgement_offset(since_hit,word.text=="MISS")*unit
+	var source_dimensions=Vector2(192,70) if displayed_grade=="MISS" else Vector2(art.get_width(),54)
+	var dimensions = source_dimensions*(44.0/54.0)*unit*source_scale
+	var center=Vector2(size.x*.5,size.y*.40)
+	if displayed_grade=="MISS": center.y+=65.0*(44.0/54.0)*unit
+	return Rect2(center+source_offset-dimensions*.5, dimensions)
 
 func super_word_rect() -> Rect2:
 	var unit=game.size.y/game.field.world.ssrg_canvas_height()
@@ -117,6 +132,30 @@ func super_word_rect() -> Rect2:
 	var scale_now=Vector2(sampled.x,sampled.y)
 	var dimensions=Vector2(272,54)*unit*scale_now
 	return Rect2(Vector2(size.x*.5,size.y*.5-60*unit)-dimensions*.5,dimensions)
+
+# effects-3 (imported SSRG songs): SKD IngameScene judgement subtree, on the same stage-canvas unit as
+# S.PERFECT. jud_perfect / jud_good sit at UI y=+60 with their sprites at the widget sizes Text_perpect
+# 272x54 and Text_good 180x54. jud_miss sits at y=+45, and its Text_miss widget (192x70) is a child of
+# the JudgementBreak-animated 'trans' at local y=-50, so trans scales that offset as well as the word.
+const SKD_WORD_SIZES={"GREAT":Vector2(272,54),"GOOD":Vector2(180,54),"MISS":Vector2(192,70)}
+func skd_word_rect() -> Rect2:
+	var unit=game.size.y/game.field.world.ssrg_canvas_height()
+	var miss=displayed_grade=="MISS"
+	var scale_now=SOURCE_CURVES.judgement_scale(since_hit,miss)
+	var trans:Vector3=SOURCE_CURVES.sample("JudgementBreak","position","trans","",since_hit,Vector3.ZERO) if miss else Vector3.ZERO
+	var ui_centre=Vector2(trans.x,45.0+trans.y-50.0*scale_now.y) if miss else Vector2(0,60)
+	var dimensions=SKD_WORD_SIZES.get(displayed_grade,Vector2(272,54))*scale_now*unit
+	return Rect2(Vector2(size.x*.5+ui_centre.x*unit,size.y*.5-ui_centre.y*unit)-dimensions*.5,dimensions)
+
+# effects-2 (imported SSRG songs): jud_super/trans/sprite_ (GO 786) is a same-shape Text_perpect_super
+# copy at z -7000, in front of the word, on the additive 'Unlit/Transparent SrcAlpha One' material, tinted
+# (.361,.361,.361,.361). It is not in UISpriteColor &2967's widgets, so it never takes the colour loop.
+func super_front_shown() -> bool:
+	return visible and not game.synk_mode() and game.ssrg_imported_run() and displayed_grade=="PERFECT"
+func draw_super_front() -> void:
+	if not super_front_shown():return
+	var tint=SOURCE_HUD.SUPER_BACK_TINT
+	word_front.draw_texture_rect(perfect_art,super_word_rect(),false,Color(tint,tint.a*word.modulate.a))
 
 func combo_rects() -> Array[Rect2]:
 	var result:Array[Rect2]=[]
@@ -132,13 +171,21 @@ func combo_rects() -> Array[Rect2]:
 		result.append(Rect2(center+offset-dimensions*.5,dimensions))
 	return result
 
+func combo_tint(back:bool) -> Color:
+	var tint=SOURCE_HUD.SUPER_BACK_TINT if back else (SOURCE_HUD.SUPER_TINT if displayed_grade=="PERFECT" else Color.WHITE)
+	# effects-1 (imported SSRG songs): the four front combo_super digits are UISpriteColor &2967's
+	# AdditionalWidgets, so they wear the same JudgementSuperPerfect colour as the word. The additive
+	# back digits (combo_super/sprite_) are not, and keep their constant tint.
+	if not back and displayed_grade=="PERFECT" and game.ssrg_imported_run():tint=Color(SOURCE_CURVES.super_color(since_hit),tint.a)
+	if displayed_grade!="PERFECT":tint.a*=SOURCE_CURVES.word_alpha(since_hit)
+	return tint
+
 func draw_source_combo(target:CanvasItem,back:bool) -> void:
 	if game.synk_mode():return
 	if not visible or not SOURCE_CURVES.combo_visible(since_hit,game.combo):return
 	if back and displayed_grade!="PERFECT":return
 	var fonts=SOURCE_HUD.SUPER_BACK if back else (SOURCE_HUD.SUPER if displayed_grade=="PERFECT" else (SOURCE_HUD.GOOD if displayed_grade=="GOOD" else SOURCE_HUD.PERFECT))
-	var tint=SOURCE_HUD.SUPER_BACK_TINT if back else (SOURCE_HUD.SUPER_TINT if displayed_grade=="PERFECT" else Color.WHITE)
-	if displayed_grade!="PERFECT":tint.a*=SOURCE_CURVES.word_alpha(since_hit)
+	var tint=combo_tint(back)
 	var value=str(game.combo)
 	var rects=combo_rects()
 	for i in value.length():target.draw_texture_rect(fonts[int(value[i])],rects[i],false,tint)
@@ -154,6 +201,10 @@ func _ready() -> void:
 	combo_back.show_behind_parent=true
 	var additive=CanvasItemMaterial.new();additive.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD;combo_back.material=additive
 	combo_back.draw.connect(func():draw_source_combo(combo_back,true))
+	word_front=Control.new();add_child(word_front);word_front.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	word_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var front_additive=CanvasItemMaterial.new();front_additive.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD;word_front.material=front_additive
+	word_front.draw.connect(draw_super_front)
 
 func grade_art(grade: String) -> Texture2D:
 	match grade:
@@ -209,4 +260,5 @@ func _process(delta: float) -> void:
 	# Native EndRender auto-hides the word and its combo after the source clip.
 	word.modulate.a = (1.0 if since_hit<SOURCE_CURVES.SUCCESS_LIFETIME_SECONDS else 0.0) if displayed_grade=="PERFECT" else SOURCE_CURVES.word_alpha(since_hit,displayed_grade=="MISS")
 	combo_back.queue_redraw()
+	word_front.queue_redraw()
 	queue_redraw()

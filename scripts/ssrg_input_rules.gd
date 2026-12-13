@@ -1,14 +1,25 @@
 extends RefCounted
-## Packaged SSRG defaults recovered from ARM64 and level10 scene data.
-## The shipped game can override these through remote ConfigControl values.
+## SKD's judgement as shipped: ApplyJudgeTimming (called from Load) replaces the binary's fallback
+## constants (head/end 0.3, middle 0.2, rates 1e-5/0.3/0.7) with GameConfig 15005-15010
+## (gamedata gcd.json): all three windows 0.2 s, GOOD/PERFECT/S-PERFECT at rate 0.0001/0.45/0.65.
+## So a tap is S-PERFECT within 70 ms, PERFECT within 110 ms, GOOD under 200 ms, MISS at +200 ms.
 ## Use only for SSRG playable imports; recorder and normal charts keep their rules.
 
-const HEAD_WINDOW = 0.3
-const MIDDLE_WINDOW = 0.2
-const END_WINDOW = 0.3
-const GOOD_RATE = 0.00001
-const PERFECT_RATE = 0.3
-const SUPER_PERFECT_RATE = 0.7
+## SYNK's own charts on SSRG rules keep the binary's fallback values (use_skd_config(false)).
+static var HEAD_WINDOW = 0.2
+static var MIDDLE_WINDOW = 0.2
+static var END_WINDOW = 0.2
+static var GOOD_RATE = 0.0001
+static var PERFECT_RATE = 0.45
+static var SUPER_PERFECT_RATE = 0.65
+
+static func use_skd_config(skd: bool) -> void:
+	HEAD_WINDOW = 0.2 if skd else 0.3
+	MIDDLE_WINDOW = 0.2
+	END_WINDOW = 0.2 if skd else 0.3
+	GOOD_RATE = 0.0001 if skd else 0.00001
+	PERFECT_RATE = 0.45 if skd else 0.3
+	SUPER_PERFECT_RATE = 0.65 if skd else 0.7
 const CHANNEL_STEP = 62.7139231364
 const TOUCH_Y_MIN = -449.0
 const TOUCH_Y_MAX = 1.0
@@ -35,7 +46,8 @@ static func good_window(middle: bool = false) -> float:
 	return (MIDDLE_WINDOW if middle else HEAD_WINDOW)*(1.0-GOOD_RATE)
 
 static func early_release_window() -> float:
-	# UpdateNoteJudgement 0x258A948 accepts an End state within .75*front-end.
+	# SKD ApplyJudgeTimming / long-end check (0x14433D4-0x14433EC): an early lift counts within
+	# 0.75 x the end window (0.15 s).
 	return END_WINDOW*0.75
 
 static func channel_center(channel: float) -> float:

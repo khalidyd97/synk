@@ -2,6 +2,42 @@ extends Node3D
 var receptors: Array = []
 var press: MeshInstance3D
 var press_glow: MeshInstance3D
+var hold_blink: MeshInstance3D
+# notes-3 (imported SSRG songs): IngameRenderer.RenderNoteGuide (0xF56A08, f56b08-f56b44) calls Note.get_IsSpecial
+# (0x2454E0C: SpecialType != Max, so collect, superstar, bomb and item notes) and sets GuideSpecialSprite (+0x2B0,
+# 'gem_guide 01') instead of GuideSprite (+0x2A8, 'note_guide 01') on the same 212x116 guide widget, same place and
+# alpha. The art is ingame_1_object's 'gem_guide 01' rect (866,1932,212,116). SYNK's own charts keep one guide.
+const GEM_GUIDE=preload("res://assets/ssrg/imported/gem_guide_original.png")
+var guide_art:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
+# Seconds into TargetBarAlpha; below 0 the blink is hidden.
+var hold_blink_age=-1.0
+# SKD SetCardTierColor(frontTier) indexes CardTierColorsEff[frontTier+1]. SetCardInfo (0x1441AB0) passes
+# the front card's tier, or -1 with no card (1441b50), so a song played without a card - as every imported
+# song is - gets index 0: (.5377,.5377,.5377). f59444-f59490 keep the widget's own alpha (the clip's).
+const HOLD_BLINK_TINT=Color(.5377358198165894,.5377358198165894,.5377358198165894,1)
+# hud-3 (imported SSRG songs): the rest of SetCardTierColor (0xF592C4) at that same no-card index 0, from
+# IngameRenderer's CardTierColors* arrays (IngameScene.unity:56340-56374). BottomBar takes CardTierColors
+# (f593d0), TrackGlowL/R CardTierColorsGlow (f59408/f59430) and SideEffs the Eff RGB under their animated
+# alpha. Sides (CardTierColorsDark, f59494) are not built: see build_tier_pieces. CardBottomGold (bottom_gold) is only on for index 4 (f5959c-f595a8),
+# so it is never built here.
+const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)
+const TIER_GLOW_COLOR=Color(.5188679,.5188679,.5188679,.03529412)
+const TIER_EFF_COLOR=HOLD_BLINK_TINT
+# hud-2: SideBallSprNames[0] = 'Main_side light_EM' (ingame_6_eff_sa_one, additive).
+const SIDE_BALL_ART=preload("res://assets/ssrg/imported/presentation/Main_side_light_EM.png")
+# Side2dSetting (Perspective2dSettings 3168): TopPos (0,282), TopToBottom (-529.9617,-492)/(529.9617,-492),
+# Acceleration 2. ToAcceleration(y01)=pow(y01,Acceleration) (0x2468360); SampleTopToBottom(i,a)=TopPos+TopToBottom[i]*a.
+const SIDE_TOP=Vector2(0,282)
+const SIDE_TO_BOTTOM=[Vector2(-529.9617,-492),Vector2(529.9617,-492)]
+const SIDE_ACCELERATION=2.0
+const SIDE_BALL_SECONDS=[10.0,15.0] # IngameRenderer.SideBallAnimTime_L / _R
+const SIDE_BALL_OFFSET=[Vector2(23,-.5),Vector2(0,-.5)] # side_ball_l / side_ball_r inside their *_trans
+var track_glows:Array=[]
+var side_effs:Array=[]
+var side_balls:Array=[]
+var side_ball_start=0.0
+var tier_stage_applied=false
+const SOURCE_CURVES=preload("res://scripts/ssrg_runtime_curves.gd")
 var judgment_scan: MeshInstance3D
 var rails: Array = []
 var rail_overlays: Array = []
@@ -86,6 +122,15 @@ func _init() -> void :
 	mat.set_shader_parameter("artwork",preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png"))
 	mat.set_shader_parameter("base_color",Color8(255,220,65,149)); mat.render_priority=-7
 	press.material_override=mat; add_child(press)
+	# effects-4 / hud-4 (imported SSRG songs only): SKD's bottom_eff over the band, shown and blinked
+	# while a long note is held (update_hold_blink). It shares the band's plane.
+	hold_blink=MeshInstance3D.new();hold_blink.name="JudgmentBarHoldBlink";hold_blink.mesh=plane
+	hold_blink.position=press.position+Vector3(0,.001,0)
+	hold_blink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var blink_mat=ShaderMaterial.new();blink_mat.shader=preload("res://scripts/ssrg_bar_hold_blink.gdshader")
+	blink_mat.set_shader_parameter("artwork",preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png"))
+	blink_mat.set_shader_parameter("tint",HOLD_BLINK_TINT);blink_mat.render_priority=-6
+	hold_blink.material_override=blink_mat;hold_blink.visible=false;add_child(hold_blink)
 	# The recording shows a continuous same-colour halo immediately below the
 	# 130-unit judgment band. It is separate from the textured band face.
 	press_glow=MeshInstance3D.new(); var glow_plane=PlaneMesh.new()
@@ -107,6 +152,7 @@ func _init() -> void :
 	var scan_mat=ShaderMaterial.new();scan_mat.shader=preload("res://scripts/ssrg_judgment_scan.gdshader")
 	scan_mat.render_priority=4;scan_mat.set_shader_parameter("color",Color8(255,220,65))
 	judgment_scan.material_override=scan_mat;add_child(judgment_scan)
+	build_tier_pieces(UNIT)
 	for lane in 13:
 		var ring = MeshInstance3D.new(); var disc = QuadMesh.new();disc.size = Vector2(212.0, 116.0)*9.75/512.0   # SSRG guide sprite size
 		ring.mesh = disc
@@ -199,7 +245,9 @@ const BAND_TOP = .5 + 185.0/640.0
 const BAND_BOTTOM = .5 + 315.0/640.0
 func update(world: Node3D) -> void :
 	if not visible: return
+	if skd_tier_stage(world)!=tier_stage_applied: configure(world)
 	update_entrance(world)
+	update_side(world)
 	if world.game.old_ssrg_ui():
 		var presentation=world.game.ssrg_presentation
 		var rave_color:Color=presentation.beam_color if presentation and presentation.active else Color8(255,67,88)
@@ -245,7 +293,8 @@ func update(world: Node3D) -> void :
 		if p < .3 or p > 1.0: continue
 		var slot = clampi(roundi(lane / float(SynkChart.MAX_LANE) * (game.gameplay_lane_count()-1)), 0, game.gameplay_lane_count()-1)
 		if targets.has(slot) and targets[slot].at <= at: continue
-		targets[slot] = {"at": at, "lane": lane, "progress": clampf(2.0*(minf(p,.8)-.3),0.0,1.0)}
+		targets[slot] = {"at": at, "lane": lane, "progress": clampf(2.0*(minf(p,.8)-.3),0.0,1.0), "special": note.has("ssrg_special")}
+	var gem_guides=game.ssrg_imported_run() and guide_art==preload("res://assets/ssrg/imported/guide_original.png")
 	for slot in targets:
 		var target: Dictionary = targets[slot]
 		var receptor: MeshInstance3D = receptors[slot]
@@ -254,6 +303,9 @@ func update(world: Node3D) -> void :
 		# The lane markers grow and shrink with the notes (Note size), so notes still land in them.
 		receptor.scale = Vector3.ONE*world.ssrg_art_scale()
 		receptor.material_override.set_shader_parameter("progress", target.progress)
+		var art:Texture2D=GEM_GUIDE if gem_guides and target.special else guide_art
+		if receptor.get_meta("guide_art",null)!=art:
+			receptor.material_override.set_shader_parameter("artwork",art);receptor.set_meta("guide_art",art)
 		receptor.show()
 
 func clear_touch_feedback() -> void:
@@ -296,7 +348,10 @@ func update_entrance(world: Node3D) -> void:
 	var floor_in=1.0
 	var scan_progress=1.0
 	var scan_strength=0.0
-	if intro != null and intro.running():
+	# hud-13: SKD's stage is simply there when the scene loads, so imported songs skip the four-pass
+	# assembly (the loading/intro flow itself still runs) and the post-countdown scan.
+	var skd=skd_tier_stage(world)
+	if intro != null and intro.running() and not skd:
 		left_rail_in=float(intro.reveal_part(0.0,.28))
 		right_rail_in=float(intro.reveal_part(.28,.56))
 		judgment_in=float(intro.reveal_part(.56,.79))
@@ -331,7 +386,126 @@ func update_entrance(world: Node3D) -> void:
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.
-	judgment_scan.material_override.set_shader_parameter("strength",0.0 if world.game.synk_stage() else scan_strength)
+	judgment_scan.material_override.set_shader_parameter("strength",0.0 if world.game.synk_stage() or skd else scan_strength)
+
+# effects-4 / hud-4 (imported SSRG songs only). SKD UpdateViewNotes calls RenderLongCoolbomb(on, l, r)
+# (f56d38) with on = a long note whose UpdateLongTouch found a touch on an active track this frame
+# (LongL/LongR, SYNK's game.ssrg_long_chains). When on differs from TargetBarAnimObj.animation.isPlaying
+# it calls AnimationPlayAndShow(on, rewind): show and replay TargetBarAlpha from 0, or hide. Clear()
+# (f55258) hides it before play, so nothing shows until the first hold.
+func update_hold_blink(world: Node3D, delta: float, playing: bool) -> void:
+	var game=world.game
+	var on=game.ssrg_imported_run() and game.mode in ["play","paused"] and not game.finishing and press.visible and not game.synk_art() and not game.old_ssrg_ui() and not game.ssrg_long_chains.is_empty()
+	if not on: hold_blink_age=-1.0
+	elif hold_blink_age<0.0: hold_blink_age=0.0
+	elif playing: hold_blink_age+=delta
+	hold_blink.visible=hold_blink_age>=0.0
+	if not hold_blink.visible: return
+	hold_blink.position=press.position+Vector3(0,.001,0)
+	hold_blink.material_override.set_shader_parameter("tint",Color(HOLD_BLINK_TINT,SOURCE_CURVES.target_bar_alpha(hold_blink_age)))
+
+# SKD's tier-coloured stage applies to imported SSRG songs on the SKD stage only (not SYNK mode, the old
+# 2014 UI or the recorder's calm surface); SYNK's own charts keep their gold bar, halo, veil and entrance.
+func skd_tier_stage(world: Node3D) -> bool:
+	var game=world.game
+	return game.ssrg_imported_run() and not game.synk_art() and not game.old_ssrg_ui() and not game.synk_stage() and not game.uses_skd_recorder_surface()
+
+# A flat sprite on the original UI canvas (world X = x*UNIT, world Z = -(y+234)*UNIT), placed like an NGUI
+# widget: centre, the Unity transform's x/y axes and its size (legacy NGUI keeps the size in localScale).
+func canvas_sprite(sprite_name:String,center:Vector2,axis_x:Vector2,axis_y:Vector2,dimensions:Vector2,height:float,unit:float,shader:Shader,art:Texture2D,priority:int) -> MeshInstance3D:
+	var corners=[center-axis_x*dimensions.x*.5+axis_y*dimensions.y*.5,center+axis_x*dimensions.x*.5+axis_y*dimensions.y*.5,
+		center-axis_x*dimensions.x*.5-axis_y*dimensions.y*.5,center+axis_x*dimensions.x*.5-axis_y*dimensions.y*.5]
+	var uvs=[Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(1,1)]
+	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in [0,1,2,2,1,3]:
+		var point:Vector2=corners[index]
+		surface.set_uv(uvs[index]);surface.add_vertex(Vector3(point.x*unit,height,-(point.y+234.0)*unit))
+	var node=MeshInstance3D.new();node.name=sprite_name;node.mesh=surface.commit()
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material=ShaderMaterial.new();material.shader=shader;material.render_priority=priority
+	material.set_shader_parameter("artwork",art);node.material_override=material
+	node.visible=false;add_child(node)
+	return node
+
+# UIPolySprite corners for side_l_eff / side_r_eff, in LT, LB, RT, RB order (local pixels).
+const SIDE_LINE_CORNERS=[Vector2(1136,76),Vector2(1136,-86),Vector2(37,500),Vector2(30,490)]
+# Their LTUV (0,78), LBUV (0,139), RTUV (1136,119), RBUV (1136,139) are atlas pixels; the sprite is the atlas rect
+# (0,119 1136x20), so in the 1136x20 PNG: u = x/1136, v = (y-119)/20. LT's v (-2.05) lies above the sprite in an
+# empty atlas strip; the clamped PNG's top rows are transparent, so only the 20-px band on the LB-RB edge shows.
+const SIDE_LINE_UVS=[Vector2(0,-2.05),Vector2(0,1),Vector2(1,0),Vector2(1,1)]
+
+# An NGUI UIPolySprite on the original UI canvas: four arbitrary canvas corners (LT, LB, RT, RB) with their own
+# UVs, drawn as NGUI fills it (triangles RT-RB-LB and LB-LT-RT; affine per triangle, as on SKD's flat canvas).
+func poly_sprite(sprite_name:String,corners:Array,uvs:Array,height:float,unit:float,shader:Shader,art:Texture2D,priority:int) -> MeshInstance3D:
+	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in [2,3,1,1,0,2]:
+		var point:Vector2=corners[index]
+		surface.set_uv(uvs[index]);surface.add_vertex(Vector3(point.x*unit,height,-(point.y+234.0)*unit))
+	var node=MeshInstance3D.new();node.name=sprite_name;node.mesh=surface.commit()
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material=ShaderMaterial.new();material.shader=shader;material.render_priority=priority
+	material.set_shader_parameter("artwork",art);node.material_override=material
+	node.visible=false;add_child(node)
+	return node
+
+static func unity_axes(rotation:Quaternion) -> Array:
+	var q:=rotation.normalized()
+	var x:=q*Vector3.RIGHT;var y:=q*Vector3.UP
+	return [Vector2(x.x,x.y),Vector2(y.x,y.y)]
+
+func build_tier_pieces(unit:float) -> void:
+	var beam:Texture2D=preload("res://assets/ssrg/imported/presentation/card_beam.png")
+	var mix_shader:Shader=preload("res://scripts/ssrg_tier_sprite.gdshader")
+	var add_shader:Shader=preload("res://scripts/ssrg_bar_hold_blink.gdshader")
+	# objects/track/track_l_glow, track_r_glow: 'card beam' BottomLeft pivot at (0,-320), scale (-570|570, 346).
+	# They sit over the rails (z 0 vs 10) and under the bottom bar (z -1).
+	for side in [-1,1]:
+		var glow=canvas_sprite("TrackGlowLeft" if side<0 else "TrackGlowRight",Vector2(side*285.0,-147.0),Vector2(side,0),Vector2(0,1),Vector2(570,346),.095,unit,mix_shader,beam,-8)
+		track_glows.append(glow)
+	# objects/track/side/side_l, side_r (IngameScene &3159/&3161) are UIPolySprites whose LTUV..RBUV
+	# ((721,750)-(1857,770)) and cached uvs[] point at an empty, fully transparent area of ingame_1_object.png,
+	# not at the 'card beam' sprite (9,1875 284x173), so SKD draws nothing there (no wedge in p16-p18). Not built.
+	# objects/track/side/side_l_eff, side_r_eff (&3163/&3162): UIPolySprites on 'Main_side line_01' (additive
+	# ingame_3_eff_one). NGUI's localScale (1136,20) is only the nominal size: the geometry is the four
+	# serialized corners LT(1136,76) LB(1136,-86) RT(37,500) RB(30,490), placed by the node transform (side_l_eff
+	# at (182,-176), a mirror plus an 18 degree tilt; side_r_eff its mirror). Each becomes a wedge from the
+	# off-screen lower corner up to a thin tip under the card, its LB-RB edge along the rail.
+	var line:Texture2D=preload("res://assets/ssrg/imported/Main_side line_01.png")
+	for spec in [["SideLineLeft",Vector2(182,-176),Quaternion(.15643445,-.98768836,-6.8379666e-09,4.317323e-08)],["SideLineRight",Vector2(-182,-176),Quaternion(0,0,.15643445,-.98768836)]]:
+		var axes=unity_axes(spec[2])
+		var corners:Array=[]
+		for local in SIDE_LINE_CORNERS:corners.append(spec[1]+axes[0]*local.x+axes[1]*local.y)
+		side_effs.append(poly_sprite(spec[0],corners,SIDE_LINE_UVS,.15,unit,add_shader,line,-5))
+	# objects/track/side/side_ball_eff/side_ball_l(_r): 255x255, moved and scaled by RenderSide.
+	for side in [-1,1]:
+		# Built around the node origin (canvas y -234 is world z 0) so update_side can move and scale it.
+		var ball=canvas_sprite("SideBallLeft" if side<0 else "SideBallRight",Vector2(0,-234),Vector2.RIGHT,Vector2.UP,Vector2(255,255),0.0,unit,add_shader,SIDE_BALL_ART,-5)
+		side_balls.append(ball)
+
+# hud-2: RenderSide (0xF574A0), from UpdateGame's beat01. SideEffs and both balls play
+# alpha_beat_pingpong_smooth at normalizedTime beat01; each ball rides a triangle wave
+# (phase = fmod((t-start)/T, 1), T 10 s left / 15 s right) at y01 = tri*.55+.45, accel = y01^2, position
+# SampleTopToBottom(side, accel) and scale .5+.5*accel.
+func side_ball_pose(index:int,elapsed:float) -> Array:
+	var phase=fposmod(elapsed/float(SIDE_BALL_SECONDS[index]),1.0)
+	var tri=phase*2.0 if phase<.5 else 1.0-(phase-.5)*2.0
+	var accel=pow(tri*.55+.45,SIDE_ACCELERATION)
+	var scale_now=.5+.5*accel
+	var trans:Vector2=SIDE_TOP+SIDE_TO_BOTTOM[index]*accel
+	return [trans+SIDE_BALL_OFFSET[index]*scale_now,scale_now]
+func update_side(world: Node3D) -> void:
+	if not tier_stage_applied or side_balls.is_empty() or not side_balls[0].visible: return
+	var game=world.game
+	var beats=(world.render_time()-game.chart_offset())*game.chart_bpm()/60.0
+	var flash=SOURCE_CURVES.side_beat_alpha(fposmod(beats,1.0)) if game.mode in ["play","paused"] else 0.0
+	for line in side_effs:line.material_override.set_shader_parameter("tint",Color(TIER_EFF_COLOR,flash))
+	const UNIT = 9.75/512.0
+	for index in side_balls.size():
+		var pose=side_ball_pose(index,game.hud_motion_time-side_ball_start)
+		var ball:MeshInstance3D=side_balls[index]
+		ball.position=Vector3(pose[0].x*UNIT,.16,-(pose[0].y+234.0)*UNIT)
+		ball.scale=Vector3(pose[1],1,pose[1])
+		ball.material_override.set_shader_parameter("tint",Color(1,1,1,flash))
 
 func warmup(world: Node3D) -> void :
 	if not visible: return
@@ -376,7 +550,8 @@ func configure(world: Node3D) -> void :
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
-	for ring in receptors:ring.material_override.set_shader_parameter("artwork",guide)
+	guide_art=guide
+	for ring in receptors:ring.material_override.set_shader_parameter("artwork",guide);ring.set_meta("guide_art",guide)
 	for mark in feedback_marks:mark.material_override.set_shader_parameter("artwork",guide)
 	# SYNK mode note shape: the lane markers take the same outline as the notes.
 	var shape:int=world.game.synk_note_shape_index() if synk else 0
@@ -423,3 +598,14 @@ func configure(world: Node3D) -> void :
 		rail.visible=stock_road and old_ui
 	for dot in old_rail_dots:
 		dot.visible=stock_road and old_ui
+	# hud-3 / hud-2 / hud-13 (imported SSRG songs only): SKD's no-card tier colouring, its track glows,
+	# sides, beat-flashing side lines and side balls; no entrance veil and no below-bar halo.
+	var skd=skd_tier_stage(world)
+	tier_stage_applied=skd
+	for piece in track_glows+side_effs+side_balls:piece.visible=skd and stock_road
+	if skd:
+		press.material_override.set_shader_parameter("base_color",TIER_BAR_COLOR)
+		press_glow.visible=false
+		entrance_shadow.visible=false
+		for glow in track_glows:glow.material_override.set_shader_parameter("tint",TIER_GLOW_COLOR)
+		side_ball_start=world.game.hud_motion_time

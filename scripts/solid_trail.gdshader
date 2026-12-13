@@ -15,6 +15,12 @@ uniform bool ssrg_ribbon=false;
 uniform float ssrg_half_width=0.0;
 uniform float ssrg_line_x_scale=1.3;
 uniform vec4 source_tint : source_color=vec4(1.0);
+// notes-5 (imported SSRG songs): SKD RenderLongLine (0xF56164, f561d8-f561e4) returns before drawing when
+// LineCutOut 0.5 > the near node's Pos01, and otherwise draws the whole segment to the far node (or the apex).
+// So each node-to-node piece appears whole, at once, when its near end passes the reveal, instead of being
+// trimmed row by row at the reveal depth.
+uniform bool segment_reveal=false;
+varying float segment_near;
 // SYNK mode: holds and slides are a glass channel as wide as the note: bright rims, a clear
 // inside and a fine core line (beam_profile is no longer sampled).
 uniform bool synk_beam=false;
@@ -45,6 +51,7 @@ vec2 straight_pin(vec2 a, vec2 b, float base, float cut){
     return (sa>cut && sb<cut)?mix(a,b,(cut-sa)/(sb-sa)):a;
 }
 void vertex(){
+    segment_near=1.0;
     source_chip=CUSTOM1.yzw;
     source_layer=CUSTOM1.x;
     beam_lead=CUSTOM1.w;
@@ -104,6 +111,7 @@ void vertex(){
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && ssrg_warp.x>0.5 && length(CUSTOM0)>0.0){
+        segment_near=ssrg_progress(MODEL_MATRIX[3].z+max(CUSTOM0.y,CUSTOM0.w));
         // Original RenderLongLine measures its normal AFTER projecting endpoints.
         vec2 a=vec2(ssrg_canvas_x(CUSTOM0.x,MODEL_MATRIX[3].z+CUSTOM0.y),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM0.y));
         vec2 b=vec2(ssrg_canvas_x(CUSTOM0.z,MODEL_MATRIX[3].z+CUSTOM0.w),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM0.w));
@@ -113,7 +121,8 @@ void vertex(){
         bool at_start=abs(UV2.x-CUSTOM0.y)<0.00001;
         float perspective_width=enhanced_synk?mix(.72,1.0,clamp(ssrg_scale(section),0.0,1.0)):1.0;
         vec2 point=(at_start?a:b)+normal*vec2(ssrg_line_x_scale,1.0)*UV2.y*ssrg_half_width*ssrg_scale(section)*perspective_width;
-        point.x+=UV2.y*CUSTOM1.x;
+        // UV2.y carries the side (sign) and SKD's per-node width taper (size); chip offsets use the side only.
+        point.x+=sign(UV2.y)*CUSTOM1.x;
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else{
@@ -129,7 +138,8 @@ void fragment(){
     if(ssrg_warp.x>0.5){
         // Clip on the drawn judgment plane, not interpolated obsolete timing Z.
         if(rail_position.z>ssrg_warp_z(clip_z)) discard;
-        if(rail_position.z<ssrg_reveal_z()) discard;
+        if(segment_reveal && !joint){ if(segment_near<ssrg_reveal_from) discard; }
+        else if(rail_position.z<ssrg_reveal_z()) discard;
     }else if(world_z>clip_z) discard;
     vec3 color=source_art?source_chip:tint*.87;
     float opacity=source_art?.2:.8;

@@ -69,10 +69,10 @@ func ssrg_exact() -> bool:
 # one flash per lane; a held note's flash rewinds to its start once past .3 of its run (0.1 s; the
 # legacy NoteCoolbomb clip is 12 frames over 0.333 s); it sits on the lane under the finger
 # (touch AutoAimChannelId, else the lane the touch began on); entering another lane restarts that
-# lane's flash while the old one plays out; letting go lets it play out where it is. SSRG gameplay
-# always works this way; SYNK mode does when SYNK_SSRG_HITS is on.
+# lane's flash while the old one plays out; letting go lets it play out where it is. Imported SSRG
+# songs always work this way (SYNK's own charts keep SYNK's flashes); SYNK mode does when SYNK_SSRG_HITS is on.
 func skd_channel_hits() -> bool:
-	return ssrg_exact() or (world.game.uses_ssrg_gameplay() and not world.game.synk_art())
+	return ssrg_exact() or (world.game.ssrg_imported_run() and world.game.uses_ssrg_gameplay() and not world.game.synk_art())
 func synk_hit_look() -> bool:
 	return world.game.synk_art() and not SYNK_SSRG_HITS
 var active = false
@@ -149,7 +149,12 @@ func refresh() -> void:
 			# SYNK mode's backdrop is a plain Node with nothing to hide.
 			if child != original_stage and child != source_background and "visible" in child: child.visible=false
 	if source_background:source_background.visible=active and world.game.countdown<=0
-	if world.cover_material: world.cover_material.set_shader_parameter("photo", active)
+	if world.cover_material:
+		world.cover_material.set_shader_parameter("photo", active)
+		# hud-5/hud-15: only an imported SSRG run uses SKD's static photo and fever clips.
+		var imported: bool = active and world.game.ssrg_imported_run()
+		world.cover_material.set_shader_parameter("static_photo", imported)
+		world.cover_material.set_shader_parameter("skd_fever_clips", imported)
 
 # --- Hit effects ---------------------------------------------------------------------
 func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int, direction: int = -1) -> void:
@@ -212,9 +217,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("seed", randf() * 100.0)
 		h.material.set_shader_parameter("particles", world.game.features.effect("Particles"))
 	# Hit effects page: size, and an optional colour over the source art.
-	# SSRG gameplay draws SKD's coolbomb at its own size (310x186 under def_c_trans 2x, every parent 1x),
-	# so the Hit effects size setting does not apply there; it still sizes SYNK's other looks.
-	var size_setting = 1.0 if world.game.uses_ssrg_gameplay() and not world.game.synk_art() else world.game.hit_size
+	# Imported SSRG songs draw SKD's coolbomb at its own size (310x186 under def_c_trans 2x, every parent
+	# 1x), so the Hit effects size setting does not apply there; it still sizes SYNK's own charts and looks.
+	var size_setting = 1.0 if world.game.ssrg_imported_run() and world.game.uses_ssrg_gameplay() and not world.game.synk_art() else world.game.hit_size
 	h.node.scale = Vector3.ONE * size_setting * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if synk_hit_look() else 1.0)
 	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
 	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
@@ -230,8 +235,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		spread = clampf(synk_lane_width()*.5*.8/(SPARK_REACH_PX*px), .05, 1.0)
 	h.spark_material.set_shader_parameter("spread", spread)
 	if h.style == "ssrg":
-		# A colour picked on the Hit effects page wins. SSRG gameplay (like SKD) draws Effect_A's own
-		# cyan for every note; SYNK's other looks colour each flash by its note. Special notes keep Effect_B.
+		# A colour picked on the Hit effects page wins. Imported SSRG songs (like SKD) draw Effect_A's own
+		# cyan for every note; SYNK's own charts colour each flash by its note. Special notes keep Effect_B.
 		var recolor = world.game.hit_color != "" or (NOTE_HIT_KEYS.has(kind) and not exact)
 		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour changes it.
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
@@ -703,6 +708,9 @@ func clear_hits() -> void:
 	if world.cover_material:
 		world.cover_material.set_shader_parameter("ssrg_fever_weights",Vector4.ZERO)
 		world.cover_material.set_shader_parameter("ssrg_fever_dark",0.0)
+		world.cover_material.set_shader_parameter("ssrg_siren",0.0)
+	siren_age=-1.0
+	hold_backgrounds_still(0.0)
 
 # SYNK mode's own stage (synk_backdrop.gd): it takes over the backdrop behind the highway.
 var synk_backdrop: Node
@@ -784,9 +792,52 @@ func _process(delta: float) -> void:
 			for index in 6:dark+=float(presentation.phase_weights[index])*float(presentation.DATA.PROFILES[index].background_alpha)
 		world.cover_material.set_shader_parameter("ssrg_fever_weights",Vector4(weights[0],weights[1],weights[2],weights[3]) if using_state and not synk else Vector4.ZERO)
 		world.cover_material.set_shader_parameter("ssrg_fever_dark",0.0 if synk else dark)
+		update_skd_backdrop(game,using_state and not synk)
 	if using_state:
 		world.ssrg_finger_beam_material.set_shader_parameter("tint",world.element_color("beams",presentation.beam_color))
+	original_stage.update_hold_blink(world,delta,playing)
+	update_siren(delta,playing)
 	advance_hits(delta,hit_playing)
+
+# hud-5 / hud-15 (imported SSRG songs only). Each fever_N_bg layer runs its own fixed-time looping
+# alpha clip (fever_1..4_bg.anim, PlayAutomatically, WrapMode 2) instead of SYNK's beat-synced cosine, and
+# fades in and out linearly (presentation.bg_weights). The song background is a static UITexture (bg
+# 1136x1136, no Animation on resize_bg), so the breathing zoom is off. SYNK's own charts keep both.
+func update_skd_backdrop(game: Control, fever_on: bool) -> void:
+	var imported: bool = game.ssrg_imported_run()
+	var presentation = game.ssrg_presentation
+	world.cover_material.set_shader_parameter("skd_fever_clips",imported)
+	world.cover_material.set_shader_parameter("static_photo",imported)
+	if not imported: return
+	var w: Array = presentation.bg_weights if fever_on else [0.0,0.0,0.0,0.0]
+	world.cover_material.set_shader_parameter("ssrg_fever_weights",Vector4(w[0],w[1],w[2],w[3]))
+	var t: float = game.hud_motion_time
+	world.cover_material.set_shader_parameter("ssrg_fever_pulse",Vector4(SOURCE_CURVES.fever_bg_alpha(0,t),SOURCE_CURVES.fever_bg_alpha(1,t),SOURCE_CURVES.fever_bg_alpha(2,t),SOURCE_CURVES.fever_bg_alpha(3,t)))
+
+# hud-1 (imported SSRG songs only): SKD's low-life siren. RenderFeverAndLifeGauge (f57998-f579c8) calls
+# RenderGaugeSiren(life < 0.3334) (0xF57B9C), which only acts when that differs from GaugeSiren's
+# animation.isPlaying: AnimationPlayAndShow(on, rewind) shows and replays GaugeRed from 0, or hides it.
+# GaugeSiren is the 'white' sprite gauge_bg_color_red under MainPanel/Anchor/fever_bg (z 900, beside the
+# fever_bg_color_black darkening, behind the track at z -500): a red layer over the song background that
+# the highway and notes draw over. cover_backdrop.gdshader blends it in as ssrg_siren.
+var siren_age=-1.0
+const SOURCE_CURVES=preload("res://scripts/ssrg_runtime_curves.gd")
+func update_siren(delta: float, playing: bool) -> void:
+	var game=world.game
+	var presentation=game.ssrg_presentation
+	var on=game.ssrg_imported_run() and presentation!=null and presentation.active and not game.synk_art() and game.mode in ["play","paused"] and game.countdown<=0 and float(presentation.life)/100.0<SOURCE_CURVES.SIREN_LIFE_BELOW
+	if not on: siren_age=-1.0
+	elif siren_age<0.0: siren_age=0.0
+	elif playing: siren_age+=delta
+	if world.cover_material: world.cover_material.set_shader_parameter("ssrg_siren",SOURCE_CURVES.siren_alpha(siren_age) if siren_age>=0.0 else 0.0)
+
+# effects-7 (imported SSRG songs only): SKD RenderMissShake (f58478-f584f8) moves MainPanel/objects
+# (notes, lanes, coolbombs, track, bottom bar) only; resize_bg, particle_sorter, fever_bg, hud and
+# hud_eff stay still. SYNK shakes the camera, so the background particle layers ride along with it here
+# to stay still on screen (the cover/fever backdrop is the camera's child already).
+func hold_backgrounds_still(camera_offset_x: float) -> void:
+	for background in background_bank:
+		if is_instance_valid(background): background.position.x=camera_offset_x
 
 # Time into the flash shown while a sustain loops it: forward to the .3 point, then back and
 # forth between there and the second frame (the first is almost empty, so it would blink).
