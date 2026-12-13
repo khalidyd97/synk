@@ -3,6 +3,8 @@ const PARSER=preload("res://scripts/ssrg_import.gd")
 const TX=preload("res://scripts/ssrg_import_transaction.gd")
 const ARCHIVE=preload("res://scripts/ssrg_import_archive.gd")
 const CSV=preload("res://scripts/ssrg_import_csv.gd")
+var csv_songs:Dictionary={}   # details CSV rows by audio ID, shared by every song in the plan
+const COVER_FOLDERS=["cover","covers","album","albums","albumart","jacket","jackets"]
 var root="user://"
 var target_game=""
 var metadata_csv=""
@@ -44,7 +46,7 @@ func phase() -> String:
 func publish(phase_name:String,message:String) -> void:
 	var public=[]
 	for item in plan:
-		var row=item.duplicate(false);row.erase("audio_files");row.erase("image_files");public.append(row)
+		var row=item.duplicate(false);row.erase("audio_files");row.erase("image_files");row.erase("cover_files");public.append(row)
 	update({"phase":phase_name,"message":message,"items":public,"reports":reports.duplicate(true),"scan_messages":scan_messages.duplicate()})
 
 func scan(paths:PackedStringArray,songs:Array) -> void:
@@ -75,6 +77,8 @@ func file_size(path:String) -> int:
 
 func _scan(paths:PackedStringArray,songs:Array) -> void:
 	var metadata=CSV.read(metadata_csv) if not metadata_csv.is_empty() else {"songs":{},"warnings":[],"error":""}
+	# One shared copy: each song carrying the whole CSV made every progress update deep-copy it once per song.
+	csv_songs=metadata.songs
 	if not str(metadata.error).is_empty():scan_messages.append(str(metadata.error))
 	scan_messages.append_array(metadata.warnings)
 	var files=PackedStringArray()
@@ -93,11 +97,12 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 			else:expanded.append_array(extracted.files)
 		else:expanded.append(path)
 	if files.size()>=10000:scan_messages.append("Scan reached its 10,000-file limit. Select a smaller folder to review the rest.")
-	var chart_files=PackedStringArray();var audio_files=PackedStringArray();var images=PackedStringArray()
+	var chart_files=PackedStringArray();var audio_files=PackedStringArray();var images=PackedStringArray();var covers=PackedStringArray()
 	for path in expanded:
 		if is_canceled():break
 		var ext=path.get_extension().to_lower()
-		if ext in PARSER.IMAGE_EXTENSIONS:images.append(path)
+		# Images in a cover/album folder are album art; every other image is a gameplay background.
+		if ext in PARSER.IMAGE_EXTENSIONS:(covers if path.get_base_dir().get_file().to_lower() in COVER_FOLDERS else images).append(path)
 		elif ext in PARSER.AUDIO_EXTENSIONS+PARSER.CHART_EXTENSIONS:
 			if not TX.audio_format(path).is_empty():audio_files.append(path)
 			elif ext in PARSER.CHART_EXTENSIONS:chart_files.append(path)
@@ -114,8 +119,7 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 		if is_canceled():break
 		update({"message":"Checking song %d of %d" % [i+1,entries.size()],"done":i,"total":entries.size()})
 		var item:Dictionary=entries[i]
-		item.csv_details=metadata.songs
-		item.audio_files=audio_files;item.image_files=images
+		item.audio_files=audio_files;item.image_files=images;item.cover_files=covers
 		plan.append(inspect_item(item,songs))
 	var same_audio={}
 	for i in plan.size():
@@ -171,13 +175,17 @@ func inspect_item(original:Dictionary,songs:Array) -> Dictionary:
 	if not item.get("audio_manual",false):
 		item.audio=str(matches[0].path) if not matches.is_empty() and (matches.size()==1 or matches[0].score>matches[1].score) else ""
 	var audio_id=PARSER.leading_id(str(item.audio))
-	var csv_details:Dictionary=item.get("csv_details",{}).get(audio_id,{}) if not audio_id.is_empty() else {}
+	var csv_details:Dictionary=csv_songs.get(audio_id,{}) if not audio_id.is_empty() else {}
 	for key in csv_details:
 		item[key]=csv_details[key]
 		if key in ["title","artist"]:item[key+"_edited"]=true
 	if not item.get("background_manual",false):
 		var art=candidates(item.image_files,[item.song_id,audio_name],str(item.base),str(item.song_id))
 		item.background=str(art[0].path) if not art.is_empty() and (art.size()==1 or art[0].score>art[1].score) else ""
+	if not item.get("cover_manual",false):
+		var art=candidates(item.get("cover_files",PackedStringArray()),[item.song_id,audio_name],str(item.base),str(item.song_id))
+		if not art.is_empty() and (art.size()==1 or art[0].score>art[1].score):item.cover=str(art[0].path)
+		else:item.erase("cover")
 	item.audio_hash="";item.duration=0.0;item.existing=false
 	if str(item.audio).is_empty():item.errors.append("Choose the matching audio file." if matches.size()<2 else "Audio match is ambiguous. Choose the correct file.")
 	elif file_size(item.audio)<=0 or file_size(item.audio)>150*1024*1024:item.errors.append("Audio is unreadable, empty, or exceeds 150 MB.")
@@ -239,6 +247,9 @@ func inspect_item(original:Dictionary,songs:Array) -> Dictionary:
 		else:item.warnings.append("presentation.json is invalid or too large; metadata excluded.")
 	if not str(item.background).is_empty():
 		if file_size(item.background)>12*1024*1024 or Image.load_from_file(ProjectSettings.globalize_path(item.background))==null:item.errors.append("Background is unreadable or exceeds 12 MB. Choose another image or remove it.")
+	if not item.get("cover_manual",false) and not str(item.get("cover","")).is_empty():
+		if file_size(item.cover)>12*1024*1024 or Image.load_from_file(ProjectSettings.globalize_path(item.cover))==null:
+			item.erase("cover");item.warnings.append("Album art is unreadable or exceeds 12 MB; the song imports without it.")
 	item.ready=item.errors.is_empty() and not item.selected_keys.is_empty()
 	if item.existing and not original.get("include_edited",false):
 		item.include=item.valid_keys.any(func(keys):return not FileAccess.file_exists(root.path_join("charts/"+TX.song_id(item,songs)+"_lv%d.json" % int(keys))))

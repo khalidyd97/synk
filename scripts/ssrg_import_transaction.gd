@@ -44,6 +44,12 @@ static func _remove_children(folder:String) -> void:
 static func fail(folder:String,message:String) -> Dictionary:
 	remove_private_tree(folder);return {"error":message}
 
+static func is_png(path:String) -> bool:
+	var f=FileAccess.open(path,FileAccess.READ)
+	if f==null:return false
+	var h=f.get_buffer(8);f.close()
+	return h==PackedByteArray([137,80,78,71,13,10,26,10])
+
 static func audio_format(path:String) -> String:
 	var f=FileAccess.open(path,FileAccess.READ)
 	if f==null:return ""
@@ -192,7 +198,9 @@ static func prepare(root:String,item:Dictionary,songs:Array,cancel:Callable=Call
 			var image=Image.load_from_file(ProjectSettings.globalize_path(art))
 			if image==null or image.get_width()<16 or image.get_height()<16:return fail(folder,"Background image is invalid.")
 			DirAccess.make_dir_recursive_absolute(folder.path_join("new/backgrounds"))
-			if image.save_png(folder.path_join("new/"+target))!=OK or not add_operation(root,tx,target,"new/"+target):return fail(folder,"Could not prepare background storage.")
+			# A PNG is kept byte for byte; re-encoding it costs most of each song's import time on phones.
+			var stored=DirAccess.copy_absolute(art,folder.path_join("new/"+target)) if is_png(art) else image.save_png(folder.path_join("new/"+target))
+			if stored!=OK or not add_operation(root,tx,target,"new/"+target):return fail(folder,"Could not prepare background storage.")
 			art_hash=hash_file(folder.path_join("new/"+target))
 	if item.get("presentation") is Dictionary:
 		var config:Dictionary=item.presentation.duplicate(true);var cards=[]

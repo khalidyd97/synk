@@ -191,7 +191,7 @@ func picked(paths:PackedStringArray) -> void:
 	if selected<0 or selected>=job.plan.size():return
 	if pick_kind=="cover":
 		# Album art needs no recheck; it is saved once the song is imported.
-		job.plan[selected].cover=paths[0];public_items[selected].cover=paths[0];show_details();return
+		job.plan[selected].cover=paths[0];public_items[selected].cover=paths[0];job.plan[selected].cover_manual=true;public_items[selected].cover_manual=true;show_details();return
 	var changes={}
 	match pick_kind:
 		"audio":changes={"audio":paths[0],"audio_manual":true}
@@ -342,7 +342,7 @@ func show_details() -> void:
 	var cover_path=str(item.get("cover",""))
 	if not cover_path.is_empty():
 		button("NO COVER",cover_row,func():
-			if not job.busy():job.plan[index].erase("cover");public_items[index].erase("cover");show_details())
+			if not job.busy():job.plan[index].erase("cover");public_items[index].erase("cover");job.plan[index].cover_manual=true;public_items[index].cover_manual=true;show_details())
 		var cover_image=Image.load_from_file(ProjectSettings.globalize_path(cover_path))
 		if cover_image:
 			var cover=TextureRect.new();cover.texture=ImageTexture.create_from_image(cover_image);cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;cover.custom_minimum_size.y=110;details.add_child(cover)
@@ -418,7 +418,7 @@ func accept_suggested_cover(index:int) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var path=folder.path_join("%s-%d.png" % [str(job.plan[index].get("song_id","song")),Time.get_ticks_usec()])
 	if suggested_cover.save_png(path)!=OK:status.text="Could not save the suggested cover.";return
-	job.plan[index].cover=path;public_items[index].cover=path
+	job.plan[index].cover=path;public_items[index].cover=path;job.plan[index].cover_manual=true;public_items[index].cover_manual=true
 	suggested_cover=null;suggested_index=-1;status.text="Suggested cover selected for this song.";show_details()
 
 func select_all(value:bool) -> void:
@@ -509,7 +509,7 @@ func _process(_delta:float) -> void:
 		var result=job.commit_prepared(host.game.library.songs)
 		if result.has("songs"):
 			host.game.library.songs=result.songs;host.chart_cache.erase(str(result.id));host.game.song_metadata.erase(str(result.id));host.game.song_background_textures.erase(str(result.id))
-			save_chosen_cover(str(result.id),str(job.plan[job.current].get("cover","")))
+			save_chosen_cover(str(result.id),str(job.plan[job.current].get("cover","")),bool(job.plan[job.current].get("cover_manual",false)))
 	if job.importing:job.advance(host.game.library.songs)
 	elif refresh_pending and job.phase()=="done":
 		refresh_pending=false;host.game.refresh_library()
@@ -520,9 +520,17 @@ func _process(_delta:float) -> void:
 func _exit_tree() -> void:job.shutdown()
 
 # A cover picked during review becomes the song's album art once it has been imported.
-func save_chosen_cover(id:String,path:String) -> void:
+# Album art found in the source never replaces a cover the song already has.
+func save_chosen_cover(id:String,path:String,manual:bool=true) -> void:
 	if path.is_empty() or id.is_empty():return
+	if not manual and host.game.has_custom_cover(id):return
 	var image:Variant=host.game.load_picked_image(path)
+	# Album art found in the source that is already a square PNG of at most 512 px is copied as is:
+	# cropping, resizing and re-encoding every cover blocked the screen for most of a big import.
+	if image is Image and not manual and image.get_width()==image.get_height() and image.get_width()<=512 and TX.is_png(path):
+		DirAccess.make_dir_recursive_absolute("user://covers")
+		if DirAccess.copy_absolute(path,ProjectSettings.globalize_path(host.game.cover_path(id)))==OK:
+			host.game.song_cover_textures[id]=ImageTexture.create_from_image(image);host.game.cover_palettes.erase(id);return
 	if image is Image:
 		var problem=host.game.save_cover_image(id,image)
 		if not problem.is_empty():status.text=problem

@@ -1365,6 +1365,8 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 		# SYNK mode's discs grow more vibrant and glowing as they come down the highway.
 		if skin=="synk" and not glass: m.set_shader_parameter("approach_vibrance",1.0)
 		m.set_shader_parameter("wall",wall)
+		# SSRG notes keep the source game's full brightness; the Notes brightness setting is SYNK mode's.
+		if skin!="synk": m.set_shader_parameter("note_brightness_applies",false)
 		m.set_shader_parameter("note_shape",shape); m.set_shader_parameter("shape_box",SYNK_NOTE_BOX)
 		m.set_shader_parameter("note_design",design); m.set_shader_parameter("bar_glow",synk_bar_glow(palette))
 		m.set_shader_parameter("core_tint",Color("4fc8ff") if palette==0 else Color("ffc23a"))
@@ -1487,6 +1489,7 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 		var frames: Array = SsrgNotes.art_note_set(art_set, "flick") if art_set != "" else (SYNK_FLICK_FRAMES if synk else FLICK_FRAMES)
 		material.set_shader_parameter("artwork", frames[frame])
 		if synk and art_set == "": material.set_shader_parameter("approach_vibrance",1.0)
+		if not synk: material.set_shader_parameter("note_brightness_applies",false)
 		material.set_shader_parameter("hue_shift",tone.x); material.set_shader_parameter("saturation_scale",tone.y); material.set_shader_parameter("value_scale",tone.z)
 		# The disc takes the note shape; the chevrons above it keep theirs.
 		material.set_shader_parameter("note_shape",shape); material.set_shader_parameter("shape_box",SYNK_FLICK_BOX); material.set_shader_parameter("shape_keep_above",1.0)
