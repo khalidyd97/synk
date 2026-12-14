@@ -75,6 +75,23 @@ func collect(folder:String,files:PackedStringArray,depth:int=0) -> void:
 	for child in DirAccess.get_directories_at(folder):
 		if not child.begins_with("."):collect(folder.path_join(child),files,depth+1)
 
+# Files picked from some Android folders (the Downloads shortcut) arrive as content URIs without a .zip name:
+# a file the scan does not know by name is opened as a ZIP when it starts with the ZIP signature.
+func is_zip(path:String) -> bool:
+	if path.get_extension().to_lower() in ARCHIVE.EXTENSIONS or path.get_extension().to_lower()=="csv":return false
+	var f=FileAccess.open(path,FileAccess.READ)
+	if f==null or f.get_length()<4:return false
+	return f.get_32()==0x04034b50
+
+# Unpacked copies left by earlier scans (the app closed after an import) are deleted; the current scan's stay.
+func clear_stale_caches() -> void:
+	var base=root.path_join(".ssrg_import")
+	if busy() or not DirAccess.dir_exists_absolute(base):return
+	for name in DirAccess.get_directories_at(base):
+		var folder=base.path_join(name)
+		if name.begins_with("cache-") and folder not in caches:
+			TX._remove_children(folder);DirAccess.remove_absolute(folder)
+
 func file_size(path:String) -> int:
 	var f=FileAccess.open(path,FileAccess.READ);return f.get_length() if f!=null else -1
 
@@ -93,7 +110,7 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 		if is_canceled():break
 		if unique.has(path):continue
 		unique[path]=true
-		if path.get_extension().to_lower()=="zip":
+		if path.get_extension().to_lower()=="zip" or is_zip(path):
 			var cache=root.path_join(".ssrg_import/cache-%d-%d" % [Time.get_ticks_usec(),randi()]);caches.append(cache)
 			var extracted=ARCHIVE.extract(path,cache,is_canceled,func(done,total):update({"message":"Opening "+path.get_file(),"done":done,"total":total}))
 			if not str(extracted.error).is_empty():scan_messages.append(path.get_file()+": "+str(extracted.error))
@@ -267,6 +284,11 @@ func inspect_item(original:Dictionary,songs:Array) -> Dictionary:
 	item.ready=item.errors.is_empty() and not item.selected_keys.is_empty()
 	if item.existing and not original.get("include_edited",false):
 		item.include=item.valid_keys.any(func(keys):return not FileAccess.file_exists(root.path_join("charts/"+TX.song_id(item,songs)+"_lv%d.json" % int(keys))))
+		# ...or when it would take a background, album art or details it does not have yet.
+		if not item.include:
+			var saved_id=TX.song_id(item,songs)
+			for saved in songs:
+				if str(saved.id)==saved_id and TX.needs_refresh(root,item,saved):item.include=true
 	return item
 
 func recheck(index:int,changes:Dictionary,songs:Array) -> void:

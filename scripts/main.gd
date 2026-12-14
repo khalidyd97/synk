@@ -268,6 +268,8 @@ func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
 # RATE_JUDGEMENT_SPERFECT_X_POS_DISTANCE (31.8 canvas units, IngameScene.unity:67366) is greater than
 # |TouchTrackCenter13Positions[channel] - touch x|. With the option on, a hit timed for SUPER PERFECT
 # that lands farther from its lane centre than that is graded PERFECT instead.
+# Every SSRG run starts at the highest rave, Ultra Rave (5); SKD itself opens at FEVER.Begin (1).
+const START_RAVE = 5
 const SKD_SPERFECT_X_DISTANCE = 31.8
 func ssrg_x_judgement_on() -> bool:
 	return ssrg_imported_run() and not auto_play and bool(prefs.get_value("ssrg","x_judgement",false))
@@ -2094,7 +2096,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# flow-13: SKD's retry reloads the whole IngameLoading scene, so an imported song shows its loading view again.
 	var restarting=mode in ["play","paused"] and not ssrg_imported_run()
 	set_mode("play")
-	if ssrg_playable_run and ssrg_presentation:ssrg_presentation.reset(total_judgements(),song.get("ssrg_presentation",{}),1 if ssrg_imported_run() else 5)
+	if ssrg_playable_run and ssrg_presentation:ssrg_presentation.reset(total_judgements(),song.get("ssrg_presentation",{}),START_RAVE)
 	gameplay_start_lead=maxf(2.0,note_travel_seconds()-(first_note_time-start_position))
 	# audio-10/timing-6: SKD's sequencer starts at 0 (IngameView.Reset Sequencer.set_Tick(0); GameFireRun Play(0)) and
 	# UpdateViewNotes starts the song when it reaches the chart's music-start event, so an imported song's silence
@@ -4084,7 +4086,7 @@ func test_editor_here() -> void:
 	var notes=document.notes.filter(func(n): return float(n.time)>=from)
 	start_game(notes,false,"full")
 	start_position=from
-	if ssrg_playable_run and ssrg_presentation:ssrg_presentation.reset(total_judgements(),song.get("ssrg_presentation",{}),1 if ssrg_imported_run() else 5)
+	if ssrg_playable_run and ssrg_presentation:ssrg_presentation.reset(total_judgements(),song.get("ssrg_presentation",{}),START_RAVE)
 	gameplay_start_lead=maxf(2.0,note_travel_seconds()-(float(notes[0].time)-from)) if not notes.is_empty() else 2.0
 	song_time=from-gameplay_start_lead-countdown
 	visual_song_time=song_time; visual_clock_ready=false

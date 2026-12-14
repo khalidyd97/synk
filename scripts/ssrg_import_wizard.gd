@@ -81,7 +81,11 @@ func _ready() -> void:
 	var content=VBoxContainer.new();panel.add_child(content);content.add_theme_constant_override("separation",10)
 	var heading=row(content)
 	var title=label("SSRG  /  SCAN · REVIEW · IMPORT",heading,22);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button("CLOSE",heading,func():hide())
+	button("CLOSE",heading,func():
+		# Closing after an import finished frees its unpacked copy (it can be hundreds of MB).
+		if not job.busy() and job.phase()=="done":
+			job.clear_cache();TX.recover(job.root)  # and its finished transaction folders
+		hide())
 	var tools=row(content)
 	files_button=button("ADD FILES / ZIP",tools,choose_files)
 	folder_button=button("CHOOSE FOLDER",tools,choose_folder)
@@ -138,6 +142,7 @@ func open() -> void:
 		clear();target_game=destination;job.target_game=destination
 	job.root=host.game.library.root_path
 	if not job.busy():
+		job.clear_stale_caches()
 		var recovered=TX.recover(job.root)
 		recovery_blocked=recovered.any(func(message):return str(message).begins_with("Recovery needs attention"))
 		recovery_message=" ".join(recovered) if recovery_blocked else ""

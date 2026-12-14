@@ -5,7 +5,8 @@ The song list (msd) and the text table (lcd) in files/.../sdisgkdc are encrypted
 with a 32-byte key kept in the game's own libssnative.so (D:/SKD/README.md, "Table encryption"). The key is
 found by trying the printable 32-byte runs of that library on the song table, so nothing game-specific is
 stored here. Details follow the tables: title = localeName, artist = localeDisplayGroupName,
-album = albumName (Korean text, English when missing), group = groupData.
+album = albumName (Korean text, English when missing), group = groupData. Pictures (album cover, in-game
+background) are found through the url table (url.bin), by exact size: see songs().
 
 Needs: pip install pycryptodome
 """
@@ -114,6 +115,7 @@ def songs(files: Path, app_path=None):
     data_dir = child(root, FOLDERS["data"])
 
     details = {}
+    picture_refs = {}  # song code -> {"cover": url row, "background": url row}
     if data_dir is not None and app_path is not None:
         song_table = (data_dir / "msd.bin").read_bytes() if (data_dir / "msd.bin").exists() else None
         key = table_key(Path(app_path), song_table) if song_table else None
@@ -130,13 +132,46 @@ def songs(files: Path, app_path=None):
             for row in music or []:
                 details[str(row["code"])] = {"title": word(row.get("localeName")), "artist": word(row.get("localeDisplayGroupName")),
                                              "album": word(row.get("albumName")), "group": str(row.get("groupData", ""))}
+            # The song table names its pictures by web address (most games) or by the url table's code (The
+            # SuperStar); the url table gives each one's exact size, which tells the right file apart.
+            urls = _decrypt((data_dir / "url.bin").read_bytes(), key) if (data_dir / "url.bin").exists() else None
+            by_address = {str(u.get("url", "")).split("?")[0]: u for u in urls or []}
+            by_code = {u.get("code"): u for u in urls or []}
 
-    def image(folder, code):
+            def entry(ref):
+                if isinstance(ref, int):
+                    return by_code.get(ref)
+                return by_address.get(str(ref or "").split("?")[0])
+
+            for row in music or []:
+                picture_refs[str(row["code"])] = {"cover": entry(row.get("album")), "background": entry(row.get("image"))}
+
+    def own_file(folder, code):
         if folder is None:
             return None
         for name in (f"{code}.i.bytes.png", f"{code}.i.bytes", f"{code}.png"):
             if (folder / name).exists():
                 return folder / name
+        return None
+
+    # A picture is downloaded once, under the code of the first song that uses it: songs sharing an album or
+    # background have no file of their own. With the url table, each song's picture is the file of the same
+    # exact size: its own number first, then the number of a song using the same picture.
+    sharing = {}
+    for code, refs in picture_refs.items():
+        for kind, ref in refs.items():
+            if ref:
+                sharing.setdefault((kind, ref.get("code")), []).append(code)
+
+    def image(folder, code, kind):
+        ref = picture_refs.get(code, {}).get(kind)
+        if ref is None or folder is None:
+            return own_file(folder, code) if not picture_refs else None
+        size = ref.get("size")
+        for other in [code] + sharing.get((kind, ref.get("code")), []):
+            candidate = own_file(folder, other)
+            if candidate is not None and candidate.stat().st_size == size:
+                return candidate
         return None
 
     found = []
@@ -148,6 +183,6 @@ def songs(files: Path, app_path=None):
         charts = {keys: seq_dir / f"{code}_{keys}.seq" for keys in (4, 7, 13) if seq_dir and (seq_dir / f"{code}_{keys}.seq").exists()}
         if not charts:
             continue
-        found.append({"code": code, "charts": charts, "music": sound, "cover": image(cover_dir, code),
-                      "background": image(background_dir, code), **details.get(code, {})})
+        found.append({"code": code, "charts": charts, "music": sound, "cover": image(cover_dir, code, "cover"),
+                      "background": image(background_dir, code, "background"), **details.get(code, {})})
     return found

@@ -109,6 +109,15 @@ static func song_id(item:Dictionary,songs:Array) -> String:
 		if song.has("ssrg") and catalog.category(song)==target and (str(song.id)==hash or str(song.get("ssrg_import",{}).get("audio_sha256",""))==hash):return str(song.id)
 	return (hash+"|ssrg_game|"+target).sha256_text()
 
+# Whether a saved song should take this source's background, album art or details.
+static func needs_refresh(root:String,item:Dictionary,old_song:Dictionary) -> bool:
+	var id=str(old_song.get("id",""))
+	if not str(item.get("background","")).is_empty() and not FileAccess.file_exists(root.path_join("backgrounds/"+id+".png")):return true
+	if not str(item.get("cover","")).is_empty() and not FileAccess.file_exists("user://covers/"+id+".png"):return true
+	for field in ["title","artist","album"]:
+		if item.has(field) and not str(item[field]).is_empty() and str(item[field])!=str(old_song.get(field,"")):return true
+	return false
+
 static func prepare(root:String,item:Dictionary,songs:Array,cancel:Callable=Callable(),progress:Callable=Callable()) -> Dictionary:
 	if item.get("policy","add_missing")=="skip":return {"skipped":true,"reason":"Skipped by selection."}
 	var id=song_id(item,songs)
@@ -122,7 +131,10 @@ static func prepare(root:String,item:Dictionary,songs:Array,cancel:Callable=Call
 		if not FileAccess.file_exists(target):eligible=true
 		elif item.get("policy","add_missing")=="replace_imported" and replacement_allowed(root,old_song,count):eligible=true
 		else:kept.append("%d keys: saved chart kept." % count)
-	if not eligible:return {"skipped":true,"reason":"No missing or safely replaceable difficulties.","warnings":kept}
+	# A song whose charts are all saved is still updated when the source brings what it lacks: a background or
+	# album art it has none of, or changed details (a game pack re-loaded after a fix). Its charts stay as saved.
+	var refresh=not old_song.is_empty() and needs_refresh(root,item,old_song)
+	if not eligible and not refresh:return {"skipped":true,"reason":"No missing or safely replaceable difficulties.","warnings":kept}
 	var folder=root.path_join(".ssrg_import/tx-%d-%d" % [Time.get_ticks_usec(),randi()])
 	DirAccess.make_dir_recursive_absolute(folder)
 	var tx={"folder":folder,"ops":[],"state":"prepared","library_fingerprint":fingerprint(songs),"id":id,"warnings":[],"saved_keys":[]}
@@ -181,7 +193,7 @@ static func prepare(root:String,item:Dictionary,songs:Array,cancel:Callable=Call
 		if count not in keys:keys.append(count)
 		tx.saved_keys.append(count)
 		song.bpm=float(chart.bpm)
-	if tx.saved_keys.is_empty():
+	if tx.saved_keys.is_empty() and not refresh:
 		remove_private_tree(folder);return {"skipped":true,"reason":"No missing or safely replaceable difficulties.","warnings":tx.warnings}
 	var audio_target="songs/"+id+"."+format
 	if not FileAccess.file_exists(root.path_join(audio_target)):
@@ -297,7 +309,8 @@ static func recover(root:String) -> Array:
 	for name in DirAccess.get_directories_at(base):
 		if not name.begins_with("tx-"):continue
 		var folder=base.path_join(name)
-		if FileAccess.file_exists(folder.path_join("done")):continue
+		# A finished import keeps nothing needed: its files are saved and its backups only served a rollback.
+		if FileAccess.file_exists(folder.path_join("done")):remove_private_tree(folder);continue
 		var tx=read_json(folder.path_join("journal.json"),{})
 		if not tx is Dictionary or tx.is_empty():tx=read_json(folder.path_join("journal.json.bak"),{})
 		if not tx is Dictionary or tx.is_empty():
