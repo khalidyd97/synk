@@ -42,7 +42,7 @@ func run() -> void:
 	# hud-3: SetCardTierColor at the no-card index 0 (IngameScene.unity CardTierColors*[0]).
 	use_run(false);check(game.ssrg_imported_run(),"Imported run")
 	stage.configure(world)
-	check(same(stage.press.material_override.get_shader_parameter("base_color"),Color(.31132078,.31132078,.31132078,.5882353)),"Imported: BottomBar takes CardTierColors[0] (no-card grey)")
+	check(same(stage.press.material_override.get_shader_parameter("base_color"),Color8(255,220,65,149)),"Imported: BottomBar is gold like SYNK's own songs (user choice over SKD's no-card grey)")
 	check(stage.track_glows.size()==2 and stage.track_glows.all(func(g): return g.visible),"Imported: TrackGlowL/R are drawn")
 	check(stage.track_glows.all(func(g): return same(g.material_override.get_shader_parameter("tint"),Color(.5188679,.5188679,.5188679,.03529412))),"Imported: track glows take CardTierColorsGlow[0]")
 	check(stage.get("sides")==null and stage.find_child("SideLeft",true,false)==null,"Imported: no side_l/side_r wedge (their UVs sample an empty atlas area)")

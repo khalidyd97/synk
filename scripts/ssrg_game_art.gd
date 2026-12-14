@@ -9,6 +9,18 @@ const CATALOG = preload("res://scripts/ssrg_game_catalog.gd")
 
 # The game whose art is in place ("" = built-in art).
 static var current: String = ""
+# Unified UI (Settings): one look for every SSRG game, from the pack loaded into UNIFIED_ID
+# (tools/make_unified_ui_pack.py). Off, or with no such pack, each game shows its own art.
+const UNIFIED_ID = "SYNK Unified UI"
+static var unified: bool = false
+# The game last asked for, so the look can be re-applied when Unified UI is switched.
+static var requested: String = ""
+static func unified_ready() -> bool:
+	return unified and CATALOG.has_pack(UNIFIED_ID)
+static func reapply() -> void:
+	var game_id = requested
+	restore()
+	apply(game_id)
 # The game's colour for a role with the built-in colour's alpha kept (for SYNK's see-through panels).
 static func tint(role: String, built_in: Color) -> Color:
 	var value = color(role,built_in)
@@ -28,7 +40,9 @@ static func color(role: String, built_in: Color) -> Color:
 
 # Puts the game's art in place (and takes any other game's out). A game without art gets the built-in art.
 static func apply(game_id: String) -> void:
+	requested = game_id
 	var id = CATALOG.normalize(game_id) if not game_id.is_empty() else ""
+	if not id.is_empty() and unified_ready(): id = CATALOG.normalize(UNIFIED_ID)
 	if id == current: return
 	restore()
 	if id.is_empty(): return
@@ -66,3 +80,4 @@ static func restore() -> void:
 	held.clear()
 	colors = {}
 	current = ""
+	requested = ""

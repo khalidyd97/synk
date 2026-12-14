@@ -100,6 +100,7 @@ def game_art(app_path: str, scratch: Path):
     print(f"Reading {Path(app_path).name} ...")
     app = SuperStarArt(app_path)
     found, review, same, missing = {}, [], 0, 0
+    absent = []  # sprites this game does not have: recoloured later, not left in SKD's pink
     for path, source in sorted(sources.items()):
         built_in_file = ROOT / path.replace("res://", "")
         if not built_in_file.exists():
@@ -110,11 +111,13 @@ def game_art(app_path: str, scratch: Path):
             name = next((n for n in [source["tex"]] + FALLBACKS.get(source["tex"], []) if n in app.objects), None)
             if name is None:
                 missing += 1
+                absent.append(path)
                 continue
             version = app.image(name)
         else:
             if source["atlas"] not in app.objects:
                 missing += 1
+                absent.append(path)
                 continue
             sheet = app.image(source["atlas"])
             at, error = find_exact(sheet, built_in)
@@ -132,6 +135,7 @@ def game_art(app_path: str, scratch: Path):
                 version = sheet.crop((at[0], at[1], at[0] + w, at[1] + h))
             else:
                 missing += 1
+                absent.append(path)
                 continue
         version = fit_canvas(version, built_in.size)
         if difference(version, built_in) < 3.0:
@@ -142,7 +146,7 @@ def game_art(app_path: str, scratch: Path):
         found[path] = name
         review.append((path, built_in, version))
     print(f"Art: {len(found)} sprites differ from SYNK's, {same} are the same, {missing} not found in this app")
-    return found, review
+    return found, review, absent
 
 
 def game_colors(app_path: str) -> dict:
@@ -189,6 +193,47 @@ def game_colors(app_path: str) -> dict:
     return changed
 
 
+def main_color(image):
+    """The image's strongest colour: the mean of its most saturated visible pixels (None if it is grey)."""
+    import colorsys
+
+    image = image.convert("RGBA").resize((64, 64))
+    pixels = [p for p in image.getdata() if p[3] > 128]
+    rated = sorted(((colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[1] * (max(r, g, b) / 255), (r, g, b)) for r, g, b, a in pixels), reverse=True)
+    top = [rgb for score, rgb in rated[: max(1, len(rated) // 5)] if score > 0.3]
+    if not top:
+        return None
+    return tuple(sum(c[i] for c in top) / len(top) / 255 for i in range(3)) + (1.0,)
+
+
+def recolored(image, rgba):
+    """SKD's pink art in another colour: every coloured pixel takes the colour's hue; brightness, white and
+    grey parts stay, so gradients and highlights keep their shape."""
+    import colorsys
+    from PIL import Image
+
+    hue, saturation, _ = colorsys.rgb_to_hsv(*rgba[:3])
+    out = Image.new("RGBA", image.size)
+    pixels = []
+    for r, g, b, a in image.convert("RGBA").getdata():
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if s > 0.08:
+            r, g, b = (round(c * 255) for c in colorsys.hsv_to_rgb(hue, s, v))
+        pixels.append((r, g, b, a))
+    out.putdata(pixels)
+    return out
+
+
+def pinkish(image) -> bool:
+    """True when the sprite is coloured with SKD's pink/magenta (hue 280-350 degrees)."""
+    import colorsys
+
+    image = image.convert("RGBA").resize((48, 48))
+    hsv = [colorsys.rgb_to_hsv(r / 255, g / 255, b / 255) for r, g, b, a in image.getdata() if a > 128]
+    hues = [h for h, s, v in hsv if s > 0.15 and v > 0.15]
+    return len(hues) > 20 and sum(1 for h in hues if 0.77 <= h <= 0.98) > len(hues) * 0.6
+
+
 def tinted(path: Path, rgba):
     """The sprite's shape (alpha and brightness) in the given colour."""
     from PIL import Image
@@ -201,6 +246,32 @@ def tinted(path: Path, rgba):
               for v, a in zip(light.getdata(), image.getchannel("A").getdata())]
     out.putdata(pixels)
     return out
+
+
+def recolor_absent(art, review, absent, colors, scratch: Path) -> None:
+    from PIL import Image
+
+    # No readable accent (P NATION colours it with sprites): the game's own Start button says it.
+    plate = art.get("res://assets/ssrg_ui/skd/start_plate.png")
+    if "accent" not in colors and plate:
+        accent = main_color(Image.open(scratch / plate))
+        if accent:
+            colors["accent"] = colors["menu_icon"] = accent
+            print(f"Theme colour accent taken from the Start button: {tuple(round(v, 3) for v in accent)}")
+    if "accent" not in colors:
+        return
+    colors.setdefault("heart_on", colors["accent"])  # a liked song's heart: the game's colour, not SKD's pink
+    # Sprites the game does not have would stay in SKD's pink: they take the game's accent instead.
+    for path in absent:
+        built_in = Image.open(ROOT / path.replace("res://", "")).convert("RGBA")
+        if not pinkish(built_in):
+            continue
+        file_name = f"art/{len(art)}.png"
+        version = recolored(built_in, colors["accent"])
+        version.save(scratch / file_name)
+        art[path] = file_name
+        review.append((path, built_in, version))
+        print(f"Recoloured {path.replace('res://assets/', '')} (not in this game) with its accent")
 
 
 def review_sheet(review, out: Path) -> None:
@@ -281,8 +352,9 @@ def main() -> int:
             from superstar_songs import app_icon
 
             (scratch / "art").mkdir()
-            art, review = game_art(str(app), scratch / "art")
+            art, review, absent = game_art(str(app), scratch / "art")
             colors = game_colors(str(app))
+            recolor_absent(art, review, absent, colors, scratch)
             for path, role in TINTED.items():
                 if role in colors:
                     from PIL import Image

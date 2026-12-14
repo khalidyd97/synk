@@ -10,6 +10,8 @@ uniform float floor_entrance : hint_range(0.0,1.0) = 1.0;
 uniform float rail_side = 1.0;
 // A second copy of the rail drawn above the judgment bar: the rail's light only, no road.
 uniform bool rail_only = false;
+// Old SSRG UI: only the translucent black road, under the 2014 silver rails (they draw their own lines).
+uniform bool floor_only = false;
 // The recorder: 1 keeps only the rail's bright line and drops the glow around it.
 uniform float calm = 0.0;
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
@@ -50,6 +52,7 @@ void fragment(){
         // Fade the faintest glow out smoothly, so it leaves no edge across the bar.
         ALPHA=art.a*tint.a*rail_wipe*smoothstep(0.0,.16,rail_entrance)*light*smoothstep(0.02,0.22,light);
     }
+    if(floor_only && !road) ALPHA=0.0;
     if(calm>0.0 && !road){
         // The glow is coloured and the line itself is near white, so keep what is white.
         float white=min(painted.r,min(painted.g,painted.b));

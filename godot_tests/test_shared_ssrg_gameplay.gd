@@ -43,7 +43,7 @@ func run() -> void:
 	game.prefs.set_value("highway","old_ssrg_ui",true)
 	world.refresh_highway_look()
 	check(world.uses_projected_highway() and world.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"Old SSRG art retains the source 2D highway projection")
-	check(world.ssrg_theme.original_stage.old_rails.all(func(rail):return rail.visible) and world.ssrg_theme.original_stage.rails.all(func(rail):return not rail.visible),"Old SSRG mode uses the silver rails")
+	check(world.ssrg_theme.original_stage.old_rails.all(func(rail):return rail.visible) and world.ssrg_theme.original_stage.rails.all(func(rail):return rail.visible and rail.material_override.get_shader_parameter("floor_only")),"Old SSRG mode uses the silver rails over the new UI's black road only")
 	check(world.ssrg_theme.original_stage.old_rails[0].material_override.shader.resource_path.ends_with("ssrg_old_rail.gdshader"),"Old SSRG mode uses the striped silver rail")
 	check(world.ssrg_theme.original_stage.old_rail_glows.all(func(rail):return rail.visible),"Old SSRG mode uses the separate source light strips")
 	check(world.ssrg_theme.original_stage.old_rail_dots.all(func(dot):return dot.visible and dot.material_override.get_shader_parameter("artwork").resource_path.contains("Main_side light_R")),"Old SSRG rail dots use the extracted side-light sprite")

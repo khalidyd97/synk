@@ -86,6 +86,8 @@ func run() -> void:
 	var stage=browser.backdrop.texture
 	browser.select_song("skd_select_fixture_1");browser.select_song("skd_select_fixture_4")
 	check(stage!=null and browser.backdrop.texture==stage and stage.resource_path.ends_with("select_stage.png"),"The purple stage backdrop never changes with the selection")
+	# The card tag: plain SuperStar titles are the first-verse cut; only extra cuts name themselves.
+	check(browser.version_text("Save U",120.0)=="Verse 1" and browser.version_text("Jealous (Full)",120.0)=="full" and browser.version_text("Breakthrough (Full Version)")=="full" and browser.version_text("LOVE SCENARIO [Verse2]")=="Verse 2" and browser.version_text("What Type of X [Verse 2] ")=="Verse 2" and browser.version_text("WHISTLE (Acoustic Ver.)")=="Verse 1" and browser.version_text("Long",200.0)=="full","Card tags: plain titles say Verse 1, [Full] and long plain songs say full")
 
 	# layout-2 / layout-3 / layout-6 / layout-10: album-coloured cards with inset art, cyan frame, full-width shelf.
 	await process_frame

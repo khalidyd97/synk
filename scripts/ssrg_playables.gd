@@ -1153,7 +1153,7 @@ func build_card(slot: Control, song: Dictionary) -> void:
 	var blur: TextureRect = art.get_meta("blur")
 	blur.texture = pieces.blur; blur.visible = true
 	blur.modulate = Color(pieces.tint.r*.72,pieces.tint.g*.72,pieces.tint.b*.72)
-	version_tag(card,str(song.title),Rect2(Vector2((width-side)*.5,(156.0-52.0)*u-side*.5),Vector2(side,side)))
+	version_tag(card,str(song.title),Rect2(Vector2((width-side)*.5,(156.0-52.0)*u-side*.5),Vector2(side,side)),float(song.get("length",0.0)))
 	marquee_title(card,str(song.title),Vector2(15.0*u,211.0*u),Vector2(184.0*u,38.0*u),20.0*u,colors[1])
 	# The heart (36 px ring, 26x22 heart, 70 px touch) and the play count beside it (layout-4).
 	var heart = Button.new(); card.add_child(heart); heart.focus_mode = Control.FOCUS_NONE; heart.flat = true
@@ -1246,16 +1246,21 @@ func release_far_cards(left: float, right: float) -> void:
 		released += 1
 
 # layout-9: SKD shows a white version tag at the top right of every card's art ("Verse 1", "full").
-# "Mad [Verse 1]" -> "Verse 1"; "Lies (Full)" -> "full"; titles without a bracketed version say "full".
-func version_text(title: String) -> String:
-	var found = RegEx.create_from_string("[\\[(]\\s*(Full|Verse\\s*\\d|Bridge|Remix|Acoustic|Short)\\s*[\\])]\\s*$").search(title)
-	if not found: return "full"
-	var value = found.get_string(1)
-	return "full" if value.to_lower() == "full" else value
+# SuperStar games name only the extra cuts: "Mad [Verse 2]", "Lies [Full]", "Breakthrough (Full Version)".
+# A plain title is the game's standard first-verse cut (YG: every plain song runs 66-143 s, every
+# [Full] 164-250 s), so it says "Verse 1"; a plain song longer than FULL_LENGTH is a full track.
+const FULL_LENGTH = 155.0
+func version_text(title: String, length: float = 0.0) -> String:
+	var found = RegEx.create_from_string("[\\[(]\\s*(Full(?:\\s*Ver(?:sion|\\.)?)?|Verse\\s*\\d)\\s*[\\])]\\s*$").search(title.strip_edges())
+	if found:
+		var value = found.get_string(1)
+		if value.to_lower().begins_with("full"): return "full"
+		return "Verse " + value.right(1)
+	return "full" if length >= FULL_LENGTH else "Verse 1"
 
-func version_tag(parent: Control, title: String, art: Rect2) -> void:
+func version_tag(parent: Control, title: String, art: Rect2, length: float = 0.0) -> void:
 	var u = unit()
-	var tag = Label.new(); tag.text = version_text(title)
+	var tag = Label.new(); tag.text = version_text(title,length)
 	tag.add_theme_font_override("font",font_bold()); tag.add_theme_font_size_override("font_size",roundi(10.5*u))
 	tag.add_theme_color_override("font_color",Color(0.05,0.05,0.06))
 	var pill = StyleBoxFlat.new(); pill.bg_color = Color.WHITE; pill.set_corner_radius_all(roundi(7.0*u))

@@ -22,6 +22,9 @@ var hit_size_input: Stepper
 var style_tiles: Dictionary = {}
 var old_ssrg_ui_row: PanelContainer
 var old_ssrg_ui_switch: Switch
+var unified_ui_row: PanelContainer
+var unified_ui_switch: Switch
+var unified_ui_picker: FileDialog
 var synk_mode_switch: Switch
 var road_bends_switch: Switch
 var lane_rings_switch: Switch
@@ -281,6 +284,14 @@ func refresh_backdrop_cards() -> void:
         box.border_color=ACCENT if chosen else Color("373c55")
         box.set_border_width_all(3 if chosen else 1)
         for state in ["normal","hover","pressed","focus"]: backdrop_cards[key].add_theme_stylebox_override(state,box)
+func choose_unified_ui_pack() -> void:
+    if NativeFilePicker.open(false,func(paths): if not paths.is_empty(): load_unified_ui_pack(paths[0])): return
+    unified_ui_picker.popup_centered_ratio(.75)
+func load_unified_ui_pack(path: String) -> void:
+    var problem: String=game.load_unified_ui_pack(path)
+    var hint: Label=unified_ui_row.find_children("*","Label",true,false)[1]
+    if not problem.is_empty(): hint.text=problem
+    elif not SsrgGameArt.unified: game.change_unified_ui(true)
 func row(parent: Node,title: String,hint: String,height: float=132) -> PanelContainer:
     var panel=PanelContainer.new(); parent.add_child(panel); panel.custom_minimum_size=Vector2(0,height)
     panel.add_theme_stylebox_override("panel",style(Color("141414"),Color("292c43"),18))
@@ -556,6 +567,16 @@ func build_highway(items: VBoxContainer) -> void:
     old_ssrg_ui_row=row(items,"Old SSRG look","STAYC note sprites, guide rings, judgment bar and thin edge rails.",112)
     old_ssrg_ui_switch=Switch.new();add_control(old_ssrg_ui_row,old_ssrg_ui_switch,152)
     connect_switch(old_ssrg_ui_switch,game.change_old_ssrg_ui)
+    # One look for every SSRG game, from a unified UI pack (tools/make_unified_ui_pack.py).
+    unified_ui_row=row(items,"Unified UI","Every SSRG game uses one look from a UI pack instead of its own art.",112)
+    var load_pack=action(unified_ui_row.get_meta("control_line"),"LOAD PACK",choose_unified_ui_pack)
+    load_pack.custom_minimum_size=Vector2(200,72);load_pack.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+    unified_ui_switch=Switch.new();add_control(unified_ui_row,unified_ui_switch,152)
+    connect_switch(unified_ui_switch,game.change_unified_ui)
+    unified_ui_picker=FileDialog.new();add_child(unified_ui_picker);unified_ui_picker.use_native_dialog=true
+    unified_ui_picker.access=FileDialog.ACCESS_FILESYSTEM;unified_ui_picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE
+    unified_ui_picker.filters=PackedStringArray(["*.zip;Unified UI pack"])
+    unified_ui_picker.file_selected.connect(load_unified_ui_pack)
     var modes=row(items,"Colors","Theme keeps the style's colors. Adaptive takes them from the song's artwork.",148)
     var mode_row=HBoxContainer.new(); mode_row.add_theme_constant_override("separation",12)
     add_control(modes,mode_row,440)
@@ -718,6 +739,12 @@ func refresh() -> void:
     if old_ssrg_ui_row:
         old_ssrg_ui_row.visible=game.highway_style=="ssrg"
         old_ssrg_ui_switch.set_pressed_no_signal(bool(game.prefs.get_value("highway","old_ssrg_ui",false)))
+    if unified_ui_row:
+        var loaded=preload("res://scripts/ssrg_game_catalog.gd").has_pack(SsrgGameArt.UNIFIED_ID)
+        unified_ui_switch.set_pressed_no_signal(SsrgGameArt.unified)
+        unified_ui_switch.disabled=not loaded and not SsrgGameArt.unified
+        var hint: Label=unified_ui_row.find_children("*","Label",true,false)[1]
+        hint.text="Every SSRG game uses one look from a UI pack instead of its own art." if loaded else "Load a UI pack first (make it with tools/make_unified_ui_pack.py)."
     for kind in color_mode_tiles: color_mode_tiles[kind].selected=kind==game.highway_colors
     if not song_preview_toggle: return
     ssrg_health_toggle.set_pressed_no_signal(game.ssrg_health_disabled)

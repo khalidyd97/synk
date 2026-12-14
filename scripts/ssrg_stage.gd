@@ -20,7 +20,9 @@ const HOLD_BLINK_TINT=Color(.5377358198165894,.5377358198165894,.537735819816589
 # (f593d0), TrackGlowL/R CardTierColorsGlow (f59408/f59430) and SideEffs the Eff RGB under their animated
 # alpha. Sides (CardTierColorsDark, f59494) are not built: see build_tier_pieces. CardBottomGold (bottom_gold) is only on for index 4 (f5959c-f595a8),
 # so it is never built here.
-const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)
+const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)  # SKD's grey (no longer used for the bar)
+# The judgment bar is gold in the old and the new SSRG UI alike (a bar colour chosen in Settings wins).
+const GOLD_BAR_COLOR=Color8(255,220,65,149)
 const TIER_GLOW_COLOR=Color(.5188679,.5188679,.5188679,.03529412)
 const TIER_EFF_COLOR=HOLD_BLINK_TINT
 # hud-2: SideBallSprNames[0] = 'Main_side light_EM' (ingame_6_eff_sa_one, additive).
@@ -167,18 +169,37 @@ func _init() -> void :
 		feedback.material_override=material.duplicate();feedback.material_override.render_priority=5
 		add_child(feedback);feedback_marks.append(feedback)
 
+# A long tapered strip (points: top-left, top-right, bottom-left, bottom-right) cut into OLD_STRIP_SEGMENTS
+# pieces along its length. As one quad its two triangles warp the across-the-rail coordinate, so a band
+# drawn at a fixed share of the width (the coloured line) slid sideways and vanished as the rail narrowed.
+const OLD_STRIP_SEGMENTS = 64
+func tapered_strip(points:Array, unit:float, height:float) -> SurfaceTool:
+	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for step in OLD_STRIP_SEGMENTS:
+		var rows=[]
+		for t in [float(step)/OLD_STRIP_SEGMENTS,float(step+1)/OLD_STRIP_SEGMENTS]:
+			rows.append([(points[0] as Vector2).lerp(points[2],t),(points[1] as Vector2).lerp(points[3],t),t])
+		for corner in [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]:
+			var row=rows[corner[0]];var point:Vector2=row[corner[1]]
+			surface.set_uv(Vector2(row[2],float(corner[1])))
+			surface.add_vertex(Vector3(point.x*unit,height,-(point.y+234.0)*unit))
+	return surface
+
+const OLD_RAIL_OUTER = 2.2
+const OLD_RAIL_TOP_HALF = .9
 func make_old_rail(side:int, unit:float) -> MeshInstance3D:
 	# The 2014 rail is a broad silver strip with a narrow red line on its
 	# highway-facing edge. Its center follows the recovered 2D rail boundary.
 	var start=OLD_RAIL_TOP;var finish=Vector2(side*OLD_RAIL_BOTTOM_X,OLD_RAIL_BOTTOM_Y)
 	var direction=(finish-start).normalized()
 	var normal=Vector2(-direction.y,direction.x)
-	var points=[start-normal*2.5,start+normal*2.5,finish-normal*30.0,finish+normal*30.0]
-	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index in [0,1,2,2,1,3]:
-		var point:Vector2=points[index]
-		surface.set_uv(Vector2(0.0 if index<2 else 1.0,0.0 if index%2==0 else 1.0))
-		surface.add_vertex(Vector3(point.x*unit,.11,-(point.y+234.0)*unit))
+	# The 2014 rail (reference screenshot) is 1.6 times as wide as the first reconstruction: it keeps its
+	# road-side edge and grows outward (outward is +normal on the right rail, -normal on the left).
+	var minus=OLD_RAIL_OUTER if side<0 else 1.0
+	var plus=1.0 if side<0 else OLD_RAIL_OUTER
+	# In perspective the rail narrows to almost nothing where the road meets the distance (OLD_RAIL_TOP_HALF).
+	var points=[start-normal*OLD_RAIL_TOP_HALF*minus,start+normal*OLD_RAIL_TOP_HALF*plus,finish-normal*30.0*minus,finish+normal*30.0*plus]
+	var surface=tapered_strip(points,unit,.11)
 	var rail=MeshInstance3D.new();rail.mesh=surface.commit()
 	rail.name="OldRailLeft" if side<0 else "OldRailRight"
 	var material=ShaderMaterial.new();material.shader=preload("res://scripts/ssrg_old_rail.gdshader")
@@ -189,21 +210,23 @@ func make_old_rail(side:int, unit:float) -> MeshInstance3D:
 	rail.visible=false
 	return rail
 
+const OLD_GLOW_HALO = 4.0
 func make_old_rail_glow(side:int, unit:float) -> MeshInstance3D:
 	var centers=old_rail_light_centers(side)
 	var top_center:Vector2=centers[0];var bottom_center:Vector2=centers[1]
 	var normal=Vector2(-(bottom_center-top_center).normalized().y,(bottom_center-top_center).normalized().x)
-	var points=[top_center-normal*.5,top_center+normal*.5,bottom_center-normal*4.2,bottom_center+normal*4.2]
-	var surface=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for index in [0,1,2,2,1,3]:
-		var point:Vector2=points[index]
-		surface.set_uv(Vector2(0.0 if index<2 else 1.0,0.0 if index%2==0 else 1.0))
-		surface.add_vertex(Vector3(point.x*unit,.12,-(point.y+234.0)*unit))
+	# Run on 10% past the rail's end, so the line never stops above the screen's bottom edge.
+	bottom_center=top_center.lerp(bottom_center,1.1)
+	# The glow round the coloured line (the rail draws the line itself), tapering with the rail: half width 3.2 at the bottom
+	# with a soft halo of the same colour OLD_GLOW_HALO times wider, over the rail and past both edges.
+	var points=[top_center-normal*3.2*OLD_RAIL_TOP_HALF/30.0*OLD_GLOW_HALO,top_center+normal*3.2*OLD_RAIL_TOP_HALF/30.0*OLD_GLOW_HALO,bottom_center-normal*3.2*OLD_GLOW_HALO,bottom_center+normal*3.2*OLD_GLOW_HALO]
+	var surface=tapered_strip(points,unit,.12)
 	var glow=MeshInstance3D.new();glow.mesh=surface.commit()
 	glow.name="OldRailGlowLeft" if side<0 else "OldRailGlowRight"
 	var material=ShaderMaterial.new();material.shader=preload("res://scripts/ssrg_old_rail_glow.gdshader")
 	material.render_priority=-5
 	material.set_shader_parameter("artwork",preload("res://assets/ssrg/old_ui/track/Main_side line_01.png"))
+	material.set_shader_parameter("halo",OLD_GLOW_HALO)
 	glow.material_override=material
 	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.visible=false
@@ -215,8 +238,10 @@ func old_rail_light_centers(side:int) -> Array:
 	# In the 2014 close-up the colored line lies toward the outside third of
 	# the silver rail, leaving the wider pale band on the highway-facing side.
 	var inward=1.0 if side<0 else -1.0
-	var top_center=start-normal*inward*.95
-	var bottom_center=finish-normal*inward*11.4
+	# The thin coloured line sits about 65% of the way from the road-side edge to the outer edge.
+	var out_top=-OLD_RAIL_TOP_HALF+.65*OLD_RAIL_TOP_HALF*(1.0+OLD_RAIL_OUTER);var out_bottom=-30.0+.65*30.0*(1.0+OLD_RAIL_OUTER)
+	var top_center=start-normal*inward*out_top
+	var bottom_center=finish-normal*inward*out_bottom
 	return [top_center,bottom_center]
 
 func make_old_rail_dot(side:int, unit:float) -> MeshInstance3D:
@@ -229,7 +254,7 @@ func make_old_rail_dot(side:int, unit:float) -> MeshInstance3D:
 	var start=OLD_RAIL_TOP;var finish=Vector2(side*OLD_RAIL_BOTTOM_X,OLD_RAIL_BOTTOM_Y)
 	material.set_shader_parameter("rail_start",Vector2(start.x*unit,-(start.y+234.0)*unit))
 	material.set_shader_parameter("rail_end",Vector2(finish.x*unit,-(finish.y+234.0)*unit))
-	material.set_shader_parameter("rail_half_widths",Vector2(2.5,30.0)*unit)
+	material.set_shader_parameter("rail_half_widths",Vector2(OLD_RAIL_TOP_HALF,30.0)*unit)
 	dot.material_override=material
 	dot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dot.visible=false
@@ -251,8 +276,12 @@ func update(world: Node3D) -> void :
 	if world.game.old_ssrg_ui():
 		var presentation=world.game.ssrg_presentation
 		var rave_color:Color=presentation.beam_color if presentation and presentation.active else Color8(255,67,88)
-		var chosen=world.custom_color("rail_color")
-		if chosen!=null:rave_color=chosen
+		# The rails glow in the rave's colour under a colour theme too; only a hand-picked rail colour wins.
+		var picked=str(world.game.get("rail_color")) if world.game.get("rail_color")!=null else ""
+		if picked!="":rave_color=Color.from_string(picked,rave_color)
+		for rail in old_rails:
+			rail.material_override.set_shader_parameter("accent",rave_color)
+			rail.material_override.set_shader_parameter("motion_time",world.game.hud_motion_time)
 		for rail in old_rail_glows:
 			rail.material_override.set_shader_parameter("accent",rave_color)
 			rail.material_override.set_shader_parameter("motion_time",world.game.hud_motion_time)
@@ -565,7 +594,10 @@ func configure(world: Node3D) -> void :
 	# Source gold tier, unless the player picked a judgment band color. SYNK mode's bar
 	# carries its own colours, so it is drawn untinted.
 	var band = world.custom_color("band_color")
-	var band_color:Color=(Color(band,.82) if band != null else Color8(255,75,91,210)) if old_ui else Color8(255,220,65,149)
+	# The SSRG bar stays gold under a colour theme; only a bar colour picked by hand replaces it.
+	var picked_text = str(world.game.get("band_color")) if world.game.get("band_color") != null else ""
+	var picked_band = Color.from_string(picked_text,Color.BLACK) if picked_text != "" else null
+	var band_color:Color=Color(picked_band,.82) if picked_band != null else GOLD_BAR_COLOR
 	if synk: band_color=Color(band,.95) if band != null else Color(1,1,1,.95)
 	press.material_override.set_shader_parameter("base_color",band_color)
 	press_glow.material_override.set_shader_parameter("glow_color",Color(SYNK_GLOW,150.0/255.0) if synk and band == null else Color(band_color,150.0/255.0))
@@ -577,7 +609,9 @@ func configure(world: Node3D) -> void :
 	var rail_tint = world.custom_color("rail_color")
 	if rail_tint == null: rail_tint = Color.WHITE
 	for rail in rails:
-		rail.visible = stock_road and not old_ui
+		# The old UI keeps the new rails' black road (only that) so every rave's background stays behind it.
+		rail.visible = stock_road
+		rail.material_override.set_shader_parameter("floor_only", old_ui)
 		rail.material_override.set_shader_parameter("artwork", rail_art)
 		rail.material_override.set_shader_parameter("tint", rail_tint)
 		rail.material_override.set_shader_parameter("floor_opacity",clampf(float(world.game.highway_opacity),.3,1.6))
@@ -604,7 +638,7 @@ func configure(world: Node3D) -> void :
 	tier_stage_applied=skd
 	for piece in track_glows+side_effs+side_balls:piece.visible=skd and stock_road
 	if skd:
-		press.material_override.set_shader_parameter("base_color",TIER_BAR_COLOR)
+		press.material_override.set_shader_parameter("base_color",Color(picked_band,.82) if picked_band != null else GOLD_BAR_COLOR)
 		press_glow.visible=false
 		entrance_shadow.visible=false
 		for glow in track_glows:glow.material_override.set_shader_parameter("tint",TIER_GLOW_COLOR)
