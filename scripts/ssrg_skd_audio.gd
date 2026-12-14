@@ -12,6 +12,9 @@ extends Node
 #   SOUND_CANCEL (and CLOSE) -> cancel   SOUND_SELECT -> easy   SOUND_GAMEOVER -> gameover
 #   SOUND_START -> start         SOUND_LOADINGCHEER -> loadingcheer   SOUND_RESULTCHEER -> resultcheer
 #   BGM_RESULT -> bgm_result     SOUND_HEART_ON (field 0x318) -> heart_on (the song select's favourite heart)
+#   The result screen's (ResultScene, ssrg_skd_result.gd): SOUND_STAR -> cardreceive (one per star, OnStarSound
+#   0xFD40CC), SOUND_STAR_PRISM -> rainbow_star (all SUPER PERFECT), SOUND_RESULTSCORE2S -> resultscore2s
+#   (the note and total count-ups), SOUND_EXCELLENT -> excellent (the CLEARED stamp).
 const DIR="res://assets/ssrg/imported/sfx/"
 const CLIPS={
 	"rave1":preload(DIR+"rave1.ogg"),
@@ -26,6 +29,10 @@ const CLIPS={
 	"loadingcheer":preload(DIR+"loadingcheer.ogg"),
 	"resultcheer":preload(DIR+"resultcheer.ogg"),
 	"heart_on":preload(DIR+"heart_on.ogg"),
+	"cardreceive":preload(DIR+"cardreceive.ogg"),
+	"rainbow_star":preload(DIR+"rainbow_star.ogg"),
+	"resultscore2s":preload(DIR+"resultscore2s.ogg"),
+	"excellent":preload(DIR+"excellent.ogg"),
 }
 const RESULT_BGM=preload(DIR+"bgm_result.ogg")
 # IngameView.PlaySfx (0x143B2BC) and SoundFx.Play(string) (0xD9F228) both pass volume 0.7 (float at
@@ -70,6 +77,12 @@ func emit_clip(clip:String) -> void:
 	if DisplayServer.get_name()=="headless":return
 	var player:=players[next_voice];next_voice=(next_voice+1)%VOICES
 	player.stream=CLIPS[clip];player.play()
+
+## SoundFx.StopAll: the result screen's skip silences every playing effect (the BGM keeps going).
+var stops:=0
+func stop_sfx() -> void:
+	stops+=1
+	for player in players:player.stop()
 
 ## The result screen's BGM_RESULT loop. It follows SYNK's menu-music switch: muted when that is off.
 func start_result_bgm() -> void:

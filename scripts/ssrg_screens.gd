@@ -28,6 +28,8 @@ const RESULT_EDGE=Color(.2,.85,1,.45)
 const JUDGEMENT_ROWS=[["judge_sperfect","PERFECT"],["judge_perfect","GREAT"],["judge_good","GOOD"],["judge_miss","MISS"]]
 const RANK_BADGES={"SS":"rank_ss","S":"rank_s","A":"rank_a","B":"rank_b","C":"rank_c","D":"rank_d"}
 const SkdAudio=preload("res://scripts/ssrg_skd_audio.gd")
+const SkdResult=preload("res://scripts/ssrg_skd_result.gd")
+var skd_result:Control
 static func art(name:String) -> Texture2D:return load("res://assets/ssrg_ui/result/"+name+".png")
 var speed_label:Label
 var speed_controls:Array=[]
@@ -106,6 +108,8 @@ func _ready() -> void:
 	sprite_action(result_content,"RETRY",.015,.885,.2,.1,"button_dark",Color.WHITE,retry)
 	sprite_action(result_content,"LOBBY",.4,.885,.2,.1,"button_dark_alt",Color.WHITE,leave_to_lobby)
 	sprite_action(result_content,"SONG LIST",.785,.885,.2,.1,"button_gold",Color(.16,.11,.06),leave_results)
+	# An imported song's result is SKD's own ResultScene (ssrg_skd_result.gd); the panels above stay hidden then.
+	skd_result=SkdResult.new();skd_result.game=game;skd_result.screens=self;result_root.add_child(skd_result)
 # A shade or picture that runs past the safe area to every edge of the display.
 func bleed(control:Control) -> void:
 	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -195,14 +199,32 @@ func _process(delta:float) -> void:
 	if pausing or result_root.visible:
 		age+=delta
 		var panel=pause_root if pausing else result_root
-		panel.modulate.a=clampf(age/.18,0,1)
+		# SKD's result opens at once (Fade.Close() with no duration); SYNK's panels fade in over 0.18 s.
+		panel.modulate.a=1.0 if skd_result_open() else clampf(age/.18,0,1)
 		# Keep all controls inside the same safe area as the gameplay HUD; the result screen's
 		# backdrop and shade still cover the whole display.
 		if pausing:panel.position=safe.position;panel.size=safe.size
 		else:result_content.position=safe.position;result_content.size=safe.size
+func skd_result_open() -> bool:return result_root.visible and skd_result.visible
+## Back key / Escape on the result screen: SKD's OnSelectMusic once unlocked, ignored while locked.
+func handles_back() -> bool:return game.mode=="results" and skd_result_open()
+func back() -> void:skd_result.back()
 func show_results(info:Dictionary) -> void:
 	result_info=info.duplicate(true);age=0
 	game.results_screen.hide()
+	var skd=bool(info.get("ssrg",false))
+	result_backdrop.visible=not skd;result_content.visible=not skd
+	for child in result_root.get_children():
+		if child is ColorRect:child.visible=not skd
+	if skd:
+		# audio-11: ResultScene.OnOpen (0xFCD17C) starts BGM_RESULT (bgm_result, looped, volume 0.7); the
+		# result screen then runs its own sequence and sounds (ssrg_skd_result.gd).
+		result_root.show();result_root.modulate.a=1.0
+		var skd_audio=SkdAudio.find(self)
+		if skd_audio:skd_audio.start_result_bgm()
+		skd_result.open(result_info)
+		return
+	skd_result.close()
 	result_title.text=str(info.get("title",""))
 	result_artist.text=str(info.get("artist",""))
 	var new_best=bool(info.get("new_best",false)) and not info.get("auto_play",false) and not info.get("practice",false)

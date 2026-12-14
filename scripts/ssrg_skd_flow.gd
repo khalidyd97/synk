@@ -24,7 +24,8 @@ const RING_DEGREES=2160.0
 const RING_SPIN_END=2.6666667
 # IngameView.OnClose 0x1445684: Fade.Out(Color.black, 0.5) before the result scene.
 const FINISH_FADE=0.5
-# The result root's own fade-in (ssrg_screens.gd); the black lifts at the same pace (not an SKD value).
+# A black lift after the finish fade (not an SKD value). No longer used: SKD's result opens at once
+# (ResultScene.OnOpen, Fade.Close() with no duration), so main.show_pending_results does not call it.
 const RESULT_REVEAL=0.18
 # PopupGameOver.AnimationPlayAndShow plays an unrecovered clip; a short fade stands in for it.
 const GAMEOVER_FADE=0.25
@@ -188,7 +189,7 @@ func countdown_time() -> float:
 	if game.stage_intro and game.stage_intro.running():return -1.0
 	return RESUME_SECONDS-float(game.resume_countdown)
 
-# Called from main.show_pending_results for an imported run: the 0.5 s black lifts as the results arrive.
+# The 0.5 s black lifting as the results arrive (unused since the SKD result screen opens at once).
 func begin_result_reveal() -> void:result_fade_age=0.0
 
 func black_alpha(delta:float) -> float:

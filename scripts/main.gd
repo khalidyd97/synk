@@ -263,6 +263,22 @@ func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
 	var channel=lane*12.0/float(SynkChart.MAX_LANE)
 	return SsrgRules.contains_lane(ui_point,channel,ssrg_lane_count) or (roundi(channel) in [0,12] and SsrgRules.side_channel(ui_point,ssrg_lane_count)==roundi(channel))
 
+# Optional x-axis judging (imported SSRG songs, off by default). SKD still carries an unused
+# IngameView.CheckJudgementByPosition (0x143B9B8): a touch counts as on target when
+# RATE_JUDGEMENT_SPERFECT_X_POS_DISTANCE (31.8 canvas units, IngameScene.unity:67366) is greater than
+# |TouchTrackCenter13Positions[channel] - touch x|. With the option on, a hit timed for SUPER PERFECT
+# that lands farther from its lane centre than that is graded PERFECT instead.
+const SKD_SPERFECT_X_DISTANCE = 31.8
+func ssrg_x_judgement_on() -> bool:
+	return ssrg_imported_run() and not auto_play and bool(prefs.get_value("ssrg","x_judgement",false))
+
+func ssrg_x_judged_grade(entry: Dictionary, grade: String) -> String:
+	if grade != "PERFECT" or not ssrg_x_judgement_on() or not pointers.has(entry.get("pointer",-999)): return grade
+	var touch: Dictionary = pointers[entry.pointer]
+	if not touch.has("ssrg_ui"): return grade
+	var channel = float(entry.note.lane)*12.0/float(SynkChart.MAX_LANE)
+	return grade if SKD_SPERFECT_X_DISTANCE > absf(SsrgRules.channel_center(channel)-float(touch.ssrg_ui.x)) else "GREAT"
+
 func hit_good_window(kind: String = "tap") -> float:
 	return SsrgRules.good_window() if ssrg_playable_run else (.23*extras.scale() if kind=="slide" else extras.good_window())
 var ssrg_playable_previous_style = "gold"
@@ -3006,6 +3022,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif song_details.visible: close_song_details()
 		elif mode=="library": set_mode("menu")
 		elif mode=="editor": close_editor()
+		elif ssrg_screens.handles_back(): ssrg_screens.back()
 		else: toggle_pause()
 	# flow-14: fingers held through an imported song's pause still report their moves and releases (queued
 	# for the run's next update, as SKD keeps its Touches); new touches meanwhile belong to the popup.
@@ -3603,6 +3620,8 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	if variants.judge_bonus(entry,error): return
 	var grade=source_grade if not source_grade.is_empty() else (SsrgRules.grade(error) if ssrg_playable_run else ("MISS" if error<0 else ("PERFECT" if error<=extras.perfect_window() else ("GREAT" if error<=extras.great_window() else "GOOD"))))
 	if grade=="MISS": error=-1
+	# Note heads judged on timing only (no forced grade): the optional x-axis check can lower S.PERFECT.
+	if source_grade.is_empty() and error>=0: grade=ssrg_x_judged_grade(entry,grade)
 	if OS.is_debug_build() and ssrg_playable_run and error<0 and entry.note.kind=="slide":
 		var next=SsrgSustain.next_node(entry.note,int(entry.get("checks_done",0)))
 		print("SSRG_SLIDE_MISS ",JSON.stringify({"time":song_time,"head":entry.note.time,"started":entry.started,"next":next.time,"end":next.is_end,"checks_done":entry.get("checks_done",0),"owner":entry.pointer,"last_owner":entry.get("sustain_last_pointer",-999),"release_at":entry.get("ssrg_release_at",-1),"release_lane":entry.get("ssrg_release_lane",-1),"release_canceled":entry.get("ssrg_release_canceled",false),"contacts":pointers.size()}))
@@ -3648,6 +3667,8 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	judgment_counts[judgement]+=1
 	if ssrg_playable_run and error>=0 and not complete:
 		entry.sustain_grade=judgement;entry.sustain_rate=SsrgRules.rate(error);entry.ssrg_contact=true;entry.ssrg_tick_at=song_time
+		# A head the x-axis option lowered to PERFECT carries a PERFECT rate into its long note.
+		if judgement=="GREAT" and entry.sustain_rate>=SsrgRules.SUPER_PERFECT_RATE: entry.sustain_rate=SsrgRules.SUPER_PERFECT_RATE-.001
 	if error>=0:
 		add_points(judgement)
 		if stage_intro and stage_intro.play_cover:stage_intro.play_cover.on_note_hit(judgement)
@@ -3749,8 +3770,9 @@ func show_pending_results() -> void:
 	var imported_result=pending_results.get("ssrg",false)
 	# An imported song arrives from black (flow-2), so its cover has nothing to fly from.
 	if not imported_result: preload("res://scripts/cover_flight.gd").fly(self,results_screen.card)
-	set_mode("results")
-	if imported_result and skd_flow: skd_flow.begin_result_reveal()
+	# SKD's result opens at once (ResultScene.OnOpen: Fade.Close() with no duration): no screen dissolve and
+	# no black lift for an imported song.
+	set_mode("results",not imported_result)
 	if pending_results.get("ssrg",false):ssrg_screens.show_results(pending_results)
 	else:results_screen.show_results(pending_results)
 	# The new results card owns its typography after the finish transition.

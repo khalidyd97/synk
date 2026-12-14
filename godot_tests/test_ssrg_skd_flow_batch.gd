@@ -213,7 +213,8 @@ func run() -> void:
 	check(game.mode=="play" and absf(flow_layer.black.color.a-.5)<.01,"Imported: OnClose fades to black over 0.5 s")
 	game.advance_finish(.3)
 	check(game.mode=="results" and game.ssrg_screens.result_info.get("ssrg",false),"Imported: the result follows the fade")
-	flow();check(flow_layer.black.visible and flow_layer.black.color.a>.9,"Imported: the result reveals from black")
+	# ResultScene.OnOpen calls Fade.Close() with no duration: the result is there at once, no black lift.
+	flow();check(not flow_layer.black.visible or is_zero_approx(flow_layer.black.color.a),"Imported: the result opens at once")
 	game.set_mode("menu")
 	start_run(true)
 	game.begin_finish({"final_rave_delay":0.0,"counts":{}})

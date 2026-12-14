@@ -4,6 +4,7 @@ const Action = preload("res://scripts/settings_action.gd")
 const Levels = preload("res://scripts/chart_levels.gd")
 const SsrgImport = preload("res://scripts/ssrg_import.gd")
 const SkdAudio = preload("res://scripts/ssrg_skd_audio.gd")
+const SkdResult = preload("res://scripts/ssrg_skd_result.gd")
 const UiIcons = preload("res://scripts/ui_icons.gd")
 const TEXT = Color("f4f1ea")
 const MUTED = Color(.8,.82,.95,.6)
@@ -987,9 +988,13 @@ func build_card(slot: Control, song: Dictionary) -> void:
 		stars.draw_texture_rect(skd("star_empty"),Rect2(Vector2.ZERO,stars.size),false)
 		var keys = int(chart_for(id).get("keys",difficulty()))
 		var earned = star_count(id,difficulty())
+		# GetAlbumItemViewData (0xC0551C): difficulty 3 (rainbow star_3) once the chart has an
+		# all-SUPER-PERFECT clear (IsAllSuperPerfectCleared, 0xC05650); UpdateStar (0x1283024) then shows
+		# starCount stars of that sprite.
+		var sprite_name = "star_prism" if star_prism(id,difficulty()) else STAR_SPRITES.get(keys,"star_hard")
 		for i in earned:
 			var center = Vector2(stars.size.x*.5+(39.0-39.0*i)*u,stars.size.y*.5)
-			stars.draw_texture_rect(skd(STAR_SPRITES.get(keys,"star_hard")),Rect2(center-Vector2(19,19)*u,Vector2(38,38)*u),false))
+			stars.draw_texture_rect(skd(sprite_name),Rect2(center-Vector2(19,19)*u,Vector2(38,38)*u),false))
 	nine(card,"card_line",Rect2(Vector2(-2.5,-2.5)*u,Vector2(219,317)*u),[10,10,10,10],Color(1,1,1,.627))
 	var frame = nine(card,"card_frame_selected",Rect2(Vector2(0,-1.5)*u,Vector2(214,315)*u),[22,22,22,30])
 	frame.visible = false; frame.modulate.a = 0.0
@@ -1078,18 +1083,30 @@ func marquee_title(parent: Control, value: String, at: Vector2, box_size: Vector
 	ticker.tween_interval(1.0)
 	ticker.tween_property(strip,"position:x",-travel,travel/(40.0*unit())).from(0.0)
 
-# layout-5: the song's stars on one difficulty (AlbumItemView.UpdateStar(starCount, difficult)):
-# SS three, S two, any other clear one.
-func star_count(id: String, keys: int = 0) -> int:
+# layout-5: the song's stars on one difficulty (AlbumItemView.UpdateStar(starCount, difficult)): the best
+# SKD star count saved with the record (ssrg_skd_result.gd star_count, the result screen's rule). Records
+# saved before that field fall back to SS three, S two, any other clear one.
+func star_record(id: String, keys: int) -> Dictionary:
 	if keys == 0: keys = difficulty()
 	var chart = chart_for(id) if keys == difficulty() else {}
 	if chart.is_empty():
 		for c in charts_for(id):
 			if int(c.keys) == keys: chart = c
-	if chart.is_empty(): return 0
-	var rank = str(best(id,str(chart.variant)).get("rank",""))
+	if chart.is_empty(): return {}
+	return best(id,str(chart.variant))
+
+func star_count(id: String, keys: int = 0) -> int:
+	var record = star_record(id,keys)
+	if record.has("stars"): return int(record.stars)
+	var rank = str(record.get("rank",""))
 	if rank.is_empty(): return 0
 	return 3 if rank == "SS" else (2 if rank == "S" else 1)
+
+# The chart's best is an all-SUPER-PERFECT clear (older records: 100 % accuracy).
+func star_prism(id: String, keys: int = 0) -> bool:
+	var record = star_record(id,keys)
+	if record.has("prism"): return bool(record.prism)
+	return not record.is_empty() and float(record.get("accuracy",0.0)) >= 100.0
 
 # --- Groups view: group (artist) -> songs ----------------------------------
 func group_of(song: Dictionary) -> String:
@@ -1173,7 +1190,7 @@ func group_card(entry: Dictionary) -> Control:
 		var id = str(song.id)
 		earned += star_count(id,keys)
 		var chart = chart_for(id)
-		if not chart.is_empty() and float(best(id,str(chart.variant)).get("accuracy",0.0)) >= 100.0: perfect += 1
+		if not chart.is_empty() and star_prism(id,keys): perfect += 1
 		if is_favorite(id): liked += 1
 	var total = entry.songs.size()
 	sprite(card,STAR_SPRITES[keys],Rect2(Vector2(57.0-15.2,166.0-15.2)*u,Vector2(30.4,30.4)*u))
@@ -1589,6 +1606,19 @@ func open_options() -> void:
 	icon_on(auto,"play")
 	var shuffle_tile = options_tile(index,"SHUFFLE",1,func(): close_options(); SkdAudio.play(self,"select"); shuffle()); index += 1
 	icon_on(shuffle_tile,"retry")
+	# X JUDGE: SKD's unused position check (main.gd ssrg_x_judgement_on): S.PERFECT also needs the
+	# touch within 31.8 canvas units of the lane centre. Off by default; imported songs only.
+	var x_tile = options_tile(index,"X JUDGE",1,Callable()); index += 1
+	var x_state = skd_label(x_tile,"",Rect2(Vector2(0,6.0*u),Vector2(95.0*u,26.0*u)),font_bold(),17.0*u,Color.WHITE)
+	var show_x = func():
+		var on = bool(game.prefs.get_value("ssrg","x_judgement",false))
+		x_state.text = "ON" if on else "OFF"; x_state.add_theme_color_override("font_color",PINK if on else Color(1,1,1,.6))
+	show_x.call()
+	x_tile.tooltip_text = "S.PERFECT also needs your touch near the lane centre (SKD's unused position check)"
+	x_tile.pressed.connect(func():
+		SkdAudio.play(self,"select")
+		game.prefs.set_value("ssrg","x_judgement",not bool(game.prefs.get_value("ssrg","x_judgement",false)))
+		game.prefs.save("user://preferences.cfg"); show_x.call())
 	var tools = options_tile(index,"SONG OPTIONS",1,Callable()); index += 1
 	icon_on(tools,"list")
 	tools.disabled = selected_id.is_empty() or browsing_groups()
@@ -1930,8 +1960,13 @@ func record_result() -> void:
 	game.prefs.set_value("ssrg_plays",id,play_count(id)+1)
 	var key = id+"|"+str(running.variant)
 	var previous = best(id,str(running.variant))
+	var record = previous.duplicate()
 	if int(game.score) > int(previous.get("score",-1)):
-		game.prefs.set_value("ssrg_best_v2",key,{"score":int(game.score),"rank":game.rank_name(),"combo":int(game.max_combo),"accuracy":snappedf(game.accuracy(),.01)})
+		record = {"score":int(game.score),"rank":game.rank_name(),"combo":int(game.max_combo),"accuracy":snappedf(game.accuracy(),.01)}
+	# The SKD stars and the all-SUPER-PERFECT flag keep their best ever, whichever run had the best score.
+	record["stars"] = maxi(int(previous.get("stars",0)),SkdResult.star_count(game.judgment_counts))
+	record["prism"] = bool(previous.get("prism",false)) or SkdResult.all_super_perfect(game.judgment_counts)
+	game.prefs.set_value("ssrg_best_v2",key,record)
 	game.prefs.save("user://preferences.cfg")
 
 # Stacked cover cards with a play mark and a coral "+": the empty library's illustration.

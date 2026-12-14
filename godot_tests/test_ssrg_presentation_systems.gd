@@ -79,7 +79,9 @@ func run() -> void:
 	game.ssrg_forced_run=false
 	var info={"ssrg":true,"ssrg_lane_count":7,"ssrg_style":"gold","title":"Fixture","score":12345,"accuracy":98.5,"max_combo":33,"counts":{"PERFECT":30,"GREAT":2,"GOOD":1,"MISS":0}}
 	game.set_mode("results");game.ssrg_screens.show_results(info);game.ssrg_screens._process(.2)
-	check(game.ssrg_screens.result_root.visible and game.ssrg_screens.result_score.text==game.format_score(12345),"Source results display actual run score")
+	# Imported results are SKD's ResultScene (ssrg_skd_result.gd): the total counts up, a tap jumps to the end.
+	game.ssrg_screens.skd_result.skip()
+	check(game.ssrg_screens.result_root.visible and game.ssrg_screens.skd_result.visible and game.ssrg_screens.skd_result.total_label.text==game.format_score(12345),"Source results display actual run score")
 	game.ssrg_screens.retry()
 	check(game.ssrg_playable_run and game.ssrg_lane_count==7 and game.mode=="play","Results retry restores SSRG run and lane count")
 	game.set_mode("menu");game.ssrg_screens._process(0)
