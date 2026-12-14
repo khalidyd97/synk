@@ -37,6 +37,9 @@ const SKD_FONTS = "res://assets/fonts/skd/"
 const CANVAS = Vector2(1136.0,640.0)
 const PINK = Color(1,.145,.647)            # Difficult circle_line / circle and their titles
 const PLUM = Color(.443,.075,.413)         # START text &2268
+# A game pack can bring its own colours for these (SsrgGameArt.color); SKD's are the built-in ones.
+func pink() -> Color: return SsrgGameArt.color("accent",PINK)
+func plum() -> Color: return SsrgGameArt.color("start_text",PLUM)
 const HEART_TINT = Color(1,.788,.941)      # SelectMusicItem Heart/Image
 const DIFFICULTY_KEYS = [4,7,13]
 const DIFFICULTY_NAMES = {4: "Easy", 7: "Normal", 13: "Hard"}
@@ -116,6 +119,9 @@ var menu_layer: Control
 var carousel: ScrollContainer
 var backdrop: TextureRect
 var padding_bars: Array = []
+var stage_clip: Control
+var stage_video: VideoStreamPlayer
+var stage_video_path = ""
 var empty_label: Label
 # Shown when no SSRG songs are imported yet: an illustration and the two ways to add songs.
 var empty_state: Control
@@ -309,11 +315,17 @@ func lock_touch(seconds: float) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# layout-1: SKD's fixed purple stage (VideoControl.Open(SelectMusic) in SetDifficult). The clip
-	# itself is not in the APK, so this is a frame of SKD's own bokeh video (title_24.webm) graded to
-	# the song select's purple. It is the same for every song and never changes with the selection.
+	DirAccess.make_dir_recursive_absolute(CARD_ART_DIR)
+	# layout-1: the stage clip SKD opens in SetDifficult (VideoControl.Open(SelectMusic)): one looping clip per
+	# difficulty (video_easy / video_normal / video_hard, 12.6 s, 1136x640). Each game brings its own in a game
+	# pack (tools/make_game_pack.py, the Games tile's Pack button); without one the purple still shows.
 	backdrop = TextureRect.new(); place(backdrop,self,0,0,1,1); backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.texture = skd("select_stage"); backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	stage_clip = Control.new(); place(stage_clip,self,0,0,1,1); stage_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE; stage_clip.clip_contents = true
+	stage_video = VideoStreamPlayer.new(); stage_clip.add_child(stage_video); stage_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_video.expand = true; stage_video.loop = true; stage_video.volume_db = -80.0
+	stage_clip.resized.connect(fit_stage_video)
+	visibility_changed.connect(update_stage_video)
 	# SKD dims what lies outside its padded canvas (paddingBG: black at 0.35); here, outside the safe area.
 	for side in 2:
 		var bar = ColorRect.new(); add_child(bar); bar.color = Color(0,0,0,.353); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -388,7 +400,7 @@ func _ready() -> void:
 	status_label = Label.new(); safe_content.add_child(status_label); status_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var toast = StyleBoxFlat.new(); toast.bg_color = Color(0.031,0.035,0.082,.88); toast.set_corner_radius_all(6)
+	var toast = StyleBoxFlat.new(); toast.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.88)); toast.set_corner_radius_all(6)
 	toast.content_margin_left = 18; toast.content_margin_right = 18; toast.content_margin_top = 8; toast.content_margin_bottom = 8
 	status_label.add_theme_stylebox_override("normal",toast); status_label.add_theme_font_size_override("font_size",17)
 	status_label.modulate.a = 0.0
@@ -430,7 +442,10 @@ func show_games() -> void:
 	for bar in padding_bars: bar.visible = false
 
 func open_game(id:String) -> void:
+	update_stage_video.call_deferred()
 	selected_game=preload("res://scripts/ssrg_game_catalog.gd").normalize(id)
+	# The game's own art (game pack) for its song list, songs and results.
+	SsrgGameArt.apply(selected_game)
 	game_filter=selected_game;group_level="";search.clear()
 	# input-2: the last selected song (SKD's SelectedMusicCode), on the one global difficulty (input-1).
 	selected_id=str(game.prefs.get_value("ssrg_last_song",selected_game,""))
@@ -438,7 +453,7 @@ func open_game(id:String) -> void:
 	games_page.hide();song_page.show()
 	layout_page()
 	slide_pending = true
-	refresh_songs()
+	if not keep_shelf(): refresh_songs()
 	play_intro()
 
 func back() -> void:
@@ -475,14 +490,17 @@ func save_last_song() -> void:
 func layout_page() -> void:
 	var u = unit(); var page = page_size(); var cy = center_y()
 	carousel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	carousel.position = Vector2(0,cy-200.0*u); carousel.size = Vector2(page.x,436.0*u)
+	# Full screen: the shelf runs under the side insets to the screen edges (cards keep their spots).
+	var edges = edge_bleed()
+	carousel.position = Vector2(-edges.x,cy-200.0*u); carousel.size = Vector2(page.x+edges.x+edges.y,436.0*u)
 	empty_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	empty_label.position = Vector2(page.x*.1,cy-40.0*u); empty_label.size = Vector2(page.x*.8,80.0*u)
 	# paddingBG: dim whatever lies outside the safe area.
 	var inner = song_page.get_global_rect(); var outer = get_global_rect()
 	padding_bars[0].position = Vector2.ZERO; padding_bars[0].size = Vector2(maxf(0.0,inner.position.x-outer.position.x),outer.size.y)
 	padding_bars[1].position = Vector2(inner.end.x-outer.position.x,0); padding_bars[1].size = Vector2(maxf(0.0,outer.end.x-inner.end.x),outer.size.y)
-	for bar in padding_bars: bar.visible = song_page.visible and bar.size.x > 1.0
+	# SYNK shows the song list full screen: no paddingBG dimming beside the safe area.
+	for bar in padding_bars: bar.visible = false
 	status_label.position = Vector2(page.x*.2,cy+150.0*u); status_label.size = Vector2(page.x*.6,0)
 	status_label.add_theme_font_size_override("font_size",roundi(17.0*u))
 
@@ -499,7 +517,14 @@ func shelf_spacer() -> Control:
 	return spacer
 
 # The shelf's first spot: a card's left edge sits just right of the « arrow, at SKD's 99 canvas px.
-func first_spot() -> float: return roundf(99.0*unit())
+func first_spot() -> float: return roundf(99.0*unit())+edge_bleed().x
+
+# Screen pixels beyond the page (the safe area) on each side: x left, y right, z top, w bottom. The bars
+# and the shelf reach into them so the screen fills the display; buttons and text stay inside the page.
+func edge_bleed() -> Vector4:
+	if song_page == null or not is_instance_valid(song_page) or not song_page.is_inside_tree(): return Vector4.ZERO
+	var inner = song_page.get_global_rect(); var outer = get_global_rect()
+	return Vector4(maxf(0.0,inner.position.x-outer.position.x),maxf(0.0,outer.end.x-inner.end.x),maxf(0.0,inner.position.y-outer.position.y),maxf(0.0,outer.end.y-inner.end.y))
 
 # The leading spacer: with the shelf scrolled to the start, the first card sits in the first spot.
 func lead_spacer() -> Control:
@@ -657,7 +682,9 @@ func play_preview() -> void:
 
 func refresh_stats() -> void:
 	var songs = shown_songs() if not selected_game.is_empty() else ssrg_songs()
-	var liked = favorites.filter(func(id): return songs.any(func(x): return str(x.id)==id)).size()
+	var shown_ids = {}
+	for song in songs: shown_ids[str(song.id)] = true
+	var liked = favorites.filter(func(id): return shown_ids.has(id)).size()
 	stats_text = "%d song%s  ·  %d favourite%s" % [songs.size(),"" if songs.size()==1 else "s",liked,"" if liked==1 else "s"]
 
 # --- SSRG songs ------------------------------------------------------------------------
@@ -665,12 +692,21 @@ func ssrg_songs() -> Array:
 	return game.library.songs.filter(func(s): return s.has("ssrg"))
 
 func charts_for(id: String) -> Array:
-	# [{keys, variant, notes, density, length}] for each saved key count, fewest keys first.
+	# [{keys, variant}] (plus notes, density and bpm when known) for each saved key count, fewest keys first.
 	if chart_cache.has(id): return chart_cache[id]
 	# Songs imported by this version carry a summary, so the chart files need not be read.
 	var entry: Dictionary = game.song_entry_for_id(id)
 	if entry.get("ssrg_charts") is Array and not entry.ssrg_charts.is_empty():
 		chart_cache[id] = entry.ssrg_charts; return chart_cache[id]
+	# Imported songs list their key counts (song.ssrg); the list only needs which difficulties exist,
+	# so their chart files are not opened and parsed here (about 30 ms a song on a phone).
+	if entry.get("ssrg") is Array and not entry.ssrg.is_empty():
+		var listed: Array = []
+		for count in [4,7,13]:
+			if count in entry.ssrg.map(func(k): return int(k)) and FileAccess.file_exists(Levels.chart_path(id,Levels.key(count))):
+				listed.append({"keys":count,"variant":Levels.key(count)})
+		if not listed.is_empty():
+			chart_cache[id] = listed; return listed
 	var result: Array = []
 	for count in [4,7,13]:
 		var variant = Levels.key(count)
@@ -693,6 +729,31 @@ func song_length(song: Dictionary) -> float:
 	return float(meta.get("duration",song.get("length",0.0)))
 
 # input-1: one difficulty for every song (SKD's GameControl.SelectedDifficult, saved as "cfg_dif").
+# The stage clip covers the screen (the clips are 1136x640) and follows the chosen difficulty; it plays
+# only while the song list is on screen.
+func fit_stage_video() -> void:
+	if stage_video == null: return
+	var area = stage_clip.size; var clip = Vector2(1136,640)
+	var scale = maxf(area.x/clip.x,area.y/clip.y)
+	stage_video.size = clip*scale; stage_video.position = (area-clip*scale)*.5
+
+func update_stage_video() -> void:
+	if stage_video == null: return
+	if not is_visible_in_tree():
+		if stage_video.is_playing(): stage_video.stop()
+		return
+	var path = preload("res://scripts/ssrg_game_catalog.gd").stage_video(selected_game,difficulty())
+	stage_clip.visible = not path.is_empty()
+	if path.is_empty():
+		if stage_video.is_playing(): stage_video.stop()
+		stage_video_path = ""; return
+	if path != stage_video_path:
+		var stream = VideoStreamTheora.new(); stream.file = path
+		stage_video.stream = stream; stage_video_path = path
+		stage_video.play()
+	elif not stage_video.is_playing(): stage_video.play()
+	fit_stage_video()
+
 func difficulty() -> int:
 	var keys = int(game.prefs.get_value("ssrg","difficulty",13))
 	return keys if keys in DIFFICULTY_KEYS else 13
@@ -715,15 +776,35 @@ func set_difficulty(keys: int) -> void:
 	SkdAudio.play(self,"select")
 	if keys == difficulty(): return
 	game.prefs.set_value("ssrg","difficulty",keys); game.prefs.save("user://preferences.cfg")
+	update_stage_video()
 	# layout-5: every card's stars follow the chosen difficulty; the list is not slid in again.
 	if browsing_groups(): refresh_songs(); return
 	for id in rows:
 		if is_instance_valid(rows[id].get("stars")): rows[id].stars.queue_redraw()
 	refresh_detail()
 
+# The song shelf set aside while groups are shown (Groups toggle, a group opened), put back as it was when
+# the same songs come back in the same order: {"ids": Array, "slots": Array, "rows": Dictionary, "unit": float}.
+var stashed_shelf: Dictionary = {}
+
+func drop_stashed_shelf() -> void:
+	for slot in stashed_shelf.get("slots",[]):
+		if is_instance_valid(slot) and slot.get_parent() == null: trash.append(slot)
+	stashed_shelf = {}
+
 func refresh_songs() -> void:
 	if carousel_drag:carousel_drag.stop()
 	if carousel_tween:carousel_tween.kill()
+	# A song shelf (not groups) is kept aside instead of freed: the Groups toggle and back is then instant.
+	var shelf_slots = song_list.get_children().filter(func(child): return child.has_meta("song_id"))
+	if not shelf_slots.is_empty() and row_queue.is_empty():
+		drop_stashed_shelf()
+		for slot in shelf_slots:
+			if slot.get_child_count() > 0 and slot.get_child(0).has_meta("slide"):
+				var slide_tween: Tween = slot.get_child(0).get_meta("slide")
+				if slide_tween: slide_tween.kill()
+			song_list.remove_child(slot)
+		stashed_shelf = {"ids":shelf_slots.map(func(slot): return str(slot.get_meta("song_id"))),"slots":shelf_slots,"rows":rows.duplicate(),"unit":unit()}
 	for child in song_list.get_children():
 		# A card still sliding in stops first, so its tween never runs on a freed card.
 		if child.get_child_count() > 0 and child.get_child(0).has_meta("slide"):
@@ -737,18 +818,10 @@ func refresh_songs() -> void:
 	laid_out_unit = unit()
 	song_list.add_theme_constant_override("separation",roundi(32.0*unit()))
 	song_list.add_child(lead_spacer())
-	var query = search.text.strip_edges().to_lower()
-	var all_songs = ssrg_songs()
-	# Grouped by game folder, A to Z, then by title; a heading starts each game.
-	var songs = all_songs.filter(func(x): return in_filter(x))
-	songs.sort_custom(func(a, b): return sort_key(a) < sort_key(b))
+	var listed = shelf_songs()
+	var songs: Array = listed[0]; var matching: Array = listed[1]
 	if not songs.any(func(s): return str(s.id)==selected_id): selected_id = str(songs[0].id) if not songs.is_empty() else ""
 	var shown = 0
-	var matching: Array = []
-	for song in songs:
-		var haystack = " ".join([str(song.title),str(song.get("artist","")),str(song.get("album",""))]).to_lower()
-		if not query.is_empty() and not haystack.contains(query): continue
-		matching.append(song)
 	if browsing_groups():
 		for entry in group_entries(matching):
 			shown += 1
@@ -757,10 +830,20 @@ func refresh_songs() -> void:
 		# Every song gets a light slot at once, so the shelf has its full width and can centre the
 		# chosen song straight away; a slot's card (cover, blur, title) is built only when it comes
 		# near the view (build_near_cards), so a folder of hundreds of songs opens without stalling.
-		for song in matching:
-			shown += 1
-			var slot = card_slot(str(song.id),card_width()); slot.set_meta("song",song)
-			song_list.add_child(slot)
+		var wanted = matching.map(func(song): return str(song.id))
+		if not stashed_shelf.is_empty() and stashed_shelf.ids == wanted and absf(float(stashed_shelf.unit)-unit()) < .01:
+			# The same songs in the same order: the set-aside shelf goes back, built cards and all.
+			for slot in stashed_shelf.slots: song_list.add_child(slot)
+			rows = stashed_shelf.rows
+			for id in rows.keys():
+				if is_instance_valid(rows[id].get("row")): style_row(rows[id].row,id == selected_id)
+			stashed_shelf = {}; shown = wanted.size()
+		else:
+			drop_stashed_shelf()
+			for song in matching:
+				shown += 1
+				var slot = card_slot(str(song.id),card_width()); slot.set_meta("song",song)
+				song_list.add_child(slot)
 		cards_wait = 1; center_pending = true
 	row_queue.append(shelf_spacer())
 	empty_state.visible = songs.is_empty() and game_filter not in [STAR,GROUPS]
@@ -771,6 +854,43 @@ func refresh_songs() -> void:
 	# A grid with nothing selectable (groups) slides in as soon as its first cards are laid out.
 	if shown == 0: slide_pending = false
 	refresh_detail(); refresh_stats()
+
+# The shelf's songs in order: [every song in the filter, sorted; those also matching the search].
+func shelf_songs() -> Array:
+	var query = search.text.strip_edges().to_lower()
+	# Grouped by game folder, A to Z, then by title; a heading starts each game.
+	var songs = ssrg_songs().filter(func(x): return in_filter(x))
+	# Each song's sort key is worked out once (not on every comparison: hundreds of songs meant
+	# thousands of key builds per sort).
+	var keyed: Array = songs.map(func(song): return [sort_key(song),song])
+	keyed.sort_custom(func(a, b): return a[0] < b[0])
+	songs = keyed.map(func(pair): return pair[1])
+	var matching: Array = []
+	for song in songs:
+		var haystack = " ".join([str(song.title),str(song.get("artist","")),str(song.get("album",""))]).to_lower()
+		if not query.is_empty() and not haystack.contains(query): continue
+		matching.append(song)
+	return [songs,matching]
+
+# The list is kept between visits: opening it again, or coming back from a song, rebuilds it only when its
+# songs or their order changed (new or deleted songs, another sort order, a record that moves a song in a
+# score or play sort). Otherwise the built shelf stays as it was; only the selection, play counts and
+# stars are brought up to date. Returns true when the shelf was kept.
+func keep_shelf() -> bool:
+	if browsing_groups() or not row_queue.is_empty() or abs(unit()-laid_out_unit) > .01: return false
+	var shown: Array = []
+	for slot in song_list.get_children():
+		if slot.has_meta("song_id"): shown.append(str(slot.get_meta("song_id")))
+	var wanted: Array = shelf_songs()[1].map(func(song): return str(song.id))
+	if shown.is_empty() or shown != wanted: return false
+	if not selected_id in wanted: selected_id = wanted[0]
+	for id in rows.keys():
+		if not is_instance_valid(rows[id].get("row")): continue
+		style_row(rows[id].row,id == selected_id)
+		if is_instance_valid(rows[id].get("count")): rows[id].count.text = str(play_count(id))
+		if is_instance_valid(rows[id].get("stars")): rows[id].stars.queue_redraw()
+	center_selected(false); refresh_detail(); refresh_stats()
+	return true
 
 func in_filter(song: Dictionary) -> bool:
 	if not selected_game.is_empty() and category(song)!=selected_game:return false
@@ -789,8 +909,13 @@ func shown_songs() -> Array:
 		return in_filter(x) and (query.is_empty() or haystack.contains(query)))
 
 # The game folder a song was scanned from; songs added with + FILES go under IMPORTED.
+# Normalising a game name walks the catalogue's aliases; the list asks for hundreds of songs at a
+# time (filter, sort, stats), so each raw name's answer is remembered.
+var category_memo: Dictionary = {}
 func category(song: Dictionary) -> String:
-	return preload("res://scripts/ssrg_game_catalog.gd").category(song)
+	var raw = str(song.get("ssrg_game",song.get("album","IMPORTED")))
+	if not category_memo.has(raw): category_memo[raw] = preload("res://scripts/ssrg_game_catalog.gd").category(song)
+	return category_memo[raw]
 
 # --- Cards -------------------------------------------------------------------------------
 # layout-2: SKD tints each card with its album's bgColor and writes the title in its fontColor.
@@ -807,7 +932,16 @@ var art_results: Dictionary = {}
 var art_mutex := Mutex.new()
 const ART_BLUR = preload("res://scripts/gaussian_blur.gd")
 
-func card_art_ready(id: String) -> bool:
+# Cover pieces kept for at most this many songs (the cards near the screen); older ones are let go.
+const ART_CACHE_SIZE = 48
+# Covers prepared at once; cards on screen may always start one.
+const ART_JOBS_NEAR = 4
+var art_used: Array = []
+# Blurs of shared pictures (the placeholder art), by texture.
+var shared_blur: Dictionary = {}
+var shared_fill: Dictionary = {}
+
+func card_art_ready(id: String, start: bool = true) -> bool:
 	if card_art_cache.has(id): return true
 	if art_jobs.has(id):
 		if not WorkerThreadPool.is_task_completed(art_jobs[id]): return false
@@ -817,16 +951,31 @@ func card_art_ready(id: String) -> bool:
 		else: make_card_art(id)
 		return true
 	if game.has_custom_cover(id) and not game.song_cover_textures.has(id):
+		if not start: return false
 		var path = ProjectSettings.globalize_path(game.cover_path(id))
+		var saved = ProjectSettings.globalize_path(CARD_ART_DIR.path_join(id.sha1_text().left(20)))
 		art_jobs[id] = WorkerThreadPool.add_task(func():
-			var result = prepare_card_art(path)
+			var result = prepare_card_art(path,saved)
 			art_mutex.lock(); art_results[id] = result; art_mutex.unlock())
 		return false
 	make_card_art(id)
 	return true
 
-# Worker thread: the saved cover's border colour, its crop to visible pixels, and the crop's blur.
-static func prepare_card_art(path: String) -> Variant:
+# Processed covers are saved here (card-size art, its blur and colour), so each cover is worked out once:
+# <song hash>_<cover file's modified time>_art.png / _blur.png / .json. A changed cover gets a new time.
+const CARD_ART_DIR = "user://ssrg_card_art"
+const CARD_ART_SIDE = 360
+
+# Worker thread: the saved cover's border colour, its crop to visible pixels, and the crop's blur, read
+# from the saved copy when there is one (saved_base: the song's path prefix in CARD_ART_DIR).
+static func prepare_card_art(path: String, saved_base: String = "") -> Variant:
+	var stamp = "%s_%d" % [saved_base,FileAccess.get_modified_time(path)]
+	if not saved_base.is_empty() and FileAccess.file_exists(stamp+".json"):
+		var fill_info = JSON.parse_string(FileAccess.get_file_as_string(stamp+".json"))
+		var art_image = Image.load_from_file(stamp+"_art.png") if FileAccess.file_exists(stamp+"_art.png") else null
+		var blur_image = Image.load_from_file(stamp+"_blur.png") if FileAccess.file_exists(stamp+"_blur.png") else null
+		if fill_info is Array and fill_info.size() >= 3 and art_image and blur_image:
+			return {"art":art_image,"blur":blur_image,"fill":Color(fill_info[0],fill_info[1],fill_info[2])}
 	var cover = Image.new()
 	if cover.load(path) != OK or cover.is_empty(): return null
 	if cover.is_compressed(): cover.decompress()
@@ -842,30 +991,67 @@ static func prepare_card_art(path: String) -> Variant:
 	var used = cover.get_used_rect()
 	if used.size.x > 8 and used.size.y > 8 and (used.size.x < cover.get_width()*.97 or used.size.y < cover.get_height()*.97):
 		trimmed = cover.get_region(used)
-	return {"cover":cover,"trimmed":trimmed,"blur":ART_BLUR.of_image(trimmed if trimmed else cover,20,2.6),"fill":fill}
+	var art: Image = trimmed if trimmed else cover
+	var blur: Image = ART_BLUR.of_image(art,20,2.6)
+	# Card size is enough for the card (and keeps memory down); the full cover stays on disk.
+	if maxi(art.get_width(),art.get_height()) > CARD_ART_SIDE:
+		art = art.duplicate()
+		var scale = float(CARD_ART_SIDE)/maxi(art.get_width(),art.get_height())
+		art.resize(maxi(1,roundi(art.get_width()*scale)),maxi(1,roundi(art.get_height()*scale)),Image.INTERPOLATE_LANCZOS)
+	if not saved_base.is_empty():
+		# The song's older saved copies (an earlier cover) go first.
+		var folder = saved_base.get_base_dir(); var prefix = saved_base.get_file()+"_"
+		for old in DirAccess.get_files_at(folder):
+			if old.begins_with(prefix): DirAccess.remove_absolute(folder.path_join(old))
+		art.save_png(stamp+"_art.png"); blur.save_png(stamp+"_blur.png")
+		var out = FileAccess.open(stamp+".json",FileAccess.WRITE)
+		if out: out.store_string(JSON.stringify([fill.r,fill.g,fill.b])); out.close()
+	return {"art":art,"blur":blur,"fill":fill}
 
 func store_card_art(id: String, result: Dictionary) -> void:
-	var cover = ImageTexture.create_from_image(result.cover)
-	if not game.song_cover_textures.has(id): game.song_cover_textures[id] = cover
-	var art: Texture2D = ImageTexture.create_from_image(result.trimmed) if result.trimmed else game.song_cover_textures[id]
+	# The card keeps its own textures (not the game's shared cover cache), so letting it go frees them.
+	var art: Texture2D = ImageTexture.create_from_image(result.art)
 	var fill: Color = result.fill
 	fill = Color(fill.r*.85,fill.g*.85,fill.b*.85,1.0)
 	var ink = Color.WHITE if fill.get_luminance() < .6 else Color(0.05,0.05,0.06)
 	card_color_cache[id] = [fill,ink]
 	card_art_cache[id] = {"art":art,"blur":ImageTexture.create_from_image(result.blur),"tint":Color.WHITE}
+	remember_art(id)
+
+# Most recently used last; beyond ART_CACHE_SIZE the oldest pieces not on a built card are dropped.
+func remember_art(id: String) -> void:
+	art_used.erase(id); art_used.append(id)
+	var index = 0
+	while art_used.size() > ART_CACHE_SIZE and index < art_used.size():
+		var old = str(art_used[index])
+		if old != selected_id and not (rows.has(old) and is_instance_valid(rows[old].row)):
+			art_used.remove_at(index); card_art_cache.erase(old); card_color_cache.erase(old)
+		else: index += 1
 
 # Main thread: covers already loaded, and the shared placeholder art.
 func make_card_art(id: String) -> void:
 	card_colors(id)
 	var texture = game.cover_texture_for_id(id)
 	var trimmed = trimmed_art(texture)
-	card_art_cache[id] = {"art":trimmed,"blur":ART_BLUR.of(trimmed,20,2.6) if trimmed else null,"tint":Color.WHITE if game.has_custom_cover(id) else game.cover_tint_for_id(id)}
+	# Songs without their own cover share one placeholder picture: blur it once, not once per song.
+	var blur: Texture2D = null
+	if trimmed:
+		var key = trimmed.get_instance_id()
+		if not shared_blur.has(key): shared_blur[key] = ART_BLUR.of(trimmed,20,2.6)
+		blur = shared_blur[key]
+		if game.has_custom_cover(id): shared_blur.erase(key)
+	card_art_cache[id] = {"art":trimmed,"blur":blur,"tint":Color.WHITE if game.has_custom_cover(id) else game.cover_tint_for_id(id)}
+	remember_art(id)
 
 func card_colors(id: String) -> Array:
 	if card_color_cache.has(id): return card_color_cache[id]
 	var fill = Color(0.1,0.1,0.12)
 	var texture: Texture2D = game.cover_texture_for_id(id)
-	var image: Image = texture.get_image() if texture else null
+	# A shared picture (the placeholder) is read back and averaged once, then only tinted per song.
+	var shared_key = texture.get_instance_id() if texture and not game.has_custom_cover(id) else 0
+	var image: Image = null
+	if shared_key != 0 and shared_fill.has(shared_key): fill = shared_fill[shared_key]
+	else: image = texture.get_image() if texture else null
 	if image and not image.is_empty():
 		image = image.duplicate()
 		if image.is_compressed(): image.decompress()
@@ -877,7 +1063,8 @@ func card_colors(id: String) -> Array:
 					var pixel = image.get_pixel(x,y)
 					if pixel.a > .5: total += pixel; count += 1
 		if count > 0: fill = Color(total.r/count,total.g/count,total.b/count)
-		if not game.has_custom_cover(id): fill *= game.cover_tint_for_id(id)
+		if shared_key != 0: shared_fill[shared_key] = fill
+	if shared_key != 0: fill *= game.cover_tint_for_id(id)
 	fill = Color(fill.r*.85,fill.g*.85,fill.b*.85,1.0)
 	var ink = Color.WHITE if fill.get_luminance() < .6 else Color(0.05,0.05,0.06)
 	card_color_cache[id] = [fill,ink]
@@ -946,7 +1133,7 @@ func song_row(song: Dictionary) -> Control:
 
 # Builds a song's card inside its shelf slot.
 func build_card(slot: Control, song: Dictionary) -> void:
-	slot.remove_meta("song")
+	slot.remove_meta("song"); slot.set_meta("song_data",song)
 	var id = str(song.id); var u = unit()
 	var width = card_width(); var height = card_height()
 	var card = card_button(slot,width,height); card.set_meta("song_id",id)
@@ -1033,9 +1220,30 @@ func build_near_cards(in_view: int, nearby: int) -> bool:
 		else: waiting += 1
 	built = 0
 	for slot in close:
-		if built < nearby and card_art_ready(str(slot.get_meta("song_id"))):
+		# Off-screen cards only start cover work while few are running, so a fast swipe does not queue
+		# a cover for every card it passes.
+		if built < nearby and card_art_ready(str(slot.get_meta("song_id")),art_jobs.size() < ART_JOBS_NEAR):
 			build_card(slot,slot.get_meta("song")); built += 1
+	release_far_cards(left,right)
 	return waiting == 0
+
+# Cards more than RELEASE_SCREENS shelf widths away are let go (nodes, title marquee and all) and built
+# again when the shelf comes back near; a long list then costs the same as a short one.
+const RELEASE_SCREENS = 2.0
+func release_far_cards(left: float, right: float) -> void:
+	var reach = carousel.size.x*RELEASE_SCREENS
+	var released = 0
+	for slot in song_list.get_children():
+		if released >= 6: return
+		if slot.has_meta("song") or not slot.has_meta("song_data") or slot.get_child_count() == 0: continue
+		var id = str(slot.get_meta("song_id",""))
+		if id == selected_id: continue
+		var a = slot.position.x; var b = a+slot.size.x
+		if b > left-reach and a < right+reach: continue
+		for child in slot.get_children(): slot.remove_child(child); child.queue_free()
+		slot.set_meta("song",slot.get_meta("song_data"))
+		if rows.has(id) and rows[id].get("slot") == slot: rows.erase(id)
+		released += 1
 
 # layout-9: SKD shows a white version tag at the top right of every card's art ("Verse 1", "full").
 # "Mad [Verse 1]" -> "Verse 1"; "Lies (Full)" -> "full"; titles without a bracketed version say "full".
@@ -1282,6 +1490,13 @@ func jump_first() -> void:
 		if carousel_tween: carousel_tween.kill()
 		carousel_tween = create_tween(); carousel_tween.tween_property(carousel,"scroll_horizontal",0,.1)
 		return
+	# A long way back: jump most of it at once (no card on the way is built or loads its cover),
+	# then make the usual short slide to the first song.
+	var near = first_spot()+carousel.size.x
+	if carousel.scroll_horizontal > near*2:
+		if carousel_tween: carousel_tween.kill()
+		if carousel_drag: carousel_drag.stop()
+		carousel.scroll_horizontal = int(near)
 	select_song(ids[0])
 
 func center_selected(animate: bool) -> void:
@@ -1296,7 +1511,7 @@ func center_selected(animate: bool) -> void:
 	# enough to bring it in, in SKD's 0.1 s linear tween.
 	var bar = carousel.get_h_scroll_bar()
 	var left = carousel.scroll_horizontal
-	var spot = first_spot(); var margin = roundf(32.0*unit())
+	var spot = first_spot(); var margin = roundf(32.0*unit())+edge_bleed().y
 	var wanted = card.position.x-spot
 	if animate:
 		var on_left = card.position.x-left; var on_right = on_left+card.size.x
@@ -1363,7 +1578,7 @@ func _notification(what: int) -> void:
 	# Cover work still running writes into this screen; let it finish first.
 	for task in art_jobs.values(): WorkerThreadPool.wait_for_task_completion(task)
 	art_jobs.clear()
-	for node in trash + [speed_label,note_size_button,search,logout_button,add_button]:
+	for node in trash + [speed_label,note_size_button,search,logout_button,add_button] + stashed_shelf.get("slots",[]):
 		if node is Node and is_instance_valid(node) and node.get_parent() == null: node.free()
 	trash.clear()
 
@@ -1402,8 +1617,9 @@ func refresh_detail() -> void:
 # The common top bar (Game.unity TopView, 56 px): profile picture and nickname at the left on a
 # darker panel (29.9% of the width), the ≡ menu at the right.
 func build_top_bar(u: float, W: float) -> void:
-	nine(detail,"topbar_bg",Rect2(0,0,W,56.0*u),[22,22,22,30],Color(0.141,0,0.078,.298))
-	block(detail,Rect2(0,0,W*.299,56.0*u),Color(0,0.004,0.059,.298))
+	var e = edge_bleed()
+	nine(detail,"topbar_bg",Rect2(-e.x,-e.z,W+e.x+e.y,56.0*u+e.z),[22,22,22,30],SsrgGameArt.tint("topbar",Color(0.141,0,0.078,.298)))
+	block(detail,Rect2(-e.x,-e.z,W*.299+e.x,56.0*u+e.z),SsrgGameArt.tint("topbar_left",Color(0,0.004,0.059,.298)))
 	var face = Control.new(); put(face,detail,Rect2(Vector2(42.0-23.0,28.0-23.0)*u,Vector2(46,46)*u)); face.clip_contents = true
 	sprite(face,"profile_face",Rect2(Vector2.ZERO,Vector2(46,46)*u))
 	sprite(detail,"heart_ring",Rect2(Vector2(42.0-24.0,28.0-24.0)*u,Vector2(48,48)*u))
@@ -1411,7 +1627,7 @@ func build_top_bar(u: float, W: float) -> void:
 	var name_label = skd_label(detail,name,Rect2(Vector2(74,6)*u,Vector2(240,44)*u),font_title(),20.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
 	title_label = skd_label(detail,game_name(),Rect2(Vector2((74.0+12.0)*u+font_title().get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(20.0*u)).x,8.0*u),Vector2(300,40)*u),font_title(),15.0*u,Color(1,1,1,.6),HORIZONTAL_ALIGNMENT_LEFT)
 	name_label.size.x = minf(name_label.size.x,W*.299-80.0*u)
-	block(detail,Rect2(W-95.0*u,0,95.0*u,56.0*u),Color(0.031,0.035,0.082,.698))
+	block(detail,Rect2(W-95.0*u,-e.z,95.0*u+e.y,56.0*u+e.z),SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.698)))
 	sprite(detail,"menu_button",Rect2(Vector2(W-47.5*u-14.5*u,28.0*u-14.5*u),Vector2(29,29)*u),Color.WHITE,true)
 	var menu = touch(detail,Rect2(W-95.0*u,0,95.0*u,56.0*u),open_options); menu.tooltip_text = "Menu"
 
@@ -1419,7 +1635,7 @@ func build_top_bar(u: float, W: float) -> void:
 # the edge shadow, the sort button (and SYNK's Groups button and crumb beside it), the favourite
 # heart and the « arrow.
 func build_left(u: float, W: float, H: float, cy: float) -> void:
-	sprite(left_side,"shelf_shadow",Rect2(0,cy-266.0*u,140.0*u,466.0*u))
+	sprite(left_side,"shelf_shadow",Rect2(-edge_bleed().x,cy-266.0*u,140.0*u+edge_bleed().x,466.0*u))
 	var top = cy-237.0*u
 	sort_button = touch(left_side,Rect2(16.0*u,top,170.0*u,48.0*u),open_sort_menu); sort_button.tooltip_text = "Sort"
 	nine(sort_button,"sort_button",Rect2(Vector2.ZERO,Vector2(170,48)*u),[3,3,3,3],Color(1,1,1,.702))
@@ -1431,7 +1647,7 @@ func build_left(u: float, W: float, H: float, cy: float) -> void:
 	var x = 196.0*u
 	var groups = touch(left_side,Rect2(x,top,90.0*u,48.0*u),toggle_groups); groups.tooltip_text = "Groups"
 	sprite(groups,"group_button",Rect2(Vector2.ZERO,Vector2(90,48)*u),Color(1,1,1,1) if game_filter == GROUPS else Color(1,1,1,.85))
-	skd_label(groups,"Songs" if game_filter == GROUPS else "Groups",Rect2(Vector2(1,0)*u,Vector2(88,48)*u),font_title(),16.0*u,Color(.38,0,.349))
+	skd_label(groups,"Songs" if game_filter == GROUPS else "Groups",Rect2(Vector2(1,0)*u,Vector2(88,48)*u),font_title(),16.0*u,SsrgGameArt.color("group_text",Color(.38,0,.349)))
 	if game_filter == GROUPS and not group_level.is_empty():
 		# layout-25: the crumb shows only the last level and is clipped with an ellipsis.
 		x += 100.0*u
@@ -1443,7 +1659,7 @@ func build_left(u: float, W: float, H: float, cy: float) -> void:
 	heart.tooltip_text = "Favourites"
 	var on = game_filter == STAR
 	capsule(heart,Rect2(Vector2.ZERO,Vector2(46,46)*u))
-	sprite(heart,"heart_full" if on else "heart_empty",Rect2(Vector2(23.0-14.0,23.0-12.0-2.0)*u,Vector2(28,24)*u),Color(1,.753,.937) if on else Color.WHITE)
+	sprite(heart,"heart_full" if on else "heart_empty",Rect2(Vector2(23.0-14.0,23.0-12.0-2.0)*u,Vector2(28,24)*u),SsrgGameArt.color("heart_on",Color(1,.753,.937)) if on else Color.WHITE)
 	# BtnGoFirst (80x100 at -23): two chevrons at alpha 0.52, pointing left.
 	var first = touch(left_side,Rect2(Vector2(2.0*u,cy+23.0*u-50.0*u),Vector2(80,100)*u),jump_first); first.tooltip_text = "First song"
 	for dx in [-6.0,6.0]:
@@ -1453,7 +1669,7 @@ func build_left(u: float, W: float, H: float, cy: float) -> void:
 # Right container: the edge shadow, the X (59 px from the right, 109 from the top at 16:9) and
 # Easy / Normal / Hard as 80 px circles 54 px from the right edge at +104 / 0 / -104.
 func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> void:
-	var shadow = sprite(right_side,"shelf_shadow",Rect2(W-140.0*u,cy-266.0*u,140.0*u,466.0*u)); shadow.flip_h = true
+	var shadow = sprite(right_side,"shelf_shadow",Rect2(W-140.0*u,cy-266.0*u,140.0*u+edge_bleed().y,466.0*u)); shadow.flip_h = true
 	var close_button = touch(right_side,Rect2(Vector2(W-59.0*u-50.0*u,cy-211.0*u-50.0*u),Vector2(100,100)*u),back)
 	close_button.tooltip_text = "Close"
 	sprite(close_button,"close_x",Rect2(Vector2(25,25)*u,Vector2(50,50)*u))
@@ -1465,8 +1681,8 @@ func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> v
 		var circle = touch(right_side,Rect2(Vector2(W-54.0*u-40.0*u,cy+(i-1)*104.0*u-40.0*u),Vector2(80,80)*u),func(): set_difficulty(keys))
 		circle.tooltip_text = DIFFICULTY_NAMES[keys]
 		circle.modulate.a = 1.0 if has_chart else .4
-		sprite(circle,"difficulty_fill" if chosen else "difficulty_ring",Rect2(Vector2.ZERO,Vector2(80,80)*u),PINK)
-		var title = skd_label(circle,DIFFICULTY_NAMES[keys],Rect2(Vector2.ZERO,Vector2(80,80)*u),font_bold(),16.0*u,Color.WHITE if chosen else PINK)
+		sprite(circle,"difficulty_fill" if chosen else "difficulty_ring",Rect2(Vector2.ZERO,Vector2(80,80)*u),pink())
+		var title = skd_label(circle,DIFFICULTY_NAMES[keys],Rect2(Vector2.ZERO,Vector2(80,80)*u),font_bold(),16.0*u,Color.WHITE if chosen else pink())
 		title.clip_text = false
 		title.add_theme_color_override("font_shadow_color",Color(0,0,0,.5)); title.add_theme_constant_override("shadow_offset_x",1); title.add_theme_constant_override("shadow_offset_y",1)
 
@@ -1475,12 +1691,13 @@ func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> v
 func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Dictionary) -> void:
 	var id = str(song.get("id",""))
 	# Record &1534: world record (no server: "-") and my record (score, or NO RECORD).
-	block(detail,Rect2(0,H-120.0*u,330.0*u,120.0*u),Color(0.098,0.086,0.161))
+	var e = edge_bleed()
+	block(detail,Rect2(-e.x,H-120.0*u,330.0*u+e.x,120.0*u+e.w),Color(0.098,0.086,0.161))
 	var world_mid = H-63.0*u
 	sprite(detail,"record_world",Rect2(Vector2(25.0-23.0,0)*u+Vector2(0,world_mid-11.0*u-11.5*u),Vector2(46,23)*u))
 	skd_label(detail,"-",Rect2(Vector2(330.0-8.0-133.0,0)*u+Vector2(0,world_mid+9.0*u-16.0*u),Vector2(133,32)*u),font_record(),20.0*u,Color(.8,.8,.8),HORIZONTAL_ALIGNMENT_RIGHT).clip_text = false
 	var my_mid = H-21.0*u
-	block(detail,Rect2(0,H-42.0*u,330.0*u,42.0*u),Color(0.137,0.133,0.204))
+	block(detail,Rect2(-e.x,H-42.0*u,330.0*u+e.x,42.0*u+e.w),Color(0.137,0.133,0.204))
 	sprite(detail,"record_my",Rect2(Vector2(2.0*u,my_mid-11.0*u-11.5*u),Vector2(46,23)*u))
 	var face = Control.new(); put(face,detail,Rect2(Vector2(47.0*u-15.0*u,my_mid-15.0*u),Vector2(30,30)*u)); face.clip_contents = true
 	sprite(face,"profile_face",Rect2(Vector2.ZERO,Vector2(30,30)*u))
@@ -1491,7 +1708,7 @@ func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Diction
 	else:
 		skd_label(detail,game.format_score(int(record.get("score",0))),Rect2(Vector2(330.0*u-8.0*u-122.0*u,my_mid+9.0*u-16.0*u),Vector2(122,32)*u),font_record(),18.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT).clip_text = false
 	# Info &1362: SKD's member-card slots (94x132 at 0.7, 75 apart) show the selected song's cover.
-	nine(detail,"info_block",Rect2(330.0*u,H-120.0*u,W-660.0*u,120.0*u),[45,0,45,0],Color(0.114,0,0.481))
+	nine(detail,"info_block",Rect2(330.0*u,H-120.0*u,W-660.0*u,120.0*u+e.w),[45,0,45,0],SsrgGameArt.color("info",Color(0.114,0,0.481)))
 	var cover: Texture2D = trimmed_art(game.cover_texture_for_id(id)) if not id.is_empty() else null
 	if cover:
 		for i in 3:
@@ -1502,14 +1719,14 @@ func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Diction
 			if not game.has_custom_cover(id): art.modulate = game.cover_tint_for_id(id)
 			sprite(detail,"member_frame",Rect2(center-Vector2(32.9,46.2)*u,Vector2(65.8,92.4)*u))
 	# The score strip above Start (Bg &1079): grade (S) and theme (lightning) bonuses; SYNK has none: "-".
-	nine(detail,"score_strip",Rect2(W-330.0*u,H-120.0*u,330.0*u,48.0*u),[2,2,2,4],Color(0.137,0.133,0.184))
+	nine(detail,"score_strip",Rect2(W-330.0*u,H-120.0*u,330.0*u+e.y,48.0*u),[2,2,2,4],Color(0.137,0.133,0.184))
 	var strip_mid = H-96.0*u
 	sprite(detail,"icon_score",Rect2(Vector2(W-307.0*u-12.0*u,strip_mid-12.0*u),Vector2(24,24)*u))
 	skd_label(detail,"-",Rect2(Vector2(W-170.0*u-112.0*u,strip_mid-25.0*u),Vector2(112,50)*u),font_title(),24.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
 	sprite(detail,"icon_rave",Rect2(Vector2(W-142.0*u-12.0*u,strip_mid-12.0*u),Vector2(24,24)*u))
 	skd_label(detail,"-",Rect2(Vector2(W-13.5*u-112.0*u,strip_mid-25.0*u),Vector2(112,50)*u),font_title(),24.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
 	# BtnStart &1580: the pink plate (btnBg06), the looping sweep (btn_sweep) and "Start".
-	var start = touch(detail,Rect2(W-330.0*u,H-72.0*u,330.0*u,72.0*u),func(): play(selected_id,selected_variant,false))
+	var start = touch(detail,Rect2(W-330.0*u,H-72.0*u,330.0*u+e.y,72.0*u+e.w),func(): play(selected_id,selected_variant,false))
 	start.name = "Start"; start.tooltip_text = "Start"
 	nine(start,"start_plate",Rect2(Vector2.ZERO,start.size),[1,1,1,1])
 	start_sweep_clip = Control.new(); put(start_sweep_clip,start,Rect2(Vector2.ZERO,start.size)); start_sweep_clip.clip_contents = true
@@ -1517,7 +1734,7 @@ func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Diction
 	put(start_sweep,start_sweep_clip,Rect2(start.size*.5-Vector2(250,78)*u,Vector2(500,156)*u))
 	start_sweep.pivot_offset = start_sweep.size*.5; start_sweep.rotation = PI*.25
 	update_sweep()
-	var label = skd_label(start,"Start",Rect2(Vector2(10.0*u,0),start.size-Vector2(20.0*u,0)),font_start(),43.0*u,PLUM)
+	var label = skd_label(start,"Start",Rect2(Vector2(10.0*u,0),Vector2(310,72)*u),font_start(),43.0*u,plum())
 	label.clip_text = false
 	label.add_theme_color_override("font_shadow_color",Color(1,.145,.647,.216)); label.add_theme_constant_override("shadow_offset_x",-1); label.add_theme_constant_override("shadow_offset_y",1)
 	if chart.is_empty():
@@ -1563,7 +1780,7 @@ func options_tile(index: int, caption: String, columns: int, callback: Callable)
 	var tile = Button.new(); tile.focus_mode = Control.FOCUS_NONE; tile.flat = true
 	for state in ["normal","hover","pressed","focus","disabled"]: tile.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	put(tile,options_tiles,Rect2(Vector2(col*95.0,row*56.0)*u,Vector2(95.0*columns,56.0)*u))
-	block(tile,Rect2(Vector2.ZERO,tile.size),Color(0.149,0.043,0.141) if (row+col)%2 == 0 else Color(0.075,0.020,0.071))
+	block(tile,Rect2(Vector2.ZERO,tile.size),SsrgGameArt.color("tile_a",Color(0.149,0.043,0.141)) if (row+col)%2 == 0 else SsrgGameArt.color("tile_b",Color(0.075,0.020,0.071)))
 	var label = skd_label(tile,caption,Rect2(Vector2(0,33.0*u),Vector2(tile.size.x,22.0*u)),font_title(),11.5*u,Color.WHITE)
 	label.clip_text = false; label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	if callback.is_valid(): tile.pressed.connect(callback)
@@ -1588,7 +1805,7 @@ func open_options() -> void:
 		button.text = pair[1]; button.focus_mode = Control.FOCUS_NONE; button.flat = true
 		for state in ["normal","hover","pressed","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		button.add_theme_font_size_override("font_size",roundi(26.0*u))
-		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,PINK if color_state != "font_color" else Color.WHITE)
+		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,pink() if color_state != "font_color" else Color.WHITE)
 		put(button,speed,Rect2(Vector2(float(pair[2])*u,0),Vector2(95.0*u,38.0*u)))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT if pair[3] < 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		hold_speed(button,float(pair[3]))
@@ -1612,7 +1829,7 @@ func open_options() -> void:
 	var x_state = skd_label(x_tile,"",Rect2(Vector2(0,6.0*u),Vector2(95.0*u,26.0*u)),font_bold(),17.0*u,Color.WHITE)
 	var show_x = func():
 		var on = bool(game.prefs.get_value("ssrg","x_judgement",false))
-		x_state.text = "ON" if on else "OFF"; x_state.add_theme_color_override("font_color",PINK if on else Color(1,1,1,.6))
+		x_state.text = "ON" if on else "OFF"; x_state.add_theme_color_override("font_color",pink() if on else Color(1,1,1,.6))
 	show_x.call()
 	x_tile.tooltip_text = "S.PERFECT also needs your touch near the lane centre (SKD's unused position check)"
 	x_tile.pressed.connect(func():
@@ -1640,11 +1857,11 @@ func open_options() -> void:
 	put(search,options_tiles,field_rect)
 	search.add_theme_font_override("font",font_title()); search.add_theme_font_size_override("font_size",roundi(14.0*u))
 	for state in ["normal","focus"]:
-		var field = StyleBoxFlat.new(); field.bg_color = Color(0.031,0.035,0.082,.95 if state=="focus" else .9)
-		field.border_color = Color(PINK,.7 if state=="focus" else .25); field.set_border_width_all(1)
+		var field = StyleBoxFlat.new(); field.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.95 if state=="focus" else .9))
+		field.border_color = Color(pink(),.7 if state=="focus" else .25); field.set_border_width_all(1)
 		field.content_margin_left = 10.0*u; field.content_margin_right = 6.0*u
 		search.add_theme_stylebox_override(state,field)
-	block(options_tiles,Rect2(Vector2(0,rows_used*56.0+48.0)*u,Vector2(190,22)*u),Color(0.031,0.035,0.082,.9))
+	block(options_tiles,Rect2(Vector2(0,rows_used*56.0+48.0)*u,Vector2(190,22)*u),SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.9)))
 	skd_label(options_tiles,stats_text,Rect2(Vector2(0,rows_used*56.0+48.0)*u,Vector2(190,22)*u),font_title(),11.0*u,Color(1,1,1,.7))
 	options_tiles.position = Vector2(W-190.0*u,56.0*u); options_tiles.size = Vector2(190.0*u,(rows_used*56.0+70.0)*u)
 	refresh_speed()
@@ -1677,7 +1894,7 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 	catcher.pressed.connect(close_menu)
 	var row_height = 48.0*u; var width = maxf(240.0*u,anchor.size.x if anchor else 0.0)
 	var sheet = Panel.new(); menu_layer.add_child(sheet)
-	var plate = StyleBoxFlat.new(); plate.bg_color = Color(0.031,0.035,0.082,.96); plate.border_color = Color(1,1,1,.25); plate.set_border_width_all(1)
+	var plate = StyleBoxFlat.new(); plate.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.96)); plate.border_color = Color(1,1,1,.25); plate.set_border_width_all(1)
 	sheet.add_theme_stylebox_override("panel",plate)
 	var corner = anchor.get_global_rect().position - menu_layer.get_global_rect().position + Vector2(0,anchor.size.y+4.0*u) if anchor else Vector2(16,80)*u
 	sheet.size = Vector2(width,items.size()*row_height+8.0*u)
@@ -1691,7 +1908,7 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 		var danger = str(item[0]).begins_with("Delete")
 		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,Color("ff8a7a") if danger else Color.WHITE)
 		for state in ["normal","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		for state in ["hover","pressed"]: button.add_theme_stylebox_override(state,box(Color(PINK,.18),Color(0,0,0,0),0))
+		for state in ["hover","pressed"]: button.add_theme_stylebox_override(state,box(Color(pink(),.18),Color(0,0,0,0),0))
 		var keep_open = item.size() > 2 and bool(item[2])
 		if keep_open: delete_button = button
 		var callback: Callable = item[1]
@@ -1798,6 +2015,12 @@ func choose_files() -> void:
 
 func add_files(paths:PackedStringArray) -> void:
 	import_wizard.open();import_wizard.add_sources(paths)
+
+# A game pack's songs: the import window opens on them with the pack's song details loaded.
+func import_game_pack(path:String,details:String) -> void:
+	import_wizard.open()
+	if not details.is_empty():import_wizard.set_csv(details)
+	import_wizard.add_sources(PackedStringArray([path]))
 
 func clear_staged() -> void:
 	staged_audio="";staged_charts.clear();import_wizard.clear()
@@ -1922,7 +2145,7 @@ func _process(delta: float) -> void:
 			running.recorded = true; record_result()
 		elif game.mode in ["menu","library","editor"]:
 			running = {}
-			if visible: refresh_songs()
+			if visible and not keep_shelf(): refresh_songs()
 	if launch_at >= 0.0:
 		launch_at -= delta
 		if launch_at >= 0.0: return

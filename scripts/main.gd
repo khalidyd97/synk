@@ -2012,6 +2012,9 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# Test from here plays exactly like the real game, so it gets the same run.
 	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode() and not is_practice:
 		ssrg_playable_run=true; ssrg_forced_run=true; ssrg_lane_count=13; ssrg_playable_previous_style=highway_style
+	# An imported song plays with its game's own art (game pack); everything else on the built-in art.
+	if ssrg_imported_run(): SsrgGameArt.apply(preload("res://scripts/ssrg_game_catalog.gd").category(song))
+	else: SsrgGameArt.restore()
 	# Mirror and other note modifiers apply to real runs; a replay reuses the exact notes it recorded.
 	if extras:
 		if not extras.replay_pending and not automated: notes=extras.apply_mods(notes)

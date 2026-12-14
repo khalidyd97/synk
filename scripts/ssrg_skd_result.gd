@@ -4,8 +4,8 @@ extends Control
 # ssrg_screens.show_results open this screen (game.ssrg_imported_run() itself is already false here, since
 # set_mode("results") ends the run, so result_info.ssrg is the gate).
 #
-# Layout: ResultScene.unity on its 1136x640 canvas (y down from the top here), scaled to fit the safe area;
-# the sides beyond the canvas get SKD's paddingBG bars (black, alpha 0.353). Every sprite is SKD's own
+# Layout: ResultScene.unity on its 1136x640 canvas (y down from the top here), scaled to the safe width and full
+# height and spread across the whole screen (no paddingBG bars; see layout()). Every sprite is SKD's own
 # (Texture2D, copied unchanged to assets/ssrg/imported/result/); the sequence is ResultScene.STATE with the
 # ResultView timings (noteCountAnimTime 3, scoreAnimWaitTime 1, totalAnimTime 3) and the curves of
 # result_star_0/1/2.anim, result_stage.anim and light.anim. Kept on purpose (user's choice): SYNK's rank
@@ -131,6 +131,10 @@ var black:ColorRect
 var backdrop:TextureRect
 var bars:Array=[]
 var canvas:Control
+var built_size:=Vector2.ZERO
+# Where the left and right column groups start (screen x); the middle group starts at origin.x.
+var left_x:=0.0
+var right_x:=0.0
 var star_nodes:Array=[]
 var star_layer:Control
 var prism_fx:Control
@@ -253,10 +257,15 @@ func _notification(what:int) -> void:
 func layout() -> void:
 	var safe:Rect2=game.safe_rect_for(self) if game else Rect2(Vector2.ZERO,size)
 	if safe.size.x<=0 or safe.size.y<=0:safe=Rect2(Vector2.ZERO,size)
-	if safe==built_for and canvas!=null:return
-	built_for=safe
-	u=minf(safe.size.x/CANVAS.x,safe.size.y/CANVAS.y)
-	origin=safe.position+(safe.size-CANVAS*u)*.5
+	if safe==built_for and canvas!=null and size==built_size:return
+	built_for=safe;built_size=size
+	# Full screen (SYNK's choice, not SKD's paddingBG box): the scale fits the canvas into the safe width and the
+	# full height; the left and right columns keep to the safe area, the middle stays centred, and the
+	# backgrounds and the bottom bar run to the screen edges.
+	u=minf(safe.size.x/CANVAS.x,size.y/CANVAS.y)
+	origin=Vector2(maxf(0.0,(size.x-CANVAS.x*u)*.5),(size.y-CANVAS.y*u)*.5)
+	left_x=clampf(safe.position.x,0.0,origin.x)
+	right_x=clampf(safe.end.x-CANVAS.x*u,origin.x,maxf(origin.x,size.x-CANVAS.x*u))
 	for child in get_children():remove_child(child);child.queue_free()
 	star_nodes=[];note_numbers=[];lights=[];keep_nodes=[];buttons={};overlays=[];bars=[]
 	build()
@@ -291,19 +300,19 @@ func text(parent:Control,value:String,rect:Rect2,font_name:String,px:float,color
 
 func build() -> void:
 	var display=Rect2(Vector2.ZERO,size)
-	# The camera's black, SKD's dark bg_vn behind everything (Bg, stretched), and the paddingBG bars beside
-	# the canvas on wider screens.
+	# The camera's black, SKD's dark bg_vn behind everything (Bg, stretched), full screen (SYNK: no paddingBG bars).
 	black=block(self,Rect2(display.position-Vector2(800,400),display.size+Vector2(1600,800)),Color.BLACK)
 	backdrop=TextureRect.new();backdrop.texture=tex("bg_vn");backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;put(backdrop,self,display)
-	var left=origin.x;var right=display.size.x-(origin.x+CANVAS.x*u)
-	if left>1.0:bars.append(block(self,Rect2(Vector2(-800,-400),Vector2(left+800,display.size.y+800)),Color(0,0,0,.3529412)))
-	if right>1.0:bars.append(block(self,Rect2(Vector2(origin.x+CANVAS.x*u,-400),Vector2(right+800,display.size.y+800)),Color(0,0,0,.3529412)))
-	canvas=Control.new();canvas.name="SkdResultCanvas";put(canvas,self,Rect2(origin,CANVAS*u))
-	build_album()
-	build_notes()
-	build_score()
-	build_bottom()
+	# The canvas spans the screen's width; each column group is its own 1136-wide layer inside it.
+	var root=Control.new();root.name="SkdResultCanvas";put(root,self,Rect2(Vector2(0,origin.y),Vector2(display.size.x,CANVAS.y*u)))
+	var groups=[]
+	for x in [left_x,origin.x,right_x]:
+		var group=Control.new();put(group,root,Rect2(Vector2(x,0),CANVAS*u));groups.append(group)
+	canvas=groups[0];build_album()
+	canvas=groups[1];build_notes()
+	canvas=groups[2];build_score()
+	canvas=root;build_bottom()
 	# BtnSkip: a transparent button over everything while the sequence runs (TouchLock under it).
 	skip_button=Button.new();skip_button.name="Skip";skip_button.flat=true;skip_button.focus_mode=Control.FOCUS_NONE
 	for state in ["normal","hover","pressed","focus","disabled"]:skip_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -389,7 +398,7 @@ func build_score() -> void:
 	# LocaleControl 100703004 ("No Mission").
 	text(canvas,"No Mission",at(817,107.5,300,65),"NotoSansCJKsc-DemiLight.otf",44,Color.WHITE).name="Mission"
 	for y in [200.0,334.0]:block(canvas,at(824,y-1,292,2),Color(.8,.8,.8,.29803923))
-	var header=text(canvas,"Total Score",at(820,212.5,300,37),"NotoSansCJKsc-DemiLight.otf",25,PINK)
+	var header=text(canvas,"Total Score",at(820,212.5,300,37),"NotoSansCJKsc-DemiLight.otf",25,SsrgGameArt.color("accent",PINK))
 	var spaced=FontVariation.new();spaced.base_font=font("NotoSansCJKsc-DemiLight.otf");spaced.spacing_glyph=roundi(-1*u)
 	header.add_theme_font_override("font",spaced);header.name="TotalHeader"
 	total_label=text(canvas,"0",at(820,266.5,300,46),"IF_Std_Lt.ttf",43,Color.WHITE);total_label.name="Total"
@@ -397,7 +406,7 @@ func build_score() -> void:
 	var columns=[["Rank",str(info.get("rank",""))],["Accuracy","%.1f%%" % clampf(float(info.get("accuracy",0.0)),0.0,100.0)],["Max Combo",str(int(info.get("max_combo",0)))]]
 	for index in 3:
 		var x=824.0+index*97.33
-		var head=text(canvas,columns[index][0],at(x,342,97.33,24),"NotoSansCJKsc-DemiLight.otf",17,PINK)
+		var head=text(canvas,columns[index][0],at(x,342,97.33,24),"NotoSansCJKsc-DemiLight.otf",17,SsrgGameArt.color("accent",PINK))
 		var value=text(canvas,columns[index][1],at(x,364,97.33,36),"IF_Std_Lt.ttf",28,Color.WHITE)
 		head.name="Keep%sHeader" % ["Rank","Accuracy","Combo"][index];value.name="Keep%s" % ["Rank","Accuracy","Combo"][index]
 		keep_nodes.append(head);keep_nodes.append(value)
@@ -406,25 +415,31 @@ func build_score() -> void:
 
 # The bottom bar: four flush 72 px segments.
 func build_bottom() -> void:
-	var retry=segment("Retry",at(0,568,330,72),Color(0.13725491,0.13333334,0.20392157),0.29803923,func():press(screens.retry))
-	text(retry,"Retry",at(40,0,139,72),"ChakraPetch-Bold.ttf",36,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
-	sprite(retry,"headphone",at(182,6,60,60))
+	# Stretched to the screen edges: Retry from the left edge, Lobby up to Music Select, Music Select to the
+	# right edge; each label keeps its place in the middle of its segment.
+	var top=568.0*u;var height=72.0*u
+	var slot_x=origin.x+330.0*u;var lobby_x=origin.x+476.0*u;var music_x=right_x+806.0*u
+	var retry=segment("Retry",Rect2(0,top,slot_x,height),Color(0.13725491,0.13333334,0.20392157),0.29803923,func():press(screens.retry))
+	var pad=(slot_x-330.0*u)*.5
+	text(retry,"Retry",Rect2(Vector2(pad,0)+Vector2(40,0)*u,Vector2(139,72)*u),"ChakraPetch-Bold.ttf",36,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
+	sprite(retry,"headphone",Rect2(Vector2(pad,0)+Vector2(182,6)*u,Vector2(60,60)*u))
 	# BtnNote: the page toggle; SYNK has no member cards, so it only shows its icon.
-	var slot=block(canvas,at(330,568,146,72),Color(0.09803922,0.08627451,0.16078432));slot.name="NoteSlot"
+	var slot=block(canvas,Rect2(slot_x,top,146.0*u,height),Color(0.09803922,0.08627451,0.16078432));slot.name="NoteSlot"
 	sprite(slot,"icon_note",at(48,11,50,50))
-	var lobby=segment("Lobby",at(476,568,330,72),Color(0.03137255,0.03529412,0.08235294),0.29803923,func():press(screens.leave_to_lobby))
-	text(lobby,"Lobby",at(10,0,310,72),"ChakraPetch-Bold.ttf",36,Color.WHITE)
-	var music=segment("MusicSelect",at(806,568,330,72),Color.WHITE,0.5019608,func():press(screens.leave_results))
-	var plate=nine(music,"btn_bg06",at(0,0,330,72),1)
+	var lobby=segment("Lobby",Rect2(lobby_x,top,music_x-lobby_x,height),Color(0.03137255,0.03529412,0.08235294),0.29803923,func():press(screens.leave_to_lobby))
+	text(lobby,"Lobby",Rect2(Vector2(10.0*u,0),lobby.size-Vector2(20.0*u,0)),"ChakraPetch-Bold.ttf",36,Color.WHITE)
+	var music=segment("MusicSelect",Rect2(music_x,top,size.x-music_x,height),Color.WHITE,0.5019608,func():press(screens.leave_results))
+	var full=Rect2(Vector2.ZERO,music.size)
+	var plate=nine(music,"btn_bg06",full,1)
 	music.move_child(plate,0)
-	var sparkle_clip=Control.new();sparkle_clip.clip_contents=true;put(sparkle_clip,music,at(0,0,330,72));music.move_child(sparkle_clip,1)
+	var sparkle_clip=Control.new();sparkle_clip.clip_contents=true;put(sparkle_clip,music,full);music.move_child(sparkle_clip,1)
 	var big=Sparkles.new()
-	big.setup(tex("btn_circle"),Vector2(330,72)*u,10.0,Vector2(2,5),Vector2(20,40)*u,0.11*u,false,[[0.0,0.0],[0.0382,0.6627451],[0.4235,0.2431373],[1.0,0.0]],31)
-	put(big,sparkle_clip,at(0,0,330,72))
+	big.setup(tex("btn_circle"),music.size,10.0,Vector2(2,5),Vector2(20,40)*u,0.11*u,false,[[0.0,0.0],[0.0382,0.6627451],[0.4235,0.2431373],[1.0,0.0]],31)
+	put(big,sparkle_clip,full)
 	var fine=Sparkles.new()
-	fine.setup(tex("btn_circle"),Vector2(330,72)*u,200.0,Vector2(1,3),Vector2(2,6)*u,0.2*u,false,[[0.0,0.0],[0.0382,0.6627451],[0.4235,0.2431373],[1.0,0.0]],57)
-	put(fine,sparkle_clip,at(0,0,330,72))
-	var caption=text(music,"Music Select",at(10,0,310,72),"ChakraPetch-Bold.ttf",36,PLUM)
+	fine.setup(tex("btn_circle"),music.size,200.0,Vector2(1,3),Vector2(2,6)*u,0.2*u,false,[[0.0,0.0],[0.0382,0.6627451],[0.4235,0.2431373],[1.0,0.0]],57)
+	put(fine,sparkle_clip,full)
+	var caption=text(music,"Music Select",Rect2(Vector2(10.0*u,0),music.size-Vector2(20.0*u,0)),"ChakraPetch-Bold.ttf",36,SsrgGameArt.color("start_text",PLUM))
 	caption.add_theme_color_override("font_outline_color",Color(1,1,1,.1882353));caption.add_theme_constant_override("outline_size",maxi(1,roundi(2*u)))
 
 # A flush bottom segment: its colour (or sprite), the pressed tint (ColorTint, white at the given alpha) and the

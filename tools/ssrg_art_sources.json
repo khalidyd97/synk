@@ -1,0 +1,2765 @@
+{
+ "source_app": "base.apk",
+ "sprites": {
+  "res://assets/ssrg/end.png": {
+   "tex": "nc1"
+  },
+  "res://assets/ssrg/flick.png": {
+   "tex": "nb3"
+  },
+  "res://assets/ssrg/hit_sets/cyan_hit_flash/Effect_A_01.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/cyan_hit_flash/Effect_A_10.png": {
+   "atlas": "bg_vn",
+   "rect": [
+    501,
+    112,
+    310,
+    186
+   ]
+  },
+  "res://assets/ssrg/hit_sets/cyan_hit_flash/Effect_A_11.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/sphere_impact/Effect_A_01.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/sphere_impact/Effect_A_10.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/sphere_impact/Effect_A_11.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/spherical_bloom/Effect_A_01.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/spherical_bloom/Effect_A_10.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/spherical_bloom/Effect_A_11.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/water_bloom_bright/Effect_A_01.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hit_sets/water_bloom_bright/Effect_A_11.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/hold.png": {
+   "tex": "nb3"
+  },
+  "res://assets/ssrg/imported/Effect_A_01.png": {
+   "tex": "Effect_A_01"
+  },
+  "res://assets/ssrg/imported/Effect_A_02.png": {
+   "tex": "Effect_A_02"
+  },
+  "res://assets/ssrg/imported/Effect_A_03.png": {
+   "tex": "Effect_A_03"
+  },
+  "res://assets/ssrg/imported/Effect_A_04.png": {
+   "tex": "Effect_A_04"
+  },
+  "res://assets/ssrg/imported/Effect_A_05.png": {
+   "tex": "Effect_A_05"
+  },
+  "res://assets/ssrg/imported/Effect_A_06.png": {
+   "tex": "Effect_A_06"
+  },
+  "res://assets/ssrg/imported/Effect_A_07.png": {
+   "tex": "Effect_A_07"
+  },
+  "res://assets/ssrg/imported/Effect_A_08.png": {
+   "tex": "Effect_A_08"
+  },
+  "res://assets/ssrg/imported/Effect_A_09.png": {
+   "tex": "Effect_A_09"
+  },
+  "res://assets/ssrg/imported/Effect_A_10.png": {
+   "tex": "Effect_A_10"
+  },
+  "res://assets/ssrg/imported/Effect_A_11.png": {
+   "tex": "Effect_A_11"
+  },
+  "res://assets/ssrg/imported/Effect_B_01.png": {
+   "tex": "Effect_B_01"
+  },
+  "res://assets/ssrg/imported/Effect_B_02.png": {
+   "tex": "Effect_B_02"
+  },
+  "res://assets/ssrg/imported/Effect_B_03.png": {
+   "tex": "Effect_B_03"
+  },
+  "res://assets/ssrg/imported/Effect_B_04.png": {
+   "tex": "Effect_B_04"
+  },
+  "res://assets/ssrg/imported/Effect_B_05.png": {
+   "tex": "Effect_B_05"
+  },
+  "res://assets/ssrg/imported/Effect_B_06.png": {
+   "tex": "Effect_B_06"
+  },
+  "res://assets/ssrg/imported/Effect_B_07.png": {
+   "tex": "Effect_B_07"
+  },
+  "res://assets/ssrg/imported/Effect_B_08.png": {
+   "tex": "Effect_B_08"
+  },
+  "res://assets/ssrg/imported/Effect_B_09.png": {
+   "tex": "Effect_B_09"
+  },
+  "res://assets/ssrg/imported/Effect_B_10.png": {
+   "tex": "Effect_B_10"
+  },
+  "res://assets/ssrg/imported/Effect_B_11.png": {
+   "tex": "Effect_B_11"
+  },
+  "res://assets/ssrg/imported/Main_black BG3.png": {
+   "tex": "Main_black BG3"
+  },
+  "res://assets/ssrg/imported/Main_side line_01.png": {
+   "tex": "Main_side line_01"
+  },
+  "res://assets/ssrg/imported/Text_good.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1619,
+    358,
+    180,
+    54
+   ]
+  },
+  "res://assets/ssrg/imported/Text_miss.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1800,
+    350,
+    146,
+    54
+   ]
+  },
+  "res://assets/ssrg/imported/Text_perpect.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1313,
+    323,
+    272,
+    54
+   ]
+  },
+  "res://assets/ssrg/imported/Text_perpect_super.png": {
+   "tex": "Text_perpect_super"
+  },
+  "res://assets/ssrg/imported/background/A-1.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    89,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/A-1g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    231,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-1.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    94,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-1g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    140,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-2.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    79,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-2g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    153,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-3.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    99,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/B-3g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    205,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-1.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    109,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-1g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    218,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-2.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    104,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-2g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    114,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-3.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    74,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-3g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    244,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-4.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    69,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-4g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    179,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-5.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    64,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/C-5g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    127,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/background/D-1.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    84,
+    300,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/background/D-1g.png": {
+   "atlas": "ingame_2_particle",
+   "rect": [
+    0,
+    166,
+    304,
+    12
+   ]
+  },
+  "res://assets/ssrg/imported/beam_original.png": {
+   "tex": "press line_6"
+  },
+  "res://assets/ssrg/imported/end.png": {
+   "tex": "nc1"
+  },
+  "res://assets/ssrg/imported/flow/blue_btn_bg.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    0,
+    932,
+    268,
+    92
+   ]
+  },
+  "res://assets/ssrg/imported/flow/bottom_btn_bg01.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    269,
+    941,
+    80,
+    83
+   ]
+  },
+  "res://assets/ssrg/imported/flow/bottom_btn_bg02.png": {
+   "tex": "00_common_L_bottom_btnBg02"
+  },
+  "res://assets/ssrg/imported/flow/icon_hp.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1408,
+    974,
+    50,
+    50
+   ]
+  },
+  "res://assets/ssrg/imported/flow/ingametext_cancel.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1826,
+    1003,
+    103,
+    21
+   ]
+  },
+  "res://assets/ssrg/imported/flow/ingametext_en.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1598,
+    946,
+    324,
+    56
+   ]
+  },
+  "res://assets/ssrg/imported/flow/ingametext_ok.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1930,
+    1003,
+    38,
+    21
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_1.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1943,
+    902,
+    88,
+    100
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_2.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    645,
+    865,
+    88,
+    100
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_3.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    734,
+    865,
+    88,
+    100
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_button_1.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    823,
+    865,
+    114,
+    100
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_button_2.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    938,
+    865,
+    114,
+    100
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_circle.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    269,
+    810,
+    130,
+    130
+   ]
+  },
+  "res://assets/ssrg/imported/flow/pause_popup.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1380,
+    683,
+    562,
+    262
+   ]
+  },
+  "res://assets/ssrg/imported/flow/popup_win_bg.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    532,
+    912,
+    112,
+    112
+   ]
+  },
+  "res://assets/ssrg/imported/flow/text_pause.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    0,
+    898,
+    131,
+    33
+   ]
+  },
+  "res://assets/ssrg/imported/flow/try_again_bg.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    0,
+    64,
+    1136,
+    640
+   ]
+  },
+  "res://assets/ssrg/imported/flow/try_again_lobby_text.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1510,
+    971,
+    86,
+    24
+   ]
+  },
+  "res://assets/ssrg/imported/flow/try_again_musicselect_text.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1408,
+    946,
+    188,
+    24
+   ]
+  },
+  "res://assets/ssrg/imported/flow/try_again_retry_text.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    132,
+    907,
+    86,
+    24
+   ]
+  },
+  "res://assets/ssrg/imported/gem_guide_original.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    866,
+    1932,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/guide_original.png": {
+   "tex": "note_guide 01"
+  },
+  "res://assets/ssrg/imported/hold.png": {
+   "tex": "nb1"
+  },
+  "res://assets/ssrg/imported/hud/Fever_G_BG.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    7,
+    995,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/hud/Text_perpect_super.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1586,
+    295,
+    272,
+    54
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_max_combo.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    689,
+    174,
+    452,
+    85
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    488,
+    399,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1859,
+    311,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1890,
+    311,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    341,
+    298,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    372,
+    298,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1946,
+    280,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1977,
+    280,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2008,
+    280,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    386,
+    259,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1946,
+    241,
+    30,
+    38
+   ]
+  },
+  "res://assets/ssrg/imported/hud/UI_score_com.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2024,
+    587,
+    16,
+    19
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1952,
+    934,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1915,
+    843,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1972,
+    843,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1990,
+    752,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1070,
+    664,
+    60,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1990,
+    661,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1131,
+    660,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1188,
+    660,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1245,
+    660,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/good_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1302,
+    660,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1636,
+    449,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1693,
+    449,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1881,
+    441,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1750,
+    413,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1807,
+    413,
+    60,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    524,
+    412,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    411,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    57,
+    411,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1938,
+    405,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/perfect_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    581,
+    398,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1980,
+    496,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    605,
+    489,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    662,
+    455,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    719,
+    454,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    776,
+    454,
+    60,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    837,
+    454,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    894,
+    454,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1465,
+    449,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1522,
+    449,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1579,
+    449,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_0.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1866,
+    934,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_1.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1923,
+    934,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_2.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1980,
+    934,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_3.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1866,
+    843,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_4.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1923,
+    843,
+    60,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_5.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1984,
+    843,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_6.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1866,
+    752,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_7.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1923,
+    752,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_8.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1980,
+    752,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/combo/super_back_9.png": {
+   "atlas": "ingame_3_eff_one",
+   "rect": [
+    1866,
+    661,
+    56,
+    90
+   ]
+  },
+  "res://assets/ssrg/imported/hud/icon_bluetooth.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    935,
+    656,
+    55,
+    55
+   ]
+  },
+  "res://assets/ssrg/imported/hud/rave_bonus_x2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2009,
+    997,
+    37,
+    27
+   ]
+  },
+  "res://assets/ssrg/imported/hud/rave_bonus_x3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2009,
+    969,
+    37,
+    27
+   ]
+  },
+  "res://assets/ssrg/imported/hud/rave_bonus_x4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2009,
+    941,
+    37,
+    27
+   ]
+  },
+  "res://assets/ssrg/imported/hud/text_score.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1253,
+    616,
+    92,
+    24
+   ]
+  },
+  "res://assets/ssrg/imported/judgment_Main_black_BG3.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    294,
+    1795,
+    1136,
+    136
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/l1.png": {
+   "tex": "l1"
+  },
+  "res://assets/ssrg/imported/note_animation/l2.png": {
+   "tex": "l2"
+  },
+  "res://assets/ssrg/imported/note_animation/l3.png": {
+   "tex": "l3"
+  },
+  "res://assets/ssrg/imported/note_animation/na1.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1110,
+    1932,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/na2.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1323,
+    1932,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/na3.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1536,
+    1932,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/na4.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1749,
+    1932,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/na5.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1431,
+    1815,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/na6.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1644,
+    1815,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb1.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    721,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb2.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    934,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb3.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb4.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1360,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb5.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1573,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nb6.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1786,
+    1657,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc1.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1857,
+    1859,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc2.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    0,
+    1802,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc3.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    133,
+    1802,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc4.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1858,
+    1786,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc5.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    721,
+    1584,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/note_animation/nc6.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    854,
+    1584,
+    132,
+    72
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_BG.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    7,
+    995,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Energy.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    390,
+    995,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    773,
+    995,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-10.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1-9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    931,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1156,
+    961,
+    412,
+    63
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-10.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_2-9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    871,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-10.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_3-9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    811,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-10.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_4-9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1149,
+    751,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_G_Fever_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    725,
+    382,
+    29
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Energy.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    0,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Fever_0.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    44,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Fever_1.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    88,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Fever_2.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    132,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Fever_3.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    176,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_L_Fever_4.png": {
+   "atlas": "ingame_6_eff_sa_one",
+   "rect": [
+    220,
+    403,
+    43,
+    109
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_T_Energy.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    383,
+    712,
+    228,
+    42
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_T_Fever_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    612,
+    712,
+    228,
+    42
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_T_Fever_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    841,
+    712,
+    228,
+    42
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_T_Fever_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1532,
+    712,
+    228,
+    42
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_T_Fever_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1761,
+    712,
+    228,
+    42
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/Fever_bg_1.png": {
+   "tex": "Fever_bg_1"
+  },
+  "res://assets/ssrg/imported/presentation/Fever_bg_2.png": {
+   "tex": "Fever_bg_2"
+  },
+  "res://assets/ssrg/imported/presentation/Fever_bg_3.png": {
+   "tex": "Fever_bg_3"
+  },
+  "res://assets/ssrg/imported/presentation/Fever_bg_4.png": {
+   "tex": "Fever_bg_4"
+  },
+  "res://assets/ssrg/imported/presentation/Main_side_light_EM.png": {
+   "tex": "Main_side light_EM"
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1494,
+    724,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1038,
+    685,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2025,
+    634,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    131,
+    628,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    152,
+    628,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2024,
+    607,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    131,
+    601,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    152,
+    601,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1472,
+    589,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    726,
+    574,
+    20,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_max_plus.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1881,
+    554,
+    26,
+    26
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/UI_pause.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1947,
+    319,
+    80,
+    85
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/card_beam.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    9,
+    1875,
+    284,
+    173
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/collect_icon.png": {
+   "atlas": "ingame_4_card",
+   "rect": [
+    344,
+    763,
+    140,
+    140
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns11.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1200,
+    1540,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns12.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1413,
+    1540,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns13.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1626,
+    1540,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns14.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    721,
+    1467,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns15.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    934,
+    1423,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns16.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1423,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns21.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns22.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns23.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns24.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns25.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns26.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns31.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1360,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns32.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1573,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns33.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1786,
+    1306,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns34.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    721,
+    1233,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns35.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    934,
+    1189,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns36.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1147,
+    1189,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns41.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1360,
+    1189,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns42.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1573,
+    1189,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns43.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    1786,
+    1189,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns44.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    721,
+    1116,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns45.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    0,
+    1099,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns46.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    213,
+    1099,
+    212,
+    116
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ns51.png": {
+   "tex": "ns51"
+  },
+  "res://assets/ssrg/imported/presentation/ns52.png": {
+   "tex": "ns52"
+  },
+  "res://assets/ssrg/imported/presentation/ns53.png": {
+   "tex": "ns53"
+  },
+  "res://assets/ssrg/imported/presentation/ns54.png": {
+   "tex": "ns54"
+  },
+  "res://assets/ssrg/imported/presentation/nsi1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1800,
+    504,
+    80,
+    76
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/nsi2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    524,
+    503,
+    80,
+    76
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/nsi3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    502,
+    80,
+    76
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/nsi4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1384,
+    484,
+    80,
+    76
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/pause_button.png": {
+   "tex": "pause button 1"
+  },
+  "res://assets/ssrg/imported/presentation/pause_button_active.png": {
+   "tex": "pause button 2"
+  },
+  "res://assets/ssrg/imported/presentation/pause_panel.png": {
+   "tex": "try again_bg"
+  },
+  "res://assets/ssrg/imported/presentation/result_score_bg.png": {
+   "tex": "score_bg"
+  },
+  "res://assets/ssrg/imported/presentation/text_bomb.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    114,
+    399,
+    274,
+    70
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/text_item_lv1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    393,
+    422,
+    94,
+    48
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/text_item_lv2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1070,
+    395,
+    94,
+    48
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/text_item_lv_up.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    432,
+    256,
+    256,
+    125
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    389,
+    401,
+    80,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2029,
+    920,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2029,
+    899,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2029,
+    878,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    2029,
+    857,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1515,
+    730,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1038,
+    664,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1053,
+    664,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    747,
+    580,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1472,
+    568,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1908,
+    560,
+    14,
+    20
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_mission_com.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    1009,
+    6,
+    8
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1655,
+    235,
+    164,
+    30
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_0.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    81,
+    546,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_1.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1756,
+    528,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_2.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    81,
+    513,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_3.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1938,
+    499,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_4.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1202,
+    496,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_5.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1995,
+    463,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_6.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1425,
+    451,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_7.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    488,
+    438,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_8.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1995,
+    430,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_9.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1165,
+    411,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_com.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1346,
+    637,
+    12,
+    22
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_T_plus.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    1868,
+    408,
+    26,
+    32
+   ]
+  },
+  "res://assets/ssrg/imported/presentation/ui_rave_bg.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    261,
+    340,
+    4
+   ]
+  },
+  "res://assets/ssrg/imported/rail_original.png": {
+   "atlas": "ingame_1_object",
+   "rect": [
+    0,
+    1216,
+    720,
+    578
+   ]
+  },
+  "res://assets/ssrg/imported/result/IconEf_light.png": {
+   "tex": "IconEf_light"
+  },
+  "res://assets/ssrg/imported/result/album_reflection.png": {
+   "tex": "bottom_reflection"
+  },
+  "res://assets/ssrg/imported/result/bg_vn.png": {
+   "tex": "bg_vn"
+  },
+  "res://assets/ssrg/imported/result/box.png": {
+   "tex": "white"
+  },
+  "res://assets/ssrg/imported/result/btn_bg06.png": {
+   "tex": "00_common_L_bottom_btnBg06"
+  },
+  "res://assets/ssrg/imported/result/btn_circle.png": {
+   "tex": "01_common_I_content_btnCircle01"
+  },
+  "res://assets/ssrg/imported/result/headphone.png": {
+   "tex": "01_common_I_content_icon19_headphone"
+  },
+  "res://assets/ssrg/imported/result/icon_note.png": {
+   "tex": "icon_note"
+  },
+  "res://assets/ssrg/imported/result/image_rehearsalMode.png": {
+   "tex": "image_rehearsalMode"
+  },
+  "res://assets/ssrg/imported/result/note_title.png": {
+   "tex": "note_title"
+  },
+  "res://assets/ssrg/imported/result/number_0.png": {
+   "tex": "number_0"
+  },
+  "res://assets/ssrg/imported/result/number_1_0.png": {
+   "tex": "number_1"
+  },
+  "res://assets/ssrg/imported/result/number_2_0.png": {
+   "tex": "number_2"
+  },
+  "res://assets/ssrg/imported/result/number_3_0.png": {
+   "tex": "number_3"
+  },
+  "res://assets/ssrg/imported/result/number_4_0.png": {
+   "tex": "number_4"
+  },
+  "res://assets/ssrg/imported/result/number_5_0.png": {
+   "tex": "number_5"
+  },
+  "res://assets/ssrg/imported/result/number_6_0.png": {
+   "tex": "number_6"
+  },
+  "res://assets/ssrg/imported/result/number_7_0.png": {
+   "tex": "number_7"
+  },
+  "res://assets/ssrg/imported/result/number_8_0.png": {
+   "tex": "number_8"
+  },
+  "res://assets/ssrg/imported/result/number_9_0.png": {
+   "tex": "number_9"
+  },
+  "res://assets/ssrg/imported/result/number_comma.png": {
+   "tex": "number_comma"
+  },
+  "res://assets/ssrg/imported/result/reflection_0.png": {
+   "tex": "reflection"
+  },
+  "res://assets/ssrg/imported/result/s_number_0.png": {
+   "tex": "s_number_0"
+  },
+  "res://assets/ssrg/imported/result/s_number_1.png": {
+   "tex": "s_number_1"
+  },
+  "res://assets/ssrg/imported/result/s_number_2.png": {
+   "tex": "s_number_2"
+  },
+  "res://assets/ssrg/imported/result/s_number_3.png": {
+   "tex": "s_number_3"
+  },
+  "res://assets/ssrg/imported/result/s_number_4.png": {
+   "tex": "s_number_4"
+  },
+  "res://assets/ssrg/imported/result/s_number_5.png": {
+   "tex": "s_number_5"
+  },
+  "res://assets/ssrg/imported/result/s_number_6.png": {
+   "tex": "s_number_6"
+  },
+  "res://assets/ssrg/imported/result/s_number_7.png": {
+   "tex": "s_number_7"
+  },
+  "res://assets/ssrg/imported/result/s_number_8.png": {
+   "tex": "s_number_8"
+  },
+  "res://assets/ssrg/imported/result/s_number_9.png": {
+   "tex": "s_number_9"
+  },
+  "res://assets/ssrg/imported/result/s_number_comma.png": {
+   "tex": "s_number_comma"
+  },
+  "res://assets/ssrg/imported/result/stage_cleared.png": {
+   "tex": "stage_cleared"
+  },
+  "res://assets/ssrg/imported/result/star_0.png": {
+   "tex": "star_0"
+  },
+  "res://assets/ssrg/imported/result/star_1.png": {
+   "tex": "star_silver"
+  },
+  "res://assets/ssrg/imported/result/star_2.png": {
+   "tex": "star_2"
+  },
+  "res://assets/ssrg/imported/result/star_3.png": {
+   "tex": "star_3"
+  },
+  "res://assets/ssrg/imported/result/star_empty.png": {
+   "tex": "star_empty"
+  },
+  "res://assets/ssrg/imported/result/text_gd.png": {
+   "tex": "text_gd"
+  },
+  "res://assets/ssrg/imported/result/text_ms.png": {
+   "tex": "text_ms"
+  },
+  "res://assets/ssrg/imported/result/text_pf.png": {
+   "tex": "text_pf"
+  },
+  "res://assets/ssrg/imported/result/text_superpf.png": {
+   "tex": "text_superpf"
+  },
+  "res://assets/ssrg/imported/s0.png": {
+   "tex": "s0"
+  },
+  "res://assets/ssrg/imported/s1.png": {
+   "tex": "s1"
+  },
+  "res://assets/ssrg/imported/s2.png": {
+   "tex": "s2"
+  },
+  "res://assets/ssrg/imported/s3.png": {
+   "tex": "s3"
+  },
+  "res://assets/ssrg/imported/s4.png": {
+   "tex": "s4"
+  },
+  "res://assets/ssrg/imported/s5.png": {
+   "tex": "s5"
+  },
+  "res://assets/ssrg/imported/s6.png": {
+   "tex": "s6"
+  },
+  "res://assets/ssrg/imported/s7.png": {
+   "tex": "s7"
+  },
+  "res://assets/ssrg/imported/s8.png": {
+   "tex": "s8"
+  },
+  "res://assets/ssrg/imported/s9.png": {
+   "tex": "s9"
+  },
+  "res://assets/ssrg/imported/tap.png": {
+   "tex": "na1"
+  },
+  "res://assets/ssrg/old_ui/long/nc1.png": {
+   "tex": "nc1"
+  },
+  "res://assets/ssrg/old_ui/long/nc2.png": {
+   "tex": "nc2"
+  },
+  "res://assets/ssrg/old_ui/long/nc3.png": {
+   "tex": "nc3"
+  },
+  "res://assets/ssrg/old_ui/long/nc4.png": {
+   "tex": "nc4"
+  },
+  "res://assets/ssrg/old_ui/long/nc5.png": {
+   "tex": "nc5"
+  },
+  "res://assets/ssrg/old_ui/long/nc6.png": {
+   "tex": "nc6"
+  },
+  "res://assets/ssrg/old_ui/normal/na1.png": {
+   "tex": "na1"
+  },
+  "res://assets/ssrg/old_ui/normal/na2.png": {
+   "tex": "na2"
+  },
+  "res://assets/ssrg/old_ui/normal/na3.png": {
+   "tex": "na3"
+  },
+  "res://assets/ssrg/old_ui/normal/na4.png": {
+   "tex": "na4"
+  },
+  "res://assets/ssrg/old_ui/normal/na5.png": {
+   "tex": "na5"
+  },
+  "res://assets/ssrg/old_ui/normal/na6.png": {
+   "tex": "na6"
+  },
+  "res://assets/ssrg/old_ui/normal/nb1.png": {
+   "tex": "nb1"
+  },
+  "res://assets/ssrg/old_ui/normal/nb2.png": {
+   "tex": "nb2"
+  },
+  "res://assets/ssrg/old_ui/normal/nb3.png": {
+   "tex": "nb3"
+  },
+  "res://assets/ssrg/old_ui/normal/nb4.png": {
+   "tex": "nb4"
+  },
+  "res://assets/ssrg/old_ui/normal/nb5.png": {
+   "tex": "nb5"
+  },
+  "res://assets/ssrg/old_ui/normal/nb6.png": {
+   "tex": "nb6"
+  },
+  "res://assets/ssrg/old_ui/side_light/Main_side light_R.png": {
+   "tex": "Main_side light_R"
+  },
+  "res://assets/ssrg/old_ui/track/note_guide 01.png": {
+   "tex": "note_guide 01"
+  },
+  "res://assets/ssrg/perfect.png": {
+   "tex": "Text_perpect_super"
+  },
+  "res://assets/ssrg/tap.png": {
+   "tex": "na3"
+  },
+  "res://assets/ssrg_ui/skd/card_frame_selected.png": {
+   "tex": "01_common_I_glowBox"
+  },
+  "res://assets/ssrg_ui/skd/card_reflection.png": {
+   "tex": "bottom_reflection"
+  },
+  "res://assets/ssrg_ui/skd/close_x.png": {
+   "tex": "01_common_I_content_btn_x"
+  },
+  "res://assets/ssrg_ui/skd/detail_button.png": {
+   "tex": "recommend_btn_reading"
+  },
+  "res://assets/ssrg_ui/skd/difficulty_fill.png": {
+   "tex": "circle"
+  },
+  "res://assets/ssrg_ui/skd/difficulty_ring.png": {
+   "tex": "circle_line"
+  },
+  "res://assets/ssrg_ui/skd/group_button.png": {
+   "tex": "00_common_L_bottom_btnBg08"
+  },
+  "res://assets/ssrg_ui/skd/group_card.png": {
+   "tex": "album_sort_close"
+  },
+  "res://assets/ssrg_ui/skd/heart_empty.png": {
+   "tex": "Icon_HeartNomal"
+  },
+  "res://assets/ssrg_ui/skd/heart_full.png": {
+   "tex": "Icon_HeartSelectedl"
+  },
+  "res://assets/ssrg_ui/skd/icon_sort.png": {
+   "tex": "icon_sort"
+  },
+  "res://assets/ssrg_ui/skd/info_block.png": {
+   "tex": "00_common_L_bottom_btnBg06_2"
+  },
+  "res://assets/ssrg_ui/skd/member_frame.png": {
+   "tex": "small_non"
+  },
+  "res://assets/ssrg_ui/skd/pill_background.png": {
+   "tex": "background"
+  },
+  "res://assets/ssrg_ui/skd/record_my.png": {
+   "tex": "record_my"
+  },
+  "res://assets/ssrg_ui/skd/record_world.png": {
+   "tex": "record_world"
+  },
+  "res://assets/ssrg_ui/skd/score_strip.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    269,
+    941,
+    80,
+    83
+   ]
+  },
+  "res://assets/ssrg_ui/skd/shelf_shadow.png": {
+   "atlas": "ingame_5_hud",
+   "rect": [
+    0,
+    0,
+    133,
+    4
+   ]
+  },
+  "res://assets/ssrg_ui/skd/sort_button.png": {
+   "tex": "00_common_L_bottom_btnBg05"
+  },
+  "res://assets/ssrg_ui/skd/star_easy.png": {
+   "tex": "star_0"
+  },
+  "res://assets/ssrg_ui/skd/star_hard.png": {
+   "tex": "star_2"
+  },
+  "res://assets/ssrg_ui/skd/star_normal.png": {
+   "tex": "star_silver"
+  },
+  "res://assets/ssrg_ui/skd/star_prism.png": {
+   "tex": "star_3"
+  },
+  "res://assets/ssrg_ui/skd/start_plate.png": {
+   "tex": "00_common_L_bottom_btnBg06"
+  },
+  "res://assets/ssrg_ui/skd/start_sweep.png": {
+   "tex": "btn_sweep"
+  },
+  "res://assets/ssrg_ui/skd/topbar_bg.png": {
+   "atlas": "ingame_n_popup",
+   "rect": [
+    1391,
+    765,
+    138,
+    138
+   ]
+  }
+ }
+}

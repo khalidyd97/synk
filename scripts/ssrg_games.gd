@@ -9,6 +9,8 @@ var add_dialog:ConfirmationDialog
 var name_input:LineEdit
 var image_picker:FileDialog
 var icon_game=""
+var pack_game=""
+var pack_picker:FileDialog
 var message:Label
 func _ready():
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -20,7 +22,9 @@ func _ready():
  host.action(self,"‹  Back",.02,.03,.12,.12,host.close,"nav")
  var heading=host.text(self,"Games",.15,.015,.6,.1,46,Color("f4f1ea"));heading.add_theme_font_override("font",preload("res://scripts/arcade_style.gd").SERIF)
  host.text(self,"Select a game to see its songs.",.15,.09,.7,.14,18,Color("bcb7ad"))
- host.action(self,"+ Add game",.72,.035,.9,.12,func():name_input.clear();add_dialog.popup_centered(),"primary")
+ # Add game: one game pack (make-game-pack.bat) brings the game, its songs and details, its look and icon.
+ host.action(self,"+ Add game",.72,.035,.9,.12,func():choose_pack(""),"primary")
+ host.action(self,"Empty game",.58,.05,.7,.105,func():name_input.clear();add_dialog.popup_centered())
  host.game.settings_gear(self,.92,.04,.975,.115)
  search=LineEdit.new();host.place(search,self,.02,.17,.98,.24);search.placeholder_text="Search games";search.clear_button_enabled=true;search.text_changed.connect(func(_value):refresh())
  scroll=ScrollContainer.new();host.place(scroll,self,.02,.28,.98,.92);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -35,7 +39,9 @@ func _ready():
  add_dialog.confirmed.connect(add_game)
  image_picker=FileDialog.new();add_child(image_picker);image_picker.use_native_dialog=true;image_picker.access=FileDialog.ACCESS_FILESYSTEM;image_picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;image_picker.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;Game icon"])
  preload("res://scripts/modal_input.gd").register(image_picker);image_picker.file_selected.connect(save_icon)
- visibility_changed.connect(func():if not visible:add_dialog.hide();image_picker.hide())
+ pack_picker=FileDialog.new();add_child(pack_picker);pack_picker.use_native_dialog=true;pack_picker.access=FileDialog.ACCESS_FILESYSTEM;pack_picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;pack_picker.filters=PackedStringArray(["*.zip;Game pack"])
+ preload("res://scripts/modal_input.gd").register(pack_picker);pack_picker.file_selected.connect(install_pack)
+ visibility_changed.connect(func():if not visible:add_dialog.hide();image_picker.hide();pack_picker.hide())
 func refresh():
  for child in list.get_children():list.remove_child(child);child.queue_free()
  var needle=search.text.strip_edges().to_lower();var count=0
@@ -43,7 +49,7 @@ func refresh():
   if not needle.is_empty() and not (str(entry.name)+" "+str(entry.id)).to_lower().contains(needle):continue
   count+=1
   list.add_child(tile(entry))
- message.text="%d game%s  ·  Add a game, or use Icon on a tile to set its artwork." % [count,"" if count==1 else "s"]
+ message.text="%d game%s  ·  Add game loads a game pack (make-game-pack.bat on a PC): songs, details, look and icon. Pack updates one game." % [count,"" if count==1 else "s"]
 # One game: its artwork (or a colour wash with its initials in the serif), the name below,
 # and how many songs it holds. Hovering lifts the tile a little.
 func tile(entry:Dictionary) -> Control:
@@ -79,6 +85,10 @@ func tile(entry:Dictionary) -> Control:
  info.add_theme_font_override("font",A.mono());info.add_theme_font_size_override("font_size",17);info.add_theme_color_override("font_color",A.MUTED);info.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var edit=Action.new();holder.add_child(edit);edit.text="Icon";edit.caption_size=14;edit.position=Vector2(side-86,12);edit.size=Vector2(74,40);edit.tooltip_text="Use your own artwork for this game"
  edit.pressed.connect(func():if not Action.was_dragged(edit):choose_icon(entry.id))
+ # Pack: the game's own song list videos (a .zip from tools/make_game_pack.py). Marked once installed.
+ var pack=Action.new();holder.add_child(pack);pack.text="Pack ✓" if CATALOG.has_pack(entry.id) else "Pack";pack.caption_size=14
+ pack.size=Vector2(96 if CATALOG.has_pack(entry.id) else 74,40);pack.position=Vector2(side-86-pack.size.x-8,12);pack.tooltip_text="Load this game's own videos (game pack .zip)"
+ pack.pressed.connect(func():if not Action.was_dragged(pack):choose_pack(entry.id))
  return holder
 func add_game():
  var value=name_input.text.strip_edges()
@@ -92,6 +102,35 @@ func choose_icon(id:String):
  icon_game=id
  if NativeFilePicker.open_image(func(paths):if visible:save_icon(paths[0])):return
  image_picker.popup_centered_ratio(.75)
+func choose_pack(id:String):
+ pack_game=id
+ if NativeFilePicker.open(false,func(paths):if visible and not paths.is_empty():install_pack(paths[0])):return
+ pack_picker.popup_centered_ratio(.75)
+func install_pack(path:String):
+ message.text="Loading the game pack..."
+ await get_tree().process_frame
+ # Add game: the pack names its game; a tile's Pack button loads it into that tile's game.
+ var pack_title=CATALOG.pack_name(path)
+ if pack_game.is_empty():
+  if pack_title.is_empty():message.text="That .zip is not a SYNK game pack. Make one with make-game-pack.bat.";return
+  pack_game=CATALOG.normalize(pack_title)
+  var names=host.game.prefs.get_value("ssrg_games","custom",[])
+  if not names is Array:names=[]
+  if not CATALOG.entries(host.game).any(func(entry):return entry.id==pack_game):
+   names.append(pack_title);host.game.prefs.set_value("ssrg_games","custom",names);host.game.prefs.save("user://preferences.cfg")
+ var problem=CATALOG.install_pack(pack_game,path)
+ if problem.is_empty() and pack_has_songs(path):
+  # Its songs open in the import window with their details, for the game the pack is for.
+  host.open_game(pack_game);host.import_game_pack(path,CATALOG.pack_details(pack_game));return
+ refresh()
+ message.text=problem if not problem.is_empty() else "Loaded %s's look and icon. Open the game to see them." % CATALOG.display_name(pack_game)
+func pack_has_songs(path:String)->bool:
+ var zip=ZIPReader.new()
+ if zip.open(path)!=OK:return false
+ var found=false
+ for file in zip.get_files():
+  if not file.begins_with(CATALOG.PACK_FOLDER) and file.get_extension().to_lower()=="seq":found=true;break
+ zip.close();return found
 func save_icon(path:String):
  var image=host.game.load_picked_image(path)
  if image is String:message.text=image;return

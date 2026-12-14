@@ -35,6 +35,8 @@ static func inspect(path:String) -> Dictionary:
 		names[normalized.to_lower()]=true
 		total+=bytes
 		if bytes>LIMIT_FILE or total>LIMIT_TOTAL:result.error="ZIP exceeds the 150 MB per file or 1 GB extracted limit.";return result
+		# A game pack's own files (_synk_pack/: videos, art, icon, details) are not songs.
+		if normalized.begins_with("_synk_pack/"):continue
 		if normalized.begins_with("__MACOSX/") or normalized.get_file().begins_with(".") or normalized.get_extension().to_lower() not in EXTENSIONS:continue
 		result.entries.append({"archive_name":name,"name":normalized,"bytes":bytes})
 	return result
