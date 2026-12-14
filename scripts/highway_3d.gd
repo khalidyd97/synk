@@ -2065,6 +2065,8 @@ func ssrg_beam_width() -> float:
 	return 295.0*(520.0/606.0)*SSRG_UNIT
 var ssrg_beam_release: Dictionary={}
 const SYNK_BEAM_COLOR = Color("ff9a3c")
+# How much wider SYNK mode's touch glow is than the SKD touch column.
+const SYNK_BEAM_SPREAD = 1.6
 func update_finger_beams(delta: float = 0.0) -> void:
 	var touches: Array = game.pointers.values() if game.mode=="play" else (game.capture.gestures.values() if game.mode=="record" and game.capture else [])
 	var ssrg=game.uses_skd_stage()
@@ -2081,12 +2083,14 @@ func update_finger_beams(delta: float = 0.0) -> void:
 	for i in finger_beams.size():
 		var beam: MeshInstance3D = finger_beams[i]
 		# Reuse one mesh per view; rebuild only when switching view/lane layout.
-		var signature=hash([game.gameplay_lane_count(),game.gameplay_note_size()]) if ssrg else (-2 if uses_projected_highway() else -1)
+		# SYNK mode's glow is wider than the SKD column (SYNK_BEAM_SPREAD).
+		var beam_width=ssrg_beam_width()*(SYNK_BEAM_SPREAD if game.synk_art() else 1.0)
+		var signature=hash([game.gameplay_lane_count(),game.gameplay_note_size(),beam_width]) if ssrg else (-2 if uses_projected_highway() else -1)
 		if beam.get_meta("layout",-99)!=signature:
 			var mesh=PlaneMesh.new()
 			var near=SSRG_BEAM_NEAR if uses_projected_highway() else JUDGMENT_DEPTH*.5
 			var reach=SSRG_BEAM_REACH if uses_projected_highway() else 58.0
-			mesh.size=Vector2(ssrg_beam_width() if ssrg else NOTE_WIDTH,reach+near)
+			mesh.size=Vector2(beam_width if ssrg else NOTE_WIDTH,reach+near)
 			beam.mesh=mesh; beam.position.z=(near-reach)*.5
 			beam.material_override=ssrg_finger_beam_material.duplicate() if ssrg else finger_beam_material
 			beam.extra_cull_margin=SSRG_STAGE_DISTANCE if ssrg else 0.0
@@ -2105,7 +2109,7 @@ func update_finger_beams(delta: float = 0.0) -> void:
 			if synk: beam.material_override.set_shader_parameter("tint",element_color("beams",SYNK_BEAM_COLOR))
 			beam.material_override.set_shader_parameter("synk_glow",synk)
 			if synk:
-				beam.material_override.set_shader_parameter("beam_half_width",ssrg_beam_width()*.5)
+				beam.material_override.set_shader_parameter("beam_half_width",beam_width*.5)
 				beam.material_override.set_shader_parameter("beam_near",SSRG_BEAM_NEAR)
 			beam.visible=alpha>0.0
 			continue

@@ -212,19 +212,11 @@ func ssrg_skin() -> String:
 # The recorder's ghosts of the existing chart wear SYNK mode's notes too.
 func note_skin() -> String:
 	return "synk" if uses_recorder_colors() else ssrg_skin()
-# Unified UI: every SSRG game shows the one look from the unified UI pack instead of its own.
+# Unified UI: every SSRG game shows the built-in SYNK gold look instead of its own.
 func change_unified_ui(on: bool) -> void:
 	prefs.set_value("ssrg","unified_ui",on);prefs.save("user://preferences.cfg")
 	SsrgGameArt.unified=on;SsrgGameArt.reapply()
 	if settings_panel:settings_panel.refresh()
-# Loads a unified UI pack (.zip from tools/make_unified_ui_pack.py). Returns "" or what went wrong.
-func load_unified_ui_pack(path: String) -> String:
-	var problem=preload("res://scripts/ssrg_game_catalog.gd").install_pack(SsrgGameArt.UNIFIED_ID,path)
-	if problem.is_empty():
-		if preload("res://scripts/ssrg_game_catalog.gd").pack_art(SsrgGameArt.UNIFIED_ID).is_empty(): problem="That pack has no UI art."
-		else: SsrgGameArt.reapply()
-	if settings_panel:settings_panel.refresh()
-	return problem
 func change_old_ssrg_ui(on: bool) -> void:
 	prefs.set_value("highway","old_ssrg_ui",on);prefs.save("user://preferences.cfg")
 	if field and field.world:

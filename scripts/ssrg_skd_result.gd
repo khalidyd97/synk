@@ -158,6 +158,8 @@ func tex(name:String) -> Texture2D:
 	if not texture_cache.has(name):texture_cache[name]=load(ART+name+".png")
 	return texture_cache[name]
 func font(name:String) -> Font:
+	var unified=SsrgGameArt.font(name)
+	if unified!=null:return unified
 	if not font_cache.has(name):font_cache[name]=load(FONTS+name)
 	return font_cache[name]
 
@@ -337,7 +339,7 @@ func build_album() -> void:
 	var note=""
 	if info.get("auto_play",false):note="AUTO PLAY  ·  SCORE NOT SAVED"
 	elif info.get("practice",false):note="PRACTICE  ·  SCORE NOT SAVED"
-	context_label=text(canvas,note,at(20,96,294,26),"NotoSansCJKsc-DemiLight.otf",15,Color(1,.7529412,.9372549,.85))
+	context_label=text(canvas,note,at(20,96,294,26),"NotoSansCJKsc-DemiLight.otf",15,SsrgGameArt.tint("result_context",Color(1,.7529412,.9372549,.85)))
 	context_label.name="Context";context_label.visible=not note.is_empty()
 	# StarAni: star_empty 116x38 and Stars/0..2 at +39 / 0 / -39, filled right to left.
 	star_layer=Control.new();star_layer.name="StarAni";put(star_layer,canvas,at(149,402,116,38))
@@ -367,7 +369,7 @@ func build_title(value:String) -> void:
 # Contents (330..806 x 56..568): the dark purple box and the Note page: HIT SCORE, the lines, four rows of
 # text sprites and sprite digits, and the two pulsing lights on SUPER PERFECT.
 func build_notes() -> void:
-	block(canvas,at(330,56,476,512),Color(0.103773594,0.008810968,0.095941626,0.69803923))
+	block(canvas,at(330,56,476,512),SsrgGameArt.tint("result_panel",Color(0.103773594,0.008810968,0.095941626,0.69803923)))
 	sprite(canvas,"note_title",at(343,81,134,88))
 	for line in [[82.9,0.4],[199.4,0.8],[315.7,0.8],[430.8,0.8],[546.0,0.4]]:
 		var shade=float(line[1])
@@ -419,14 +421,14 @@ func build_bottom() -> void:
 	# right edge; each label keeps its place in the middle of its segment.
 	var top=568.0*u;var height=72.0*u
 	var slot_x=origin.x+330.0*u;var lobby_x=origin.x+476.0*u;var music_x=right_x+806.0*u
-	var retry=segment("Retry",Rect2(0,top,slot_x,height),Color(0.13725491,0.13333334,0.20392157),0.29803923,func():press(screens.retry))
+	var retry=segment("Retry",Rect2(0,top,slot_x,height),SsrgGameArt.color("result_retry",Color(0.13725491,0.13333334,0.20392157)),0.29803923,func():press(screens.retry))
 	var pad=(slot_x-330.0*u)*.5
 	text(retry,"Retry",Rect2(Vector2(pad,0)+Vector2(40,0)*u,Vector2(139,72)*u),"ChakraPetch-Bold.ttf",36,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
 	sprite(retry,"headphone",Rect2(Vector2(pad,0)+Vector2(182,6)*u,Vector2(60,60)*u))
 	# BtnNote: the page toggle; SYNK has no member cards, so it only shows its icon.
-	var slot=block(canvas,Rect2(slot_x,top,146.0*u,height),Color(0.09803922,0.08627451,0.16078432));slot.name="NoteSlot"
+	var slot=block(canvas,Rect2(slot_x,top,146.0*u,height),SsrgGameArt.color("result_slot",Color(0.09803922,0.08627451,0.16078432)));slot.name="NoteSlot"
 	sprite(slot,"icon_note",at(48,11,50,50))
-	var lobby=segment("Lobby",Rect2(lobby_x,top,music_x-lobby_x,height),Color(0.03137255,0.03529412,0.08235294),0.29803923,func():press(screens.leave_to_lobby))
+	var lobby=segment("Lobby",Rect2(lobby_x,top,music_x-lobby_x,height),SsrgGameArt.color("result_lobby",Color(0.03137255,0.03529412,0.08235294)),0.29803923,func():press(screens.leave_to_lobby))
 	text(lobby,"Lobby",Rect2(Vector2(10.0*u,0),lobby.size-Vector2(20.0*u,0)),"ChakraPetch-Bold.ttf",36,Color.WHITE)
 	var music=segment("MusicSelect",Rect2(music_x,top,size.x-music_x,height),Color.WHITE,0.5019608,func():press(screens.leave_results))
 	var full=Rect2(Vector2.ZERO,music.size)

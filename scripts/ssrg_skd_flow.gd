@@ -82,7 +82,17 @@ func sliced(parent:Control,name:String,cx:float,cy:float,w:float,h:float,margins
 func inner(parent:Control,name:String,lx:float,ly:float,w:float,h:float,tint:Color=Color.WHITE) -> TextureRect:
 	var node=TextureRect.new();node.texture=tex(name);node.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	node.stretch_mode=TextureRect.STRETCH_SCALE;node.modulate=tint;node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if tint!=Color.WHITE:tinted.append([node,tint])
 	parent.add_child(node);node.position=Vector2(lx-w*.5,ly-h*.5);node.size=Vector2(w,h);return node
+# Captions and symbols tinted SKD's plum (or grey for Cancel); a game pack can bring its own colours
+# (flow_text, flow_cancel_text), applied again whenever the art in place changes.
+var tinted:Array=[]
+var tinted_look="-"
+func retint() -> void:
+	if tinted_look==SsrgGameArt.current:return
+	tinted_look=SsrgGameArt.current
+	for pair in tinted:
+		if is_instance_valid(pair[0]):pair[0].modulate=SsrgGameArt.color("flow_text" if pair[1]==INK else "flow_cancel_text",pair[1])
 # A pressable sprite: the background is the button (sliced like the NGUI sprite), pressing darkens it
 # (UIButtonColor), and its symbol/caption sprites are drawn on top.
 func sprite_button(key:String,parent:Control,cx:float,cy:float,w:float,h:float,bg:String,margins:Array,action:Callable) -> Button:
@@ -220,6 +230,7 @@ func _process(delta:float) -> void:
 	if loading.visible:loading.progress=intro.load_progress()
 	var paused=paused_popup()
 	var failed=paused and game.ssrg_failed
+	if paused:retint()
 	if not paused:lobby_check=false
 	dim.visible=paused and not failed
 	pause_card.visible=paused and not failed and not lobby_check

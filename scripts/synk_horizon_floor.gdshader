@@ -7,7 +7,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 //   - no grid: no lane lines and no beat lines across the floor
 //   - the sunset's reflection: a warm glow down the middle, brightest far away
 //   - a judgment bar across the road, a touch brighter, edged in gold on the near side
-//   - a solid black road with no rails, lit only by two faint diagonal glints
+//   - a solid black road with no rails
 // Premultiplied: the road itself is solid black and hides the stage behind it; its lines and
 // light, and anything drawn beyond its edges, are added on top.
 #include "res://scripts/ssrg_warp.gdshaderinc"
@@ -55,12 +55,9 @@ void fragment() {
 	float reflect = exp(-pow(lane / (2.2 + 3.0 * far), 2.0)) * (0.02 + 0.12 * pow(far, 2.0));
 	col += CORAL * reflect;
 
-	// The road: solid black (ALPHA below), lit only by two faint diagonal glints. No rails:
-	// nothing marks its edges but where the black and its lane lines end.
+	// The road: solid black (ALPHA below), with no glints across it. No rails: nothing marks
+	// its edges but where the black and its lane lines end.
 	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
-	float slant = lane * 0.16 + p * 2.6;
-	float glint = exp(-pow((slant - 1.35) / 0.22, 2.0)) * 0.05 + exp(-pow((slant - 1.75) / 0.05, 2.0)) * 0.04;
-	col += vec3(1.0) * glass * glint * smoothstep(0.2, 0.55, q);
 	// A slight white tint over the whole road, so it reads as a pale surface instead of pure black.
 	// Brightest near the player and down the middle, falling to black into the distance and
 	// toward the edges, so the surface has depth instead of a flat grey.
@@ -79,9 +76,9 @@ void fragment() {
 	float centre = 1.0 - 0.45 * smoothstep(0.0, edge, side);
 	col = mix(col, CREAM * 0.26 * centre * (1.0 + 0.2 * pulse), glass * rise * rise * 0.8);
 
-	// The judgment bar at the bottom: a solid warm band on the line notes are judged at, the size of
-	// a note there, centred on the hit rings. No line along its far side; a thin gold edge along its
-	// near side and a soft coral glow through its middle that kicks on the beat. Its ends stop at
+	// The judgment bar at the bottom: a clear band on the line notes are judged at, the size of
+	// a note there, centred on the hit rings. No line along its far side; a thin white edge along its
+	// near side; it brightens a little on the beat. Its ends stop at
 	// the road's edges. (bow above 0 dips its ends toward the player.)
 	float arc_z = bow * pow(clamp(lane / 6.8, -1.0, 1.0), 2.0);
 	float dz = canvas.z - arc_z - bar_center;
@@ -89,10 +86,9 @@ void fragment() {
 	float reach = smoothstep(edge + 0.25, edge - 0.05, side);
 	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
 	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
-	float middle = exp(-pow(dz / (bar_half * 0.55), 2.0)) * reach;
-	col = mix(col, CREAM * 0.36 * centre * (1.0 + 0.25 * pulse), inside_bar * 0.9);
-	col += CORAL * middle * inside_bar * (0.08 + 0.18 * pulse);
-	col += GOLD * near_edge * 0.55;
+	// Clear: a faint neutral white over the road, no colour of its own, with a thin white edge.
+	col = mix(col, vec3(0.30) * centre * (1.0 + 0.2 * pulse), inside_bar * 0.45);
+	col += vec3(1.0) * near_edge * 0.35;
 
 	// The rails: a fine line of light along each edge of the road, warming from gold far away to
 	// cream near the player in step with the glow, with a soft halo spilling off the road. A short

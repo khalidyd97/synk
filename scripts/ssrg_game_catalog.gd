@@ -48,11 +48,16 @@ static func display_name(id:String)->String:
 static func icon_path(id:String)->String:return "user://ssrg_games/"+normalize(id).sha256_text()+".png"
 # A game pack (tools/make_game_pack.py) unpacks here: the song list's stage clips, one per difficulty.
 const PACK_MANIFEST="synk_game_pack.json"
+
 const PACK_CLIPS={4:"select_easy.ogv",7:"select_normal.ogv",13:"select_hard.ogv"}
 static func pack_dir(id:String)->String:return "user://ssrg_games/"+normalize(id).sha256_text()
 # The game's own stage clip for a key count, or "" when its pack has none (the built-in still shows).
 static func stage_video(id:String,keys:int)->String:
  if id.is_empty():return ""
+ # Unified UI: the SYNK gold look's own difficulty backgrounds (res://), for every game.
+ if SsrgGameArt.unified_ready():
+  var unified=SsrgGameArt.GOLD.FOLDER+str(PACK_CLIPS.get(keys,PACK_CLIPS[13]))
+  if ResourceLoader.exists(unified):return unified
  var path=pack_dir(id).path_join(str(PACK_CLIPS.get(keys,PACK_CLIPS[13])))
  return path if FileAccess.file_exists(path) else ""
 static func has_pack(id:String)->bool:return FileAccess.file_exists(pack_dir(id).path_join(PACK_MANIFEST))

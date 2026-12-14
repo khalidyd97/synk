@@ -199,6 +199,8 @@ func skd(name: String) -> Texture2D:
 
 var font_cache: Dictionary = {}
 func skd_font(name: String) -> Font:
+	var unified = SsrgGameArt.font(name)
+	if unified != null: return unified
 	if not font_cache.has(name): font_cache[name] = load(SKD_FONTS+name)
 	return font_cache[name]
 # NotoSansCJKsc-DemiLight: SKD's card titles, sort and nickname text; NotoSans-Bold: difficulty
@@ -748,7 +750,12 @@ func update_stage_video() -> void:
 		if stage_video.is_playing(): stage_video.stop()
 		stage_video_path = ""; return
 	if path != stage_video_path:
-		var stream = VideoStreamTheora.new(); stream.file = path
+		var stream: VideoStream
+		if path.begins_with("res://"):
+			stream = load(path)  # the built-in SYNK gold backgrounds
+		else:
+			stream = VideoStreamTheora.new()
+			stream.file = path
 		stage_video.stream = stream; stage_video_path = path
 		stage_video.play()
 	elif not stage_video.is_playing(): stage_video.play()
@@ -1687,7 +1694,7 @@ func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> v
 		circle.tooltip_text = DIFFICULTY_NAMES[keys]
 		circle.modulate.a = 1.0 if has_chart else .4
 		sprite(circle,"difficulty_fill" if chosen else "difficulty_ring",Rect2(Vector2.ZERO,Vector2(80,80)*u),pink())
-		var title = skd_label(circle,DIFFICULTY_NAMES[keys],Rect2(Vector2.ZERO,Vector2(80,80)*u),font_bold(),16.0*u,Color.WHITE if chosen else pink())
+		var title = skd_label(circle,DIFFICULTY_NAMES[keys],Rect2(Vector2.ZERO,Vector2(80,80)*u),font_bold(),16.0*u,SsrgGameArt.color("difficulty_text",Color.WHITE) if chosen else pink())
 		title.clip_text = false
 		title.add_theme_color_override("font_shadow_color",Color(0,0,0,.5)); title.add_theme_constant_override("shadow_offset_x",1); title.add_theme_constant_override("shadow_offset_y",1)
 

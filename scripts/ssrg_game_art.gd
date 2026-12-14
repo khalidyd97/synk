@@ -9,15 +9,18 @@ const CATALOG = preload("res://scripts/ssrg_game_catalog.gd")
 
 # The game whose art is in place ("" = built-in art).
 static var current: String = ""
-# Unified UI (Settings): one look for every SSRG game, from the pack loaded into UNIFIED_ID
-# (tools/make_unified_ui_pack.py). Off, or with no such pack, each game shows its own art.
+# Unified UI (Settings): one look for every SSRG game, the SYNK gold look built into the game
+# (assets/ssrg_gold, scripts/ssrg_gold_look.gd, drawn by tools/make_synk_gold_ui_pack.py). Off, each game
+# shows its own art.
 const UNIFIED_ID = "SYNK Unified UI"
+const GOLD = preload("res://scripts/ssrg_gold_look.gd")
 static var unified: bool = false
 # The game last asked for, so the look can be re-applied when Unified UI is switched.
 static var requested: String = ""
 static func unified_ready() -> bool:
-	return unified and CATALOG.has_pack(UNIFIED_ID)
+	return unified
 static func reapply() -> void:
+	fonts.clear()
 	var game_id = requested
 	restore()
 	apply(game_id)
@@ -46,6 +49,9 @@ static func apply(game_id: String) -> void:
 	if id == current: return
 	restore()
 	if id.is_empty(): return
+	if id == CATALOG.normalize(UNIFIED_ID):
+		apply_gold()
+		return
 	colors = CATALOG.pack_colors(id)
 	current = id
 	var art: Dictionary = CATALOG.pack_art(id)
@@ -61,15 +67,45 @@ static func apply(game_id: String) -> void:
 		if image == null or image.is_empty(): continue
 		var size = Vector2i(texture.get_width(),texture.get_height())
 		if image.get_size() != size: image.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
-		if not originals.has(path):
-			var built_in = texture.get_image()
-			if built_in == null: continue
-			originals[path] = built_in
-		image.convert(Image.FORMAT_RGBA8)
-		if originals[path].has_mipmaps(): image.generate_mipmaps()
-		held[path] = texture
-		RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(image))
+		swap(path,texture,image)
 	current = id
+
+# The built-in SYNK gold look: every sprite in GOLD.ART swapped for its gold version, and its colours.
+static func apply_gold() -> void:
+	colors = GOLD.COLORS.duplicate()
+	for rel in GOLD.ART:
+		var path = "res://assets/" + rel
+		if not ResourceLoader.exists(path) or not ResourceLoader.exists(GOLD.FOLDER + rel): continue
+		var texture = load(path) as Texture2D
+		var gold = load(GOLD.FOLDER + rel) as Texture2D
+		if texture == null or gold == null: continue
+		var image = gold.get_image()
+		if image == null or image.is_empty(): continue
+		if image.is_compressed(): image.decompress()
+		var size = Vector2i(texture.get_width(),texture.get_height())
+		if image.get_size() != size: image.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
+		swap(path,texture,image)
+	current = CATALOG.normalize(UNIFIED_ID)
+
+static func swap(path: String, texture: Texture2D, image: Image) -> void:
+	if not originals.has(path):
+		var built_in = texture.get_image()
+		if built_in == null: return
+		originals[path] = built_in
+	image.convert(Image.FORMAT_RGBA8)
+	if originals[path].has_mipmaps(): image.generate_mipmaps()
+	held[path] = texture
+	RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(image))
+
+# Unified UI's font for SKD's built-in font file name, or null to keep the built-in font: Fira Sans
+# for plain text (NotoSansCJKsc-DemiLight, IF_Std_Lt), Fira Sans Bold for bold text and buttons
+# (NotoSans-Bold, ChakraPetch-Bold).
+static var fonts: Dictionary = {}
+static func font(built_in_name: String) -> Font:
+	if not unified_ready(): return null
+	var path = GOLD.FONT_BOLD if built_in_name.contains("Bold") else GOLD.FONT
+	if not fonts.has(path): fonts[path] = load(path)
+	return fonts[path]
 
 # Built-in art everywhere again.
 static func restore() -> void:

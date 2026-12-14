@@ -109,8 +109,8 @@ func _draw() -> void:
 # keys) into UISpriteColor &2967, whose Widget is this word: grey .794, red, grey, green, grey, blue, grey
 # every 1/6 s. SYNK's own charts keep the plain white word.
 func super_word_tint() -> Color:
-	if game.ssrg_imported_run(): return Color(SOURCE_CURVES.super_color(since_hit),word.modulate.a)
-	return Color(1,1,1,word.modulate.a)
+	if game.ssrg_imported_run() and not SsrgGameArt.colors.has("super_word"): return Color(SOURCE_CURVES.super_color(since_hit),word.modulate.a)
+	return Color(SsrgGameArt.color("super_word",Color.WHITE),word.modulate.a)
 
 # The PERFECT / GOOD / MISS word: SKD's placement on imported SSRG songs (effects-3), otherwise the
 # user's accepted central layout with source-relative miss placement.
@@ -176,7 +176,9 @@ func combo_tint(back:bool) -> Color:
 	# effects-1 (imported SSRG songs): the four front combo_super digits are UISpriteColor &2967's
 	# AdditionalWidgets, so they wear the same JudgementSuperPerfect colour as the word. The additive
 	# back digits (combo_super/sprite_) are not, and keep their constant tint.
-	if not back and displayed_grade=="PERFECT" and game.ssrg_imported_run():tint=Color(SOURCE_CURVES.super_color(since_hit),tint.a)
+	if not back and displayed_grade=="PERFECT" and game.ssrg_imported_run():
+		# A game pack with its own S·PERFECT colour (super_word) keeps it instead of SKD's colour cycle.
+		tint=Color(SsrgGameArt.color("super_word",Color.WHITE),tint.a) if SsrgGameArt.colors.has("super_word") else Color(SOURCE_CURVES.super_color(since_hit),tint.a)
 	if displayed_grade!="PERFECT":tint.a*=SOURCE_CURVES.word_alpha(since_hit)
 	return tint
 
