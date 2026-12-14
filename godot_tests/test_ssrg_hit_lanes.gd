@@ -54,6 +54,20 @@ func run() -> void:
 		if float(effect.hits[0].age)<1.0/60.0:rewound=true
 	check(effect.hits.size()==1 and rewound and float(effect.hits[0].age)<=effect.HOLD_RETRIGGER+.0001,"Imported: a held note rewinds its lane's flash once past 0.1 s")
 	check(is_equal_approx(effect.HOLD_RETRIGGER,.1),"Imported: the rewind point is .3 of the 0.333 s NoteCoolbomb run")
+	# SKD lights the touch's channel (AutoAimChannelId, else OriginChannelId), not the finger's lane or
+	# the drawn trail: a finger on lane 1 aiming at a short slide's end on lane 10 lights lane 10 at once.
+	effect.clear_hits()
+	game.pointers={7:{"world":Vector3(world.note_x(0),.035,0),"ssrg_identity":41,"ssrg_channel":0}}
+	effect.spawn(0,"hold",entry,7)
+	game.pointers[7].ssrg_channel=9
+	effect._process(1.0/60.0)
+	held_hits=effect.hits.filter(func(hit):return not hit.sustain_entry.is_empty())
+	check(held_hits.size()==1 and int(held_hits[0].channel)==9 and is_equal_approx(held_hits[0].node.position.x,world.note_x(9)),"Imported: the held flash goes to the touch's aimed channel, wherever the finger and trail are")
+	# Outside the track area (channel -1) SKD leaves every flash alone.
+	game.pointers[7].ssrg_channel=-1;game.pointers[7].world.x=world.note_x(3)
+	effect._process(1.0/60.0)
+	held_hits=effect.hits.filter(func(hit):return not hit.sustain_entry.is_empty())
+	check(held_hits.size()==1 and int(held_hits[0].channel)==9,"Imported: a touch outside the track area moves no flash")
 	effect.clear_hits();game.pointers={}
 	effect.spawn(3,"tap",{},-999);effect.spawn(3,"tap",{},-999);effect.spawn(4,"tap",{},-999)
 	check(effect.hits.size()==2,"Imported: one flash per lane; a second hit rewinds that lane's flash")

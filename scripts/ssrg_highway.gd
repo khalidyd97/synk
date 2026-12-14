@@ -50,6 +50,8 @@ const SYNK_PROCEDURAL_HITS = false
 # in its own cyan, one per channel, rewound by each hit and by a held note past .3 of its run.
 # false: SYNK's own look (saved frames or shader, note-sized core, lane-held shards).
 const SYNK_SSRG_HITS = true
+# true: SYNK mode bends each flash to the road's slant, so outer lanes lean; false: upright, as SKD.
+const FLASH_ON_ROAD = false
 # SYNK mode with SSRG's hits: SSRG's per-channel Effect_A behaviour, as its IngameRenderer does.
 # SYNK mode's flash art: "" plays SSRG's Effect_A; otherwise a replica set of the same 11
 # frames (310 x 186, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png.
@@ -224,9 +226,13 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
 	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
 	h.node.rotation = world.camera.rotation
-	# SYNK mode: the flash and its sparks take the highway's perspective (ssrg_lie_on_road).
-	h.material.set_shader_parameter("on_road", world.game.synk_art())
-	h.spark_material.set_shader_parameter("on_road", world.game.synk_art())
+	# SKD draws every lane's coolbomb as the same upright sprite (IngameRenderer.RenderCoolbomb only
+	# plays def_c_N's clip; def_c_N, def_c_trans and def_c_sprite carry no rotation or skew, under an
+	# orthographic UI camera), so an outer lane's flash never leans with the road. SYNK mode does the
+	# same unless FLASH_ON_ROAD bends it to the highway's perspective (ssrg_lie_on_road).
+	var on_road = FLASH_ON_ROAD and world.game.synk_art()
+	h.material.set_shader_parameter("on_road", on_road)
+	h.spark_material.set_shader_parameter("on_road", on_road)
 	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
 	# over its neighbours (synk_hit_sparks.gdshader "spread").
 	var spread = 1.0
@@ -751,6 +757,18 @@ static func sustain_effect_active(entry:Dictionary,at:float,ssrg:bool) -> bool:
 	# may score early, but its light must still reach the physical last connector.
 	return not entry.done or at<=float(entry.get("ssrg_effect_until",-INF))
 
+# SKD RenderLongCoolbomb(on, l, r) (UpdateViewNotes 0x1441450-0x14414b4) passes LongL/LongR.Touch's
+# channel: IngameTouch.AutoAimChannelId (+0x20, the slide node the finger aims at) when it is not -1,
+# else OriginChannelId (+0x34, the channel under the finger). RenderLongCoolbombTouch (0xF56DB8) then
+# rewinds that channel's def_c_N, wherever the trail is drawn. ssrg_touch_router keeps the same channel
+# (0..12) in a contact's ssrg_channel. Returns -1 for a touch outside the track area, -2 for no touch.
+static func skd_touch_channel(entry:Dictionary,contacts:Dictionary) -> int:
+	for keys in [["ssrg_long_touch","ssrg_long_identity"],["sustain_last_pointer","sustain_last_identity"]]:
+		var id=int(entry.get(keys[0],-999))
+		if contacts.has(id) and int(contacts[id].get("ssrg_identity",0))==int(entry.get(keys[1],-1)) and contacts[id].has("ssrg_channel"):
+			return int(contacts[id].ssrg_channel)
+	return -2
+
 static func sustain_finger_x(entry:Dictionary,contacts:Dictionary,fallback:float) -> float:
 	var owner=int(entry.get("sustain_last_pointer",entry.get("pointer",-999)))
 	if contacts.has(owner):
@@ -880,8 +898,14 @@ func advance_hits(delta: float, playing: bool) -> void:
 			# a quick swipe), always on the nearest lane and never past the first or last one.
 			var held_x = world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
 			if game.ssrg_playable_run: held_x = sustain_finger_x(h.sustain_entry, game.pointers, held_x)
+			# SKD lights the touch's channel: the slide node the finger aims at (which runs ahead of
+			# the drawn trail, so a short slide's flash lands on its end at once), else the lane under it.
+			var aimed = skd_touch_channel(h.sustain_entry, game.pointers)
+			if aimed >= 0: held_x = world.note_x(float(aimed)*float(SynkChart.MAX_LANE)/12.0)
 			var now = flash_lane_index(held_x)
-			if now != int(h.channel):
+			# A touch outside the track area (channel -1): SKD's RenderLongCoolbombTouch does nothing.
+			if aimed == -1: pass
+			elif now != int(h.channel):
 				var entry: Dictionary = h.sustain_entry; h.sustain_entry = {}; held = false
 				var target: Dictionary = {}
 				for other in hits:
