@@ -6,9 +6,14 @@ const CSV=preload("res://scripts/ssrg_import_csv.gd")
 var csv_songs:Dictionary={}   # details CSV rows by audio ID, shared by every song in the plan
 # Group art, matched by the song's CSV group code: <code>.png in an emblem or group photo folder.
 const EMBLEM_FOLDERS=["emblem","emblems"]
-const GROUP_PHOTO_FOLDERS=["group_photo","groupphoto","group_photos","groupbg"]
+const GROUP_PHOTO_FOLDERS=["group_photo","groupphoto","group_photos","groupbg","bestgroupbg"]
 const COVER_FOLDERS=["cover","covers","album","albums","albumart","jacket","jackets"]
 var root="user://"
+# A SuperStar download folder carries its role in brackets after a coded name ("aweoijs (emblem)",
+# "woeiurty (album)"); other folders are matched by their plain name.
+static func folder_role(name:String) -> String:
+	var found=RegEx.create_from_string("\\(([^()]+)\\)\\s*$").search(name)
+	return (found.get_string(1) if found else name).strip_edges().to_lower()
 var target_game=""
 var metadata_csv=""
 var task=-1
@@ -123,7 +128,7 @@ func _scan(paths:PackedStringArray,songs:Array) -> void:
 		var ext=path.get_extension().to_lower()
 		# Images in a cover/album folder are album art; every other image is a gameplay background.
 		if ext in PARSER.IMAGE_EXTENSIONS:
-			var folder=path.get_base_dir().get_file().to_lower()
+			var folder=folder_role(path.get_base_dir().get_file())
 			if folder in COVER_FOLDERS:covers.append(path)
 			elif folder in EMBLEM_FOLDERS:emblems.append(path)
 			elif folder in GROUP_PHOTO_FOLDERS:group_photos.append(path)

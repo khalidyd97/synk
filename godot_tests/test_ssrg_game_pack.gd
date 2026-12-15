@@ -78,6 +78,11 @@ func run() -> void:
 	var id=CATALOG.normalize("Pack Two")
 	check(CATALOG.has_pack(id) and FileAccess.file_exists(CATALOG.icon_path(id)) and not CATALOG.pack_details(id).is_empty(),"Add game installs the look, the app icon and the song details")
 	check(CATALOG.entries(game).any(func(entry):return entry.id==id),"Add game creates the game")
+	var emblem_file=game.library.root_path.path_join("groups/"+preload("res://scripts/ssrg_import_transaction.gd").group_key(id,"Pack Artist")+"_emblem.png")
+	check(FileAccess.file_exists(emblem_file),"Installing a pack writes its artists' emblems into the library, without importing songs again")
+	var JOB_SCRIPT=preload("res://scripts/ssrg_import_job.gd")
+	check(JOB_SCRIPT.folder_role("aweoijs (emblem)")=="emblem" and JOB_SCRIPT.folder_role("Emblems")=="emblems" and JOB_SCRIPT.folder_role("foewghkc (bestGroupBg)")=="bestgroupbg","A SuperStar folder's role is read from its brackets")
+	DirAccess.remove_absolute(emblem_file)
 	check(browser.selected_game==id and browser.import_wizard.visible and browser.import_wizard.csv_path==CATALOG.pack_details(id) and ProjectSettings.globalize_path(full) in browser.import_wizard.sources or full in browser.import_wizard.sources,"Its songs open in the import window with the details loaded")
 	if browser.import_wizard.job.busy():
 		for i in 300:

@@ -119,11 +119,40 @@ func install_pack(path:String):
   if not CATALOG.entries(host.game).any(func(entry):return entry.id==pack_game):
    names.append(pack_title);host.game.prefs.set_value("ssrg_games","custom",names);host.game.prefs.save("user://preferences.cfg")
  var problem=CATALOG.install_pack(pack_game,path)
+ if problem.is_empty():backfill_group_art(path,pack_game)
  if problem.is_empty() and pack_has_songs(path):
   # Its songs open in the import window with their details, for the game the pack is for.
   host.open_game(pack_game);host.import_game_pack(path,CATALOG.pack_details(pack_game));return
  refresh()
  message.text=problem if not problem.is_empty() else "Loaded %s's look and icon. Open the game to see them." % CATALOG.display_name(pack_game)
+# Songs imported before the packs carried emblems have no group art. The pack's emblems go straight into
+# the library (groups/<game|artist>_emblem.png, by details.csv's artist and group code), so those songs
+# show them without being imported again. Art already there is never replaced.
+func backfill_group_art(path:String,game_id:String)->int:
+ var details=CATALOG.pack_details(game_id)
+ if details.is_empty():return 0
+ var rows:Dictionary=preload("res://scripts/ssrg_import_csv.gd").read(details).get("songs",{})
+ var zip=ZIPReader.new()
+ if zip.open(path)!=OK:return 0
+ var emblems={}
+ for file in zip.get_files():
+  var folder=preload("res://scripts/ssrg_import_job.gd").folder_role(file.get_base_dir().get_file())
+  if folder in ["emblem","emblems"] and file.get_extension().to_lower()=="png":emblems[preload("res://scripts/ssrg_import.gd").leading_id(file)]=file
+ var root:String=host.game.library.root_path;var written=0;var done={}
+ for id in rows:
+  var row:Dictionary=rows[id];var artist=str(row.get("artist","")).strip_edges();var group=str(row.get("group",""))
+  if artist.is_empty() or not emblems.has(group) or done.has(artist):continue
+  done[artist]=true
+  var target=root.path_join("groups/"+preload("res://scripts/ssrg_import_transaction.gd").group_key(game_id,artist)+"_emblem.png")
+  if FileAccess.file_exists(target):continue
+  var bytes=zip.read_file(emblems[group])
+  if bytes.size()<8 or bytes.slice(0,8)!=PackedByteArray([137,80,78,71,13,10,26,10]):continue
+  DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+  var out=FileAccess.open(target,FileAccess.WRITE)
+  if out:out.store_buffer(bytes);out.close();written+=1
+ zip.close()
+ if written>0 and host.has_method("refresh_songs"):host.group_art_cache.clear()
+ return written
 func pack_has_songs(path:String)->bool:
  var zip=ZIPReader.new()
  if zip.open(path)!=OK:return false
