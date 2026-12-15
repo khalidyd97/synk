@@ -9,8 +9,6 @@ const ACCENT = Color("ff8a5b")
 var game: Control
 var note_speed_input: Stepper
 var timing_input: Stepper
-var ssrg_touch_sync_input: Stepper
-var ssrg_health_toggle: Switch
 var bluetooth_toggle: Switch
 var bluetooth_latency_input: Stepper
 var song_preview_toggle: Switch
@@ -20,10 +18,6 @@ var look_color_pickers:Dictionary={}
 var look_color_resets:Dictionary={}
 var hit_size_input: Stepper
 var style_tiles: Dictionary = {}
-var old_ssrg_ui_row: PanelContainer
-var old_ssrg_ui_switch: Switch
-var unified_ui_row: PanelContainer
-var unified_ui_switch: Switch
 var synk_mode_switch: Switch
 var road_bends_switch: Switch
 var lane_rings_switch: Switch
@@ -410,8 +404,6 @@ func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
         var b=action(choices,"%d%%" % roundi(scale_value*100),func(): game.change_render_scale(scale_value))
         b.custom_minimum_size=Vector2(100,72); b.caption_size=21; render_scale_buttons[scale_value]=b
     extras_switch(items,"window_preview","Timing window preview","Show the PERFECT and GREAT zones on the line during the countdown.")
-    ssrg_health_toggle=Switch.new(); add_control(row(items,"Disable health","Keep health full and prevent life-based failure. Misses, scoring and combo still work normally."),ssrg_health_toggle,152)
-    ssrg_health_toggle.button_pressed=game.ssrg_health_disabled; connect_switch(ssrg_health_toggle,game.change_ssrg_health_disabled)
     extras_switch(items,"mirror","Mirror","Flip every chart left to right.")
     extras_switch(items,"hidden","Hidden","Notes fade out as they near the line.")
     song_preview_toggle=Switch.new(); add_control(row(browsing,"Song previews","Play a short preview while browsing songs."),song_preview_toggle,152)
@@ -434,9 +426,6 @@ func build_audio(items: VBoxContainer,headset: VBoxContainer) -> void:
     timing_input=Stepper.new(-200,200,5,game.timing_ms," ms",0)
     add_control(row(items,"Timing offset","Positive: notes earlier. Negative: notes later. Match their arrival to the music."),timing_input)
     timing_input.value_changed.connect(game.change_audio_offset)
-    ssrg_touch_sync_input=Stepper.new(-200,200,5,game.ssrg_touch_sync_ms," ms",0)
-    add_control(row(items,"SSRG touch sync","Positive compensates touches delivered late. SSRG only; judgment windows stay unchanged."),ssrg_touch_sync_input)
-    ssrg_touch_sync_input.value_changed.connect(game.change_ssrg_touch_sync)
     bluetooth_toggle=Switch.new(); add_control(row(headset,"Bluetooth headset mode","Compensate for wireless audio delay."),bluetooth_toggle,152)
     bluetooth_toggle.button_pressed=game.bluetooth_mode; connect_switch(bluetooth_toggle,game.change_bluetooth_mode)
     bluetooth_latency_input=Stepper.new(0,600,5,game.bluetooth_latency_ms," ms",0)
@@ -555,13 +544,8 @@ func build_highway(items: VBoxContainer) -> void:
     var curved_row=row(items,"Curved highway (test)","The road's edges rise almost straight far away and flare out toward you.",112)
     curved_road_switch=Switch.new();add_control(curved_row,curved_road_switch,152)
     connect_switch(curved_road_switch,func(on:bool): game.change_prototype("curved_road",on))
-    old_ssrg_ui_row=row(items,"Old SSRG look","STAYC note sprites, guide rings, judgment bar and thin edge rails.",112)
-    old_ssrg_ui_switch=Switch.new();add_control(old_ssrg_ui_row,old_ssrg_ui_switch,152)
-    connect_switch(old_ssrg_ui_switch,game.change_old_ssrg_ui)
-    # One look for every SSRG game: the SYNK gold look built into the game (tools/make_synk_gold_ui_pack.py).
-    unified_ui_row=row(items,"Unified UI","Every SSRG game uses the SYNK gold look: its own buttons, HUD, backgrounds and font.",112)
-    unified_ui_switch=Switch.new();add_control(unified_ui_row,unified_ui_switch,152)
-    connect_switch(unified_ui_switch,game.change_unified_ui)
+    # Old SSRG look, Unified UI, Disable health and SSRG touch sync live in the SSRG screen's own settings
+    # (ssrg_playables.gd open_ssrg_settings), not here.
     var modes=row(items,"Colors","Theme keeps the style's colors. Adaptive takes them from the song's artwork.",148)
     var mode_row=HBoxContainer.new(); mode_row.add_theme_constant_override("separation",12)
     add_control(modes,mode_row,440)
@@ -721,19 +705,13 @@ func refresh() -> void:
     if road_bends_switch: road_bends_switch.set_pressed_no_signal(game.road_bends)
     if lane_rings_switch: lane_rings_switch.set_pressed_no_signal(game.lane_rings)
     if curved_road_switch: curved_road_switch.set_pressed_no_signal(game.curved_road)
-    if old_ssrg_ui_row:
-        old_ssrg_ui_row.visible=game.highway_style=="ssrg"
-        old_ssrg_ui_switch.set_pressed_no_signal(bool(game.prefs.get_value("highway","old_ssrg_ui",false)))
-    if unified_ui_row:
-        unified_ui_switch.set_pressed_no_signal(SsrgGameArt.unified)
     for kind in color_mode_tiles: color_mode_tiles[kind].selected=kind==game.highway_colors
     if not song_preview_toggle: return
-    ssrg_health_toggle.set_pressed_no_signal(game.ssrg_health_disabled)
     song_preview_toggle.set_pressed_no_signal(game.lobby.preview_enabled)
     metronome_toggle.set_pressed_no_signal(game.beat_clock.enabled)
     bluetooth_toggle.set_pressed_no_signal(game.bluetooth_mode); bluetooth_latency_input.editable=game.bluetooth_mode
     note_speed_input.sync_value(game.synk_speed_setting())
-    timing_input.sync_value(game.timing_ms); ssrg_touch_sync_input.sync_value(game.ssrg_touch_sync_ms); bluetooth_latency_input.sync_value(game.bluetooth_latency_ms)
+    timing_input.sync_value(game.timing_ms); bluetooth_latency_input.sync_value(game.bluetooth_latency_ms)
     for key in sizing_inputs: sizing_inputs[key].sync_value(game.note_size*100)
     for key in effect_inputs: effect_inputs[key].sync_value(game.features.effect(key)*100)
     authoring_switches.mr.set_pressed_no_signal(game.mr.enabled)

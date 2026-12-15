@@ -443,7 +443,7 @@ func open() -> void:
 		games_page.hide(); open_game(back_to)
 
 func show_games() -> void:
-	close_menu();close_options();stop_preview();carousel_drag.stop()
+	close_menu();close_options();close_ssrg_settings();stop_preview();carousel_drag.stop()
 	if import_wizard.job.busy():return
 	save_last_song()
 	import_wizard.hide();song_page.hide();games_page.show();games_page.refresh()
@@ -466,7 +466,8 @@ func open_game(id:String) -> void:
 	play_intro()
 
 func back() -> void:
-	if import_wizard.visible:
+	if ssrg_settings and is_instance_valid(ssrg_settings): close_ssrg_settings()
+	elif import_wizard.visible:
 		if not import_wizard.job.busy():import_wizard.hide()
 	elif menu_layer != null and is_instance_valid(menu_layer): close_menu()
 	elif song_page.visible:
@@ -477,7 +478,7 @@ func back() -> void:
 	else:close()
 
 func close() -> void:
-	close_menu();close_options();stop_preview();save_last_song()
+	close_menu();close_options();close_ssrg_settings();stop_preview();save_last_song()
 	visible = false
 	game.close_ssrg_playables()
 
@@ -1635,7 +1636,7 @@ func refresh_detail() -> void:
 	if title_label: title_label.text = game_name()
 
 # The top bar (56 px): a soft dark gradient with a thin accent line under it; the profile picture in an
-# accent ring with the name and the game stacked beside it, then SYNK's controls and the search.
+# accent ring with the name and the game stacked beside it; the search and the settings button at the right.
 func build_top_bar(u: float, W: float) -> void:
 	var e = edge_bleed(); var accent = pink()
 	var shade = TextureRect.new(); put(shade,detail,Rect2(-e.x,-e.z,W+e.x+e.y,56.0*u+e.z)); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1803,17 +1804,13 @@ func update_sweep() -> void:
 	elif t < 1.0: x = lerpf(100.0,400.0,ease((t-.6667)/.3333,.6))
 	start_sweep.position.x = start_sweep_clip.size.x*.5-start_sweep.size.x*.5+x*u
 
-# --- The bar controls: SYNK's own settings, always in the top bar -----------------------------
-# After the profile: SPEED (− and + halves, hold to repeat), NOTE SIZE, X JUDGE, ADD SONGS,
-# SETTINGS and LOG OUT as rounded tiles, then the search with the list's counts at the right end.
+# --- The top bar's controls: the search and the SSRG settings button ---------------------------------
 # AUTO is a toggle on Start, SHUFFLE a circle above Easy, and song options open from the card's magnifier.
 var options_tiles: Control
 var search_stats: Label
-var tile_w = 88.0
 const TILE_H = 44.0
-const TILE_GAP = 6.0
-const BAR_LEFT = 184.0
-const SEARCH_W = 176.0
+const BAR_LEFT = 360.0  # the profile, name and game take this much of the bar
+const SEARCH_W = 280.0
 func build_options_panel() -> void:
 	options_panel = Control.new(); song_page.add_child(options_panel); options_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	options_panel.z_index = OVERLAY_Z; options_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1828,22 +1825,9 @@ func build_options_panel() -> void:
 func close_options() -> void: pass
 func open_options() -> void: build_bar_controls()
 
-func options_tile(index: int, caption: String, columns: int, callback: Callable) -> Button:
-	var u = unit()
-	var tile = Button.new(); tile.focus_mode = Control.FOCUS_NONE
-	put(tile,options_tiles,Rect2(Vector2(index*(tile_w+TILE_GAP),0.0)*u,Vector2(tile_w*columns+TILE_GAP*(columns-1),TILE_H)*u))
-	var face = SsrgGameArt.color("tile_a",Color(0.149,0.043,0.141))
-	var styles = {"normal":box(Color(face,.8),Color(1,1,1,.07),roundi(11.0*u)),"hover":box(Color(face.lightened(.12),.9),Color(pink(),.35),roundi(11.0*u)),
-		"pressed":box(Color(pink(),.45),Color(pink(),.7),roundi(11.0*u)),"disabled":box(Color(face,.35),Color(1,1,1,.03),roundi(11.0*u))}
-	styles["focus"] = styles["normal"]
-	for state in styles: tile.add_theme_stylebox_override(state,styles[state])
-	var label = skd_label(tile,caption,Rect2(Vector2(0,26.0*u),Vector2(tile.size.x,14.0*u)),font_title(),(10.0 if tile_w >= 80.0 else 9.0)*u,Color(1,1,1,.85))
-	label.clip_text = false; label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	if callback.is_valid(): tile.pressed.connect(callback)
-	return tile
-
-# Rebuilt with the top bar for each selection (SONG OPTIONS follows the selected song). The search field
-# stays where it is, so typing never loses the keyboard.
+# The bar's right end: the search with the list's counts under it, then a settings button that opens the
+# SSRG settings panel (speed, note size, X judge, touch sync, health, looks, add songs, log out). Rebuilt with
+# the top bar; the search field stays where it is, so typing never loses the keyboard.
 func build_bar_controls() -> void:
 	if options_tiles == null: return
 	var u = unit(); var W = page_size().x
@@ -1852,59 +1836,20 @@ func build_bar_controls() -> void:
 	for child in options_tiles.get_children():
 		if child == search: continue
 		options_tiles.remove_child(child); trash.append(child)
-	# The tiles fill what the profile and the search leave, up to 88 units each.
-	var units = 6 + (1 if game.app_login != null and game.app_login.required() else 0)
-	var room = W/u-BAR_LEFT-SEARCH_W-28.0
-	tile_w = clampf(room/units-TILE_GAP,60.0,118.0)
-	var index = 0
-	# SPEED spans two tiles: the left half steps down, the right half up; holding repeats.
-	var speed = options_tile(index,"SPEED",2,Callable()); index += 2
-	var minus = Button.new(); var plus = Button.new()
-	for pair in [[minus,"−",0.0,-SPEED_STEP],[plus,"+",speed.size.x/u-40.0,SPEED_STEP]]:
-		var button: Button = pair[0]
-		button.text = pair[1]; button.focus_mode = Control.FOCUS_NONE; button.flat = true
-		for state in ["normal","hover","pressed","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		button.add_theme_font_size_override("font_size",roundi(22.0*u))
-		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,pink() if color_state != "font_color" else Color.WHITE)
-		put(button,speed,Rect2(Vector2(float(pair[2])*u,0),Vector2(40.0*u,TILE_H*u)))
-		hold_speed(button,float(pair[3]))
-	put(speed_label,speed,Rect2(Vector2(40.0*u,1.0*u),Vector2(speed.size.x-80.0*u,25.0*u)))
-	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	speed_label.add_theme_font_override("font",font_bold()); speed_label.add_theme_font_size_override("font_size",roundi(18.0*u))
-	var size_tile = options_tile(index,"NOTE SIZE",1,Callable()); index += 1
-	note_size_button.focus_mode = Control.FOCUS_NONE; note_size_button.flat = true
-	for state in ["normal","hover","pressed","focus"]: note_size_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	note_size_button.add_theme_font_override("font",font_bold()); note_size_button.add_theme_font_size_override("font_size",roundi(15.0*u))
-	if not note_size_button.pressed.is_connected(cycle_note_size): note_size_button.pressed.connect(cycle_note_size)
-	put(note_size_button,size_tile,Rect2(Vector2(0,0),Vector2(size_tile.size.x,27.0*u)))
-	# X JUDGE: SKD's unused position check (main.gd ssrg_x_judgement_on): S.PERFECT also needs the
-	# touch within 31.8 canvas units of the lane centre. Off by default; imported songs only.
-	var x_tile = options_tile(index,"X JUDGE",1,Callable()); index += 1
-	var x_state = skd_label(x_tile,"",Rect2(Vector2(0,2.0*u),Vector2(x_tile.size.x,24.0*u)),font_bold(),15.0*u,Color.WHITE)
-	var show_x = func():
-		var on = bool(game.prefs.get_value("ssrg","x_judgement",false))
-		x_state.text = "ON" if on else "OFF"; x_state.add_theme_color_override("font_color",pink() if on else Color(1,1,1,.6))
-	show_x.call()
-	x_tile.tooltip_text = "S.PERFECT also needs your touch near the lane centre (SKD's unused position check)"
-	x_tile.pressed.connect(func():
-		SkdAudio.play(self,"select")
-		game.prefs.set_value("ssrg","x_judgement",not bool(game.prefs.get_value("ssrg","x_judgement",false)))
-		game.prefs.save("user://preferences.cfg"); show_x.call())
-	var adding = options_tile(index,"ADD SONGS",1,func(): open_menu(sort_button,[["Choose files",open_import],["Scan phone folder",scan_phone]])); index += 1
-	icon_on(adding,"add")
-	var settings = options_tile(index,"SETTINGS",1,func(): game.open_lobby_settings()); index += 1
-	sprite(settings,"icon_setting",Rect2(Vector2(settings.size.x*.5/u-10.0,4.0)*u,Vector2(20,20)*u))
-	if game.app_login != null and game.app_login.required():
-		var leave = options_tile(index,"LOG OUT",1,func(): log_out()); index += 1
-		icon_on(leave,"close")
-	var row_width = index*(tile_w+TILE_GAP)*u
-	options_tiles.position = Vector2(BAR_LEFT*u,6.0*u); options_tiles.size = Vector2(W-BAR_LEFT*u,TILE_H*u)
-	# The search at the right end of the bar, with the list's counts under it.
+	options_tiles.position = Vector2(0,6.0*u); options_tiles.size = Vector2(W,TILE_H*u)
+	var gear_rect = Rect2(Vector2(W-16.0*u-44.0*u,0),Vector2(44,44)*u)
+	var gear = Button.new(); gear.focus_mode = Control.FOCUS_NONE; gear.tooltip_text = "SSRG settings"; put(gear,options_tiles,gear_rect)
+	var face = SsrgGameArt.color("tile_a",Color(0.149,0.043,0.141))
+	gear.add_theme_stylebox_override("normal",box(Color(face,.8),Color(pink(),.45),roundi(12.0*u)))
+	gear.add_theme_stylebox_override("hover",box(Color(face.lightened(.12),.9),Color(pink(),.7),roundi(12.0*u)))
+	gear.add_theme_stylebox_override("pressed",box(Color(pink(),.45),Color(pink(),.8),roundi(12.0*u)))
+	gear.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	sprite(gear,"icon_setting",Rect2(Vector2(11,11)*u,Vector2(22,22)*u))
+	gear.pressed.connect(open_ssrg_settings)
 	if search.get_parent() != options_tiles:
 		if search.get_parent(): search.get_parent().remove_child(search)
 		options_tiles.add_child(search)
-	var field_x = W-BAR_LEFT*u-16.0*u-SEARCH_W*u
-	search.position = Vector2(maxf(field_x,row_width+TILE_GAP*u),0); search.size = Vector2(SEARCH_W*u,28.0*u)
+	search.position = Vector2(gear_rect.position.x-10.0*u-SEARCH_W*u,0); search.size = Vector2(SEARCH_W*u,28.0*u)
 	search.add_theme_font_override("font",font_title()); search.add_theme_font_size_override("font_size",roundi(13.0*u))
 	for state in ["normal","focus"]:
 		var field = box(Color(1,1,1,.1 if state=="focus" else .06),Color(pink(),.75 if state=="focus" else .25),roundi(14.0*u))
@@ -1913,16 +1858,130 @@ func build_bar_controls() -> void:
 	search_stats = skd_label(options_tiles,stats_text,Rect2(Vector2(search.position.x,29.0*u),Vector2(SEARCH_W*u,15.0*u)),font_title(),9.5*u,Color(1,1,1,.6))
 	refresh_speed()
 
+# --- SSRG settings: everything that only changes SSRG games, kept here instead of the global Settings ---
+# Two columns. Play: note speed, note size, X judge, touch sync, disable health. Look & songs: Unified UI,
+# Old SSRG look (SSRG highway only), add songs and log out. All settings opens the global Settings.
+var ssrg_settings: Control
+func open_ssrg_settings() -> void:
+	close_ssrg_settings()
+	SkdAudio.play(self,"select")
+	var u = unit(); var page = page_size()
+	ssrg_settings = Control.new(); song_page.add_child(ssrg_settings); ssrg_settings.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ssrg_settings.z_index = OVERLAY_Z
+	var catcher = Button.new(); ssrg_settings.add_child(catcher); catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); catcher.focus_mode = Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus"]: catcher.add_theme_stylebox_override(state,box(Color(0,0,0,.55),Color(0,0,0,0),0))
+	catcher.pressed.connect(close_ssrg_settings)
+	var play_rows: Array = [
+		["Note speed","1.0 to 10.0; 3.0 is standard.","stepper",func(): return "%.1f" % game.ssrg_speed_setting(),func(d): change_speed(SPEED_STEP*d)],
+		["Note size","Tap to cycle the note size.","cycle",func(): return "%d%%" % roundi(game.ssrg_note_scale()*100.0),func(): cycle_note_size()],
+		["X judge","S.PERFECT also needs your touch near the lane centre.","toggle",bool(game.prefs.get_value("ssrg","x_judgement",false)),func(on): game.prefs.set_value("ssrg","x_judgement",on); game.prefs.save("user://preferences.cfg")],
+		["Touch sync","Positive makes up for touches that arrive late.","stepper",func(): return ("%+d ms" % int(game.ssrg_touch_sync_ms)) if int(game.ssrg_touch_sync_ms) != 0 else "0 ms",func(d): game.change_ssrg_touch_sync(game.ssrg_touch_sync_ms+5.0*d)],
+		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
+	var look_rows: Array = [["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
+	if game.highway_style == "ssrg":
+		look_rows.append(["Old SSRG look","STAYC notes, guide rings, judgment bar and thin rails.","toggle",bool(game.prefs.get_value("highway","old_ssrg_ui",false)),func(on): game.change_old_ssrg_ui(on)])
+	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
+	if game.app_login != null and game.app_login.required():
+		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])
+	var column = 470.0; var gap = 28.0; var row_h = 70.0
+	var width = 24.0*2.0+column*2.0+gap
+	var height = 64.0+28.0+maxi(play_rows.size(),look_rows.size())*row_h+64.0
+	var sheet = Panel.new(); ssrg_settings.add_child(sheet); sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	sheet.size = Vector2(width,height)*u; sheet.position = ((page-sheet.size)*.5).max(Vector2.ZERO)
+	var plate = box(Color(SsrgGameArt.tint("panel",Color(0.031,0.035,0.082)),.98),Color(pink(),.4),roundi(18.0*u)); plate.shadow_color = Color(0,0,0,.5); plate.shadow_size = roundi(16.0*u)
+	sheet.add_theme_stylebox_override("panel",plate)
+	skd_label(sheet,"SSRG settings",Rect2(Vector2(24,14)*u,Vector2(400,36)*u),font_bold(),21.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+	var close = touch(sheet,Rect2(Vector2(width-56.0,12.0)*u,Vector2(40,40)*u),close_ssrg_settings); close.tooltip_text = "Close"
+	sprite(close,"close_x",Rect2(Vector2(10,10)*u,Vector2(20,20)*u))
+	for c in 2:
+		var left = 24.0+c*(column+gap)
+		skd_label(sheet,"PLAY" if c == 0 else "LOOK & SONGS",Rect2(Vector2(left,64.0)*u,Vector2(column,22)*u),font_bold(),11.5*u,Color(pink(),.9),HORIZONTAL_ALIGNMENT_LEFT)
+		var list: Array = play_rows if c == 0 else look_rows
+		for i in list.size():
+			settings_row(sheet,list[i],Vector2(left,92.0+i*row_h),column,row_h)
+	var all = touch(sheet,Rect2(Vector2(24.0,height-52.0)*u,Vector2(width-48.0,40.0)*u),func(): close_ssrg_settings(); game.open_lobby_settings())
+	all.tooltip_text = "All settings"
+	var all_box = Panel.new(); put(all_box,all,Rect2(Vector2.ZERO,all.size)); all_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all_box.add_theme_stylebox_override("panel",box(Color(1,1,1,.06),Color(1,1,1,.12),roundi(12.0*u)))
+	skd_label(all,"All settings  ›",Rect2(Vector2.ZERO,all.size),font_title(),14.0*u,Color(1,1,1,.8))
+
+# One row: [title, hint, kind, value or read(), callback]; kind is toggle, stepper, cycle or actions.
+func settings_row(sheet: Control, info: Array, at: Vector2, width: float, height: float) -> void:
+	var u = unit()
+	block(sheet,Rect2(at*u,Vector2(width,1.0)*u),Color(1,1,1,.07))
+	skd_label(sheet,str(info[0]),Rect2((at+Vector2(0,8))*u,Vector2(width-200.0,26)*u),font_title(),16.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+	var hint = skd_label(sheet,str(info[1]),Rect2((at+Vector2(0,34))*u,Vector2(width-210.0,32)*u),font_title(),11.5*u,Color(1,1,1,.55),HORIZONTAL_ALIGNMENT_LEFT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	hint.clip_text = false; hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING; hint.max_lines_visible = 2
+	var control_top = at.y+(height-36.0)*.5
+	match str(info[2]):
+		"toggle": settings_toggle(sheet,Rect2(Vector2(at.x+width-96.0,control_top)*u,Vector2(96,36)*u),bool(info[3]),info[4])
+		"stepper": settings_stepper(sheet,Rect2(Vector2(at.x+width-184.0,control_top)*u,Vector2(184,36)*u),info[3],info[4])
+		"cycle":
+			var read: Callable = info[3]; var act: Callable = info[4]
+			var b = settings_button(sheet,Rect2(Vector2(at.x+width-96.0,control_top)*u,Vector2(96,36)*u),read.call())
+			b.pressed.connect(func(): act.call(); b.text = read.call())
+		"actions":
+			var actions: Array = info[3]; var x = at.x+width+6.0
+			for k in range(actions.size()-1,-1,-1):
+				x -= 88.0
+				var b = settings_button(sheet,Rect2(Vector2(x,control_top)*u,Vector2(82,36)*u),str(actions[k][0]))
+				b.pressed.connect(actions[k][1])
+
+func settings_button(parent: Control, rect: Rect2, caption: String) -> Button:
+	var u = unit()
+	var b = Button.new(); b.text = caption; b.focus_mode = Control.FOCUS_NONE; put(b,parent,rect)
+	b.add_theme_font_override("font",font_bold()); b.add_theme_font_size_override("font_size",roundi(13.5*u))
+	b.add_theme_stylebox_override("normal",box(Color(1,1,1,.07),Color(1,1,1,.18),roundi(rect.size.y*.5)))
+	b.add_theme_stylebox_override("hover",box(Color(1,1,1,.12),Color(pink(),.5),roundi(rect.size.y*.5)))
+	b.add_theme_stylebox_override("pressed",box(Color(pink(),.45),Color(pink(),.8),roundi(rect.size.y*.5)))
+	b.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	for color_state in ["font_color","font_hover_color","font_pressed_color"]: b.add_theme_color_override(color_state,Color.WHITE)
+	b.pressed.connect(func(): SkdAudio.play(self,"select"))
+	return b
+
+func close_ssrg_settings() -> void:
+	if ssrg_settings and is_instance_valid(ssrg_settings):
+		ssrg_settings.queue_free()
+		# The bar and the screen show what changed here.
+		if is_visible_in_tree(): build_bar_controls()
+	ssrg_settings = null
+
+# An ON / OFF pill in the accent colour.
+func settings_toggle(parent: Control, rect: Rect2, on: bool, callback: Callable) -> Button:
+	var u = unit()
+	var pill = Button.new(); pill.toggle_mode = true; pill.button_pressed = on; pill.focus_mode = Control.FOCUS_NONE
+	put(pill,parent,rect)
+	var paint = func():
+		var lit = pill.button_pressed
+		var look = box(Color(pink(),.9) if lit else Color(1,1,1,.07),Color(pink(),.9) if lit else Color(1,1,1,.18),roundi(rect.size.y*.5))
+		for state in ["normal","hover","pressed","focus","hover_pressed"]: pill.add_theme_stylebox_override(state,look)
+		pill.text = "ON" if lit else "OFF"
+		for color_state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]: pill.add_theme_color_override(color_state,Color.WHITE if lit else Color(1,1,1,.6))
+	pill.add_theme_font_override("font",font_bold()); pill.add_theme_font_size_override("font_size",roundi(14.0*u))
+	paint.call()
+	pill.toggled.connect(func(value): SkdAudio.play(self,"select"); paint.call(); callback.call(value))
+	return pill
+
+# − value +: read() gives the text shown, step(direction) changes the value.
+func settings_stepper(parent: Control, rect: Rect2, read: Callable, step: Callable) -> void:
+	var u = unit()
+	var holder = Panel.new(); put(holder,parent,rect); holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.add_theme_stylebox_override("panel",box(Color(1,1,1,.06),Color(1,1,1,.16),roundi(rect.size.y*.5)))
+	var readout = skd_label(holder,str(read.call()),Rect2(Vector2(44,0)*u,Vector2(rect.size.x/u-88.0,rect.size.y/u)*u),font_bold(),15.0*u,Color.WHITE)
+	for pair in [["−",0.0,-1],["+",rect.size.x/u-44.0,1]]:
+		var b = Button.new(); b.text = pair[0]; b.flat = true; b.focus_mode = Control.FOCUS_NONE
+		put(b,holder,Rect2(Vector2(float(pair[1])*u,0),Vector2(44.0*u,rect.size.y)))
+		b.add_theme_font_size_override("font_size",roundi(20.0*u))
+		for color_state in ["font_color","font_hover_color","font_pressed_color"]: b.add_theme_color_override(color_state,pink() if color_state != "font_color" else Color.WHITE)
+		var direction = int(pair[2])
+		b.pressed.connect(func(): step.call(direction); readout.text = str(read.call()))
+
 func auto_play_on() -> bool: return bool(game.prefs.get_value("ssrg","auto_play",false))
 func toggle_auto_play() -> void:
 	SkdAudio.play(self,"select")
 	game.prefs.set_value("ssrg","auto_play",not auto_play_on()); game.prefs.save("user://preferences.cfg")
 	refresh_detail()
-
-func icon_on(tile: Control, kind: String) -> void:
-	var u = unit()
-	var mark = Control.new(); put(mark,tile,Rect2(Vector2(tile.size.x*.5-11.0*u,3.0*u),Vector2(22,22)*u))
-	mark.draw.connect(func(): UiIcons.draw(mark,kind,mark.size*.5,mark.size.x*.8,Color.WHITE if not (tile is BaseButton and tile.disabled) else Color(1,1,1,.35)))
 
 # The song's options (from the ≡ menu). Delete keeps the menu open: its first tap arms it, the second deletes.
 func song_tools(id: String) -> Array:
