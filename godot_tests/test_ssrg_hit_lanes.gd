@@ -63,11 +63,31 @@ func run() -> void:
 	effect._process(1.0/60.0)
 	held_hits=effect.hits.filter(func(hit):return not hit.sustain_entry.is_empty())
 	check(held_hits.size()==1 and int(held_hits[0].channel)==9 and is_equal_approx(held_hits[0].node.position.x,world.note_x(9)),"Imported: the held flash goes to the touch's aimed channel, wherever the finger and trail are")
-	# Outside the track area (channel -1) SKD leaves every flash alone.
+	# Outside the track area (channel -1) SKD's RenderLongCoolbombTouch does nothing: no flash moves
+	# or restarts, and the lane's flash plays out and hides instead of freezing on its last frame.
 	game.pointers[7].ssrg_channel=-1;game.pointers[7].world.x=world.note_x(3)
 	effect._process(1.0/60.0)
 	held_hits=effect.hits.filter(func(hit):return not hit.sustain_entry.is_empty())
-	check(held_hits.size()==1 and int(held_hits[0].channel)==9,"Imported: a touch outside the track area moves no flash")
+	check(held_hits.is_empty() and effect.hits.any(func(hit):return int(hit.channel)==9) and effect.hits.all(func(hit):return int(hit.channel) in [0,9]),"Imported: a touch outside the track area moves no flash")
+	for i in 30:effect._process(1.0/60.0)
+	check(effect.hits.is_empty(),"Imported: a flash no touch drives plays out and hides")
+	# Back on the track: the touch lights its lane again.
+	game.pointers[7].ssrg_channel=4
+	effect._process(1.0/60.0)
+	check(effect.hits.size()==1 and int(effect.hits[0].channel)==4,"Imported: a touch back on the track lights its lane again")
+	# Two held notes on one lane share its flash; when one moves away, the other keeps it lit.
+	effect.clear_hits()
+	var hold_b=SynkChart.note(0,6,"hold");hold_b.duration=4.0
+	var entry_b={"done":false,"note":hold_b,"key":"h2","pointer":8,"sustain_last_pointer":8,"sustain_last_identity":42}
+	game.pointers={7:{"world":Vector3(world.note_x(6),.035,0),"ssrg_identity":41,"ssrg_channel":6},8:{"world":Vector3(world.note_x(6),.035,0),"ssrg_identity":42,"ssrg_channel":6}}
+	effect.spawn(6,"hold",entry,7);effect.spawn(6,"hold",entry_b,8)
+	effect._process(1.0/60.0)
+	game.pointers[7].ssrg_channel=2
+	var lane6_lit=true
+	for i in 40:
+		effect._process(1.0/60.0)
+		if effect.hits.filter(func(hit):return int(hit.channel)==6).is_empty():lane6_lit=false
+	check(lane6_lit and effect.hits.size()==2,"Imported: a slide leaving a lane another held note sits on never takes that lane's flash away (got %d)" % effect.hits.size())
 	effect.clear_hits();game.pointers={}
 	effect.spawn(3,"tap",{},-999);effect.spawn(3,"tap",{},-999);effect.spawn(4,"tap",{},-999)
 	check(effect.hits.size()==2,"Imported: one flash per lane; a second hit rewinds that lane's flash")

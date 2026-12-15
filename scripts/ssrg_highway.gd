@@ -169,8 +169,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		for i in range(hits.size()-1,-1,-1):
 			var old: Dictionary = hits[i]
 			if int(old.get("channel",-1)) != channel: continue
-			if sustain_entry.is_empty() and not old.sustain_entry.is_empty(): sustain_entry = old.sustain_entry; pointer_id = int(old.pointer_id)
 			hits.remove_at(i); release(old)
+		# A hold or slide head: from now on its touch drives its lane's flash every frame (drive_held_channels).
+		if not sustain_entry.is_empty(): drive(sustain_entry, kind, pointer_id)
 	var h: Dictionary = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
 	h.channel = channel; h.open_age = 0.0
 	style_hit(h)
@@ -696,15 +697,72 @@ func release(h: Dictionary) -> void:
 	h.node.visible = false; hit_pool.append(h)
 
 func resume_sustain(entry:Dictionary) -> void:
+	# SKD: a touch back on its long note just drives that note's lane again.
+	if skd_channel_hits():
+		drive(entry, str(entry.note.kind), int(entry.get("pointer",-999)))
+		drive_held_channels(false)
+		return
 	for hit in hits:
 		if hit.sustain_entry.get("key","")==entry.get("key",""):return
 	spawn(SynkChart.lane_at(entry.note,world.game.song_time),str(entry.note.kind),entry,int(entry.pointer))
+
+# --- SKD's held-note flashes (IngameView.UpdateViewNotes -> RenderLongCoolbomb -> RenderLongCoolbombTouch) ---
+# SKD keeps one flash per lane and ties none of them to a note. Every frame it collects the touches
+# holding a long note and calls RenderLongCoolbombTouch(channel) for each: channel -1 (outside the
+# track) does nothing; otherwise that lane's flash restarts if it has stopped or passed .3 of its run.
+# A lane no touch drives just plays its flash out and hides. So two touches on one lane share its
+# flash, and a slide leaving a lane leaves that flash to finish. (SKD tracks two touches; SYNK all.)
+var driven: Array = []   # {"entry", "kind", "pointer"} for each long note whose touch drives a lane
+func drive(entry: Dictionary, kind: String, pointer_id: int) -> void:
+	for d in driven:
+		if is_same(d.entry, entry): d.kind = kind; d.pointer = pointer_id; return
+	driven.append({"entry": entry, "kind": kind, "pointer": pointer_id})
+
+# The lane a held note's touch drives (IngameTouch.ChannelId: AutoAimChannelId, else OriginChannelId),
+# on the chart's keys; -1 for a touch outside the track area.
+func held_channel(entry: Dictionary) -> int:
+	var game = world.game
+	# No touch to read (forced runs, tests): the lane under the finger, else under the displayed note.
+	var held_x = world.note_x(SynkChart.lane_at(entry.note, world.render_time()))
+	if game.ssrg_playable_run: held_x = sustain_finger_x(entry, game.pointers, held_x)
+	var aimed = skd_touch_channel(entry, game.pointers)
+	if aimed == -1: return -1
+	if aimed >= 0: held_x = world.note_x(float(aimed)*float(SynkChart.MAX_LANE)/12.0)
+	return flash_lane_index(held_x)
+
+func drive_held_channels(playing: bool) -> void:
+	var game = world.game
+	if game.mode not in ["play", "paused"] and not game.highway_preview: driven.clear(); return
+	# sustain_entry on a flash only records which held note drove it this frame (no ownership).
+	for h in hits: h.sustain_entry = {}; h.pointer_id = -999
+	for i in range(driven.size()-1, -1, -1):
+		var d: Dictionary = driven[i]
+		if not sustain_effect_active(d.entry, world.render_time(), game.ssrg_playable_run): driven.remove_at(i); continue
+		var channel = held_channel(d.entry)
+		if channel >= 0: poke_channel(channel, d, playing)
+
+# RenderLongCoolbombTouch(channel): start the lane's flash if it has none; rewind it once past .3 of
+# its run. A SYNK-mode replica flash restarts on the bright frame it opened on (open_age).
+func poke_channel(channel: int, d: Dictionary, playing: bool) -> void:
+	var h: Dictionary = {}
+	for other in hits:
+		if int(other.get("channel", -1)) == channel: h = other
+	if h.is_empty():
+		spawn(flash_lane_value(channel), str(d.kind), {}, int(d.pointer))
+		h = hits[hits.size()-1]
+		stop_cover(h)   # no note sits there: no swirl
+	elif playing and float(h.age) > HOLD_RETRIGGER + float(h.get("open_age", 0.0)):
+		h.age = float(h.get("open_age", 0.0))
+		var frame_index = int(float(h.age)*HIT_FPS)
+		if h.style == "lumen": h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
+		elif not h.frames.is_empty(): h.material.set_shader_parameter("atlas", h.frames[mini(h.frames.size()-1, frame_index)])
+	h.sustain_entry = d.entry; h.pointer_id = int(d.pointer)
 
 func clear_hits() -> void:
 	if original_stage:original_stage.clear_touch_feedback()
 	for hit in hits+hit_pool:
 		hit.node.hide();hit.node.queue_free()
-	hits.clear();hit_pool.clear()
+	hits.clear();hit_pool.clear();driven.clear()
 	for f in flick_sparks: return_flick_spark(f)
 	flick_sparks.clear()
 	for f in flick_flares: f.node.queue_free()
@@ -872,14 +930,16 @@ func advance_hits(delta: float, playing: bool) -> void:
 	advance_flick_sparks(delta, playing)
 	advance_flick_flares(delta, playing)
 	var game = world.game
+	var exact = skd_channel_hits()
 	for i in range(hits.size() - 1, -1, -1):
 		var h: Dictionary = hits[i]
-		var held = sustain_effect_active(h.sustain_entry,world.render_time(),game.ssrg_playable_run)
+		# SKD's flashes belong to no note: held touches drive them after this loop (drive_held_channels),
+		# so here every flash just plays on and hides at the end of its run.
+		var held = false if exact else sustain_effect_active(h.sustain_entry,world.render_time(),game.ssrg_playable_run)
 		# A slide too quick for the flash to keep up: once it ends, the flash finishes its way to
 		# the last connector for a moment instead of stopping short.
 		var finishing = false
 		var strict = game.synk_art()
-		var exact = skd_channel_hits()
 		if not strict and not exact and not held and playing and not h.sustain_entry.is_empty() and h.get("placed",false) and not h.sustain_entry.has("missed_at") and float(h.get("glide_left",0.0)) > 0.0:
 			var last: Dictionary = h.sustain_entry.note
 			var end_x = lane_flash_x(world.note_x(SynkChart.lane_at(last, float(last.time)+float(last.duration))))
@@ -889,33 +949,6 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.node.position = flash_point(h.x)
 		held = held or finishing
 		if playing: h.age += delta; h.spark_age = float(h.get("spark_age",0.0))+delta
-		if exact and held:
-			# SSRG (IngameRenderer.RenderLongCoolbombTouch, every frame a hold or slide is touched):
-			# the touched channel's flash restarts once it has stopped or passed .3 of its run, so a
-			# held note repeats its opening burst. Moving to another channel leaves this one to play
-			# out and drives that channel's flash instead.
-			# The flash goes where the finger is (not where the slide's path has got to, which lags
-			# a quick swipe), always on the nearest lane and never past the first or last one.
-			var held_x = world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
-			if game.ssrg_playable_run: held_x = sustain_finger_x(h.sustain_entry, game.pointers, held_x)
-			# SKD lights the touch's channel: the slide node the finger aims at (which runs ahead of
-			# the drawn trail, so a short slide's flash lands on its end at once), else the lane under it.
-			var aimed = skd_touch_channel(h.sustain_entry, game.pointers)
-			if aimed >= 0: held_x = world.note_x(float(aimed)*float(SynkChart.MAX_LANE)/12.0)
-			var now = flash_lane_index(held_x)
-			# A touch outside the track area (channel -1): SKD's RenderLongCoolbombTouch does nothing.
-			if aimed == -1: pass
-			elif now != int(h.channel):
-				var entry: Dictionary = h.sustain_entry; h.sustain_entry = {}; held = false
-				var target: Dictionary = {}
-				for other in hits:
-					if int(other.get("channel",-1)) == now: target = other
-				if target.is_empty():
-					spawn(flash_lane_value(now), str(h.kind), entry, int(h.pointer_id))
-					stop_cover(hits[hits.size()-1])   # no note sits there: no swirl
-				else: target.sustain_entry = entry; target.pointer_id = h.pointer_id; target.open_age = 0.0
-			# (A flash that opened on its bright frames restarts there too, so a held note stays lit.)
-			elif h.age > HOLD_RETRIGGER + float(h.get("open_age",0.0)): h.age = float(h.get("open_age",0.0))
 		# While a hold or slide is held, the flash plays to its .3 point and then reverses, over
 		# and over (like SSRG), instead of snapping back to its first frame.
 		var procedural: bool = h.get("procedural",false)
@@ -998,6 +1031,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 			for key in ["tint","recolor","opacity"]: h.spark_material.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
+	if exact: drive_held_channels(playing)
 	return
 	if game.live.size() != used_for_size:
 		used_for_size = game.live.size(); used_lanes.clear()
