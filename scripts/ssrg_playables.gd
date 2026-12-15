@@ -522,7 +522,8 @@ func card_top() -> float: return roundf(200.0*unit()-156.0*unit())
 # Blank space at each end of the shelf (SKD pads 590 px) so the first and last cards can be centred.
 func shelf_spacer() -> Control:
 	var spacer = Control.new(); spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.custom_minimum_size.x = maxf(0.0,(carousel.size.x-card_width())*.5-roundf(32.0*unit()))
+	# Only the right column's width: the list stops with the last card beside the circles, never on empty space.
+	spacer.custom_minimum_size.x = maxf(0.0,roundf(108.0*unit())+edge_bleed().y-roundf(32.0*unit()))
 	return spacer
 
 # The shelf's first spot: a card's left edge sits just right of the « arrow, at SKD's 99 canvas px.
@@ -818,6 +819,8 @@ func refresh_songs() -> void:
 			if slot.get_child_count() > 0 and slot.get_child(0).has_meta("slide"):
 				var slide_tween: Tween = slot.get_child(0).get_meta("slide")
 				if slide_tween: slide_tween.kill()
+				# A stopped slide leaves the card where it was; the kept shelf comes back with it in place.
+				slot.get_child(0).position.x = 0.0
 			song_list.remove_child(slot)
 		stashed_shelf = {"ids":shelf_slots.map(func(slot): return str(slot.get_meta("song_id"))),"slots":shelf_slots,"rows":rows.duplicate(),"unit":unit()}
 	for child in song_list.get_children():
@@ -825,6 +828,7 @@ func refresh_songs() -> void:
 		if child.get_child_count() > 0 and child.get_child(0).has_meta("slide"):
 			var slide: Tween = child.get_child(0).get_meta("slide")
 			if slide: slide.kill()
+			child.get_child(0).position.x = 0.0
 		song_list.remove_child(child); trash.append(child)
 	# Cards built but not yet on the shelf (group cards are built up front) are freed too.
 	for item in row_queue:
@@ -1584,6 +1588,18 @@ func start_sort_slide() -> void:
 		tween.tween_callback(func(): card.position.x = 0.0)
 		longest = maxf(longest,delay+duration)
 	lock_touch(minf(3.0,longest))
+	# Once the slide is over, every card is back in its slot, even one whose tween was stopped or that
+	# scrolled into view mid-slide; a stranded card showed up a few slots further on, leaving gaps.
+	get_tree().create_timer(longest+.05).timeout.connect(settle_cards)
+
+func settle_cards() -> void:
+	if song_list == null or not is_instance_valid(song_list): return
+	for slot in song_list.get_children():
+		if slot.get_child_count() == 0 or not slot.get_child(0) is Button: continue
+		var card: Control = slot.get_child(0)
+		var slide = card.get_meta("slide") if card.has_meta("slide") else null
+		if slide is Tween and slide.is_valid() and slide.is_running(): continue
+		card.position.x = 0.0
 
 # --- Bottom blocks, top bar and side controls ----------------------------------------------
 # Removed pieces are freed on the next frame: main.gd's text-size floor (_floor_text_size) runs a
@@ -1766,6 +1782,32 @@ func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Diction
 			put(art,slot,Rect2(Vector2.ZERO,slot.size))
 			if not game.has_custom_cover(id): art.modulate = game.cover_tint_for_id(id)
 			sprite(detail,"member_frame",Rect2(center-Vector2(32.9,46.2)*u,Vector2(65.8,92.4)*u))
+	# The rest of the block: the song's title, artist, album and length; with the groups showing, how many
+	# groups and songs there are. Without it the block read as an empty gap.
+	var info_x = 330.0*u+(262.0*u if cover else 28.0*u); var info_w = maxf(0.0,W-330.0*u-20.0*u-info_x)
+	if info_w > 40.0*u:
+		var lines: Array = []
+		if browsing_groups():
+			var matching: Array = shelf_songs()[1]
+			var groups = group_entries(matching).size()
+			lines = [["%d group%s" % [groups,"" if groups == 1 else "s"],font_bold(),22.0*u,Color.WHITE],
+				["%d song%s  ·  tap a group to open it" % [matching.size(),"" if matching.size() == 1 else "s"],font_title(),13.0*u,Color(1,1,1,.6)]]
+		elif not song.is_empty():
+			var extra: Array = []
+			if not str(song.get("album","")).strip_edges().is_empty() and str(song.get("album","")) != str(song.get("ssrg_game","")): extra.append(str(song.album))
+			var seconds = int(float(song.get("length",song.get("duration",0.0))))
+			if seconds > 0: extra.append("%d:%02d" % [seconds/60,seconds%60])
+			lines = [[str(song.get("title","")),font_bold(),20.0*u,Color.WHITE],[str(song.get("artist","")),font_title(),14.0*u,Color(1,1,1,.8)]]
+			if not extra.is_empty(): lines.append(["  ·  ".join(extra),font_title(),12.0*u,Color(1,1,1,.55)])
+		var heights = {22.0:30.0,20.0:28.0,14.0:22.0,13.0:20.0,12.0:18.0}
+		var total = 0.0
+		for line in lines: total += float(heights.get(snappedf(line[2]/u,1.0),24.0))*u
+		var y = H-60.0*u-total*.5
+		for line in lines:
+			var h = float(heights.get(snappedf(line[2]/u,1.0),24.0))*u
+			var label = skd_label(detail,str(line[0]),Rect2(Vector2(info_x,y),Vector2(info_w,h)),line[1],line[2],line[3],HORIZONTAL_ALIGNMENT_LEFT)
+			label.clip_text = true; label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			y += h
 	# BtnStart &1580: the pink plate (btnBg06), the looping sweep (btn_sweep) and "Start".
 	var start = touch(detail,Rect2(W-330.0*u,H-120.0*u,330.0*u+e.y,120.0*u+e.w),func(): play(selected_id,selected_variant,auto_play_on()))
 	start.name = "Start"; start.tooltip_text = "Start"
