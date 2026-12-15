@@ -3,6 +3,7 @@
 Drop the game's folder (or its `files` folder and its app, .xapk / .apk / a folder of split .apks) on
 make-game-pack.bat. The pack is a .zip in the import layout the app already reads, plus a _synk_pack folder:
   <Game>/seq/C_4|7|13.seq, <Game>/music/C.ogg, <Game>/cover/C.png, <Game>/background/C.png  the songs
+  <Game>/emblem/G.png              each group's emblem, by the group code in details.csv
   _synk_pack/synk_game_pack.json   game name, videos, art and colours
   _synk_pack/details.csv           id, title, artist, album, group (decrypted from the game's tables)
   _synk_pack/icon.png              the app's icon (the game's tile)
@@ -389,7 +390,12 @@ def main() -> int:
                 for song in song_list:
                     writer.writerow([song["code"], song.get("title", ""), song.get("artist", ""), song.get("album", ""), song.get("group", "")])
                 pack.writestr(PACK + "details.csv", table.getvalue().encode("utf-8"))
+                emblems = set()
                 for index, song in enumerate(song_list):
+                    group = str(song.get("group", ""))
+                    if song.get("emblem") and group and group not in emblems:
+                        pack.write(song["emblem"], f"{name}/emblem/{group}.png")
+                        emblems.add(group)
                     code = song["code"]
                     for keys, chart in song["charts"].items():
                         pack.write(chart, f"{name}/seq/{code}_{keys}.seq")
@@ -403,6 +409,10 @@ def main() -> int:
         sheet = out.with_name(out.stem + " - art review.png")
         review_sheet(review, sheet)
         print(f"Review sheet (built-in | {name}): {sheet}")
+    groups = {str(s.get("group")) for s in song_list if s.get("group")}
+    with_emblem = {str(s.get("group")) for s in song_list if s.get("group") and s.get("emblem")}
+    if groups:
+        print(f"Emblems: {len(with_emblem)} of {len(groups)} groups" + (f" (none for {', '.join(sorted(groups - with_emblem))})" if groups - with_emblem else ""))
     print(f"Wrote {out} ({out.stat().st_size / 1e6:.1f} MB): {len(song_list)} songs, {len(videos)} videos, {len(art)} sprites" + (", icon" if icon else ""))
     return 0
 

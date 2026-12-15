@@ -114,6 +114,10 @@ static func needs_refresh(root:String,item:Dictionary,old_song:Dictionary) -> bo
 	var id=str(old_song.get("id",""))
 	if not str(item.get("background","")).is_empty() and not FileAccess.file_exists(root.path_join("backgrounds/"+id+".png")):return true
 	if not str(item.get("cover","")).is_empty() and not FileAccess.file_exists("user://covers/"+id+".png"):return true
+	# A group emblem or photo the game has not stored yet.
+	var artist=str(old_song.get("artist","")).strip_edges()
+	for kind in ["emblem","photo"]:
+		if not str(item.get("group_"+kind,"")).is_empty() and not artist.is_empty() and not FileAccess.file_exists(root.path_join("groups/"+group_key(str(old_song.get("ssrg_game","")),artist)+"_"+kind+".png")):return true
 	for field in ["title","artist","album"]:
 		if item.has(field) and not str(item[field]).is_empty() and str(item[field])!=str(old_song.get(field,"")):return true
 	return false

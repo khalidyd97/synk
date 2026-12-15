@@ -333,7 +333,8 @@ static func report(bytes:PackedByteArray,hinted_keys:int=0) -> Dictionary:
 	if starts>1:result.errors.append("Multiple music-start markers; timing is ambiguous.")
 	if not unsupported.is_empty():result.errors.append("Unsupported playable record types: %s (%d types)" % [str(unsupported.keys().slice(0,8)),unsupported.size()])
 	if early>0:result.errors.append("%d notes precede the music-start marker; importing would clamp their timing." % early)
-	if ambiguous>0:result.errors.append("%d unrecognized marker records; constant-tempo timing cannot be verified." % ambiguous)
+	# Some game charts carry marker types not decoded yet; notes never use them, so the level imports with a note.
+	if ambiguous>0:result.warnings.append("%d unknown marker %s skipped; play it to check the timing." % [ambiguous,"record" if ambiguous==1 else "records"])
 	if result.errors.size()>16:result.errors.resize(16);result.errors.append("Additional invalid records exist; original file was not changed.")
 	if result.warnings.size()>16:result.warnings.resize(16);result.warnings.append("Additional recoverable record warnings exist; original file is retained.")
 	if not result.errors.is_empty():return result

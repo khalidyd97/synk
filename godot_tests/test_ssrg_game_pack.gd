@@ -64,12 +64,13 @@ func run() -> void:
 		CATALOG.PACK_FOLDER+"details.csv":"id,title,artist,album,group\n9001,Packed Song,Pack Artist,Pack Album,9001\n".to_utf8_buffer(),
 		CATALOG.PACK_FOLDER+"icon.png":icon.save_png_to_buffer(),
 		CATALOG.PACK_FOLDER+"select_hard.ogv":FileAccess.get_file_as_bytes("res://assets/lobby/lobby_loop.ogv"),
-		"Pack Two/seq/9001_13.seq":PackedByteArray([0,1,2,3]),"Pack Two/music/9001.ogg":PackedByteArray([4,5,6,7])}
+		"Pack Two/seq/9001_13.seq":PackedByteArray([0,1,2,3]),"Pack Two/music/9001.ogg":FileAccess.get_file_as_bytes("res://assets/ssrg/imported/sfx/cancel.ogg"),
+		"Pack Two/emblem/9001.png":icon.save_png_to_buffer(),"Pack Two/emblem/90011.png":icon.save_png_to_buffer()}
 	for part in parts:zip.start_file(part);zip.write_file(parts[part]);zip.close_file()
 	zip.close()
 	check(CATALOG.pack_name(full)=="Pack Two" and CATALOG.pack_game(full)==CATALOG.normalize("Pack Two"),"A unified pack names its game")
 	var listed=preload("res://scripts/ssrg_import_archive.gd").inspect(ProjectSettings.globalize_path(full))
-	check(listed.error.is_empty() and listed.entries.size()==2 and listed.entries.all(func(entry):return not str(entry.name).begins_with(CATALOG.PACK_FOLDER)),"The song scan sees only the songs, not the pack's own files")
+	check(listed.error.is_empty() and listed.entries.size()==4 and listed.entries.all(func(entry):return not str(entry.name).begins_with(CATALOG.PACK_FOLDER)),"The song scan sees only the songs, not the pack's own files")
 	var games=browser.games_page
 	browser.back();for i in 60:await process_frame
 	browser.show_games();await process_frame
@@ -82,6 +83,16 @@ func run() -> void:
 		for i in 300:
 			await process_frame
 			if not browser.import_wizard.job.busy():break
+	var scanned:Array=browser.import_wizard.job.plan
+	check(scanned.size()==1 and str(scanned[0].get("group_emblem","")).get_file()=="9001.png","The pack's emblem folder binds each song's group emblem by its group code")
+	var wizard=browser.import_wizard
+	for i in 300:
+		await process_frame
+		if wizard.auto_done.visible:break
+	check(wizard.automatic and wizard.auto_overlay.visible and wizard.auto_done.visible and not wizard.auto_cancel.visible,"A pack imports by itself behind the loader and ends on its report")
+	check(wizard.auto_fix.visible and wizard.auto_report.get_child_count()==1 and "need a hand" in wizard.auto_phase.text and "ID 9001" in wizard.auto_report.get_child(0).get_child(0).get_child(0).text,"The report lists the song that could not be imported, for a manual fix")
+	wizard.auto_fix.pressed.emit()
+	check(not wizard.auto_overlay.visible and wizard.visible and not wizard.automatic,"FIX BY HAND opens the import window on those songs")
 	browser.import_wizard.clear();browser.import_wizard.hide()
 
 	for pack_id in ["PACKTEST",id]:

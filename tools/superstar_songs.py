@@ -21,7 +21,7 @@ from pathlib import Path
 LANGUAGES = ("koKR", "enUS")
 # Folder name prefixes inside files/asiudgasg (the extracted copies add " (label)" after them).
 FOLDERS = {"seq": "aweid", "sound": "dslkjfsdalhh", "image": "asodhsg", "data": "sdisgkdc",
-           "cover": "woeiurty", "background": "hcxjx"}
+           "cover": "woeiurty", "background": "hcxjx", "emblem": "aweoijs"}
 
 
 def child(folder: Path, prefix: str):
@@ -106,16 +106,18 @@ def app_icon(app_path: Path):
 
 def songs(files: Path, app_path=None):
     """Every song with music and at least one chart: [{code, charts: {4|7|13: Path}, music, cover,
-    background, title, artist, album, group}], details empty when the tables cannot be opened."""
+    background, title, artist, album, group, emblem}], details empty when the tables cannot be opened."""
     root = game_folder(files)
     if root is None:
         raise ValueError(f"No asiudgasg folder (the game's downloads) in {files}")
     seq_dir, sound_dir, image_dir = child(root, FOLDERS["seq"]), child(root, FOLDERS["sound"]), child(root, FOLDERS["image"])
     cover_dir, background_dir = child(image_dir, FOLDERS["cover"]), child(image_dir, FOLDERS["background"])
+    emblem_dir = child(image_dir, FOLDERS["emblem"])
     data_dir = child(root, FOLDERS["data"])
 
     details = {}
     picture_refs = {}  # song code -> {"cover": url row, "background": url row}
+    emblem_refs = {}  # group code -> url row of its emblem (grd.bin's emblemImage)
     if data_dir is not None and app_path is not None:
         song_table = (data_dir / "msd.bin").read_bytes() if (data_dir / "msd.bin").exists() else None
         key = table_key(Path(app_path), song_table) if song_table else None
@@ -145,6 +147,9 @@ def songs(files: Path, app_path=None):
 
             for row in music or []:
                 picture_refs[str(row["code"])] = {"cover": entry(row.get("album")), "background": entry(row.get("image"))}
+            groups = _decrypt((data_dir / "grd.bin").read_bytes(), key) if (data_dir / "grd.bin").exists() else None
+            for row in groups or []:
+                emblem_refs[str(row.get("code"))] = entry(row.get("emblemImage"))
 
     def own_file(folder, code):
         if folder is None:
@@ -174,6 +179,25 @@ def songs(files: Path, app_path=None):
                 return candidate
         return None
 
+    # Emblems are saved under a group's code; event and sub-groups reuse another group's emblem (the same
+    # address in grd.bin), found as the file of the exact size the url table gives.
+    emblem_sharing = {}
+    for group, ref in emblem_refs.items():
+        if ref:
+            emblem_sharing.setdefault(ref.get("code"), []).append(group)
+
+    def emblem(group):
+        if not group or emblem_dir is None:
+            return None
+        ref = emblem_refs.get(group)
+        if ref is None:
+            return own_file(emblem_dir, group)
+        for other in [group] + emblem_sharing.get(ref.get("code"), []):
+            candidate = own_file(emblem_dir, other)
+            if candidate is not None and candidate.stat().st_size == ref.get("size"):
+                return candidate
+        return own_file(emblem_dir, group)
+
     found = []
     for sound in sorted(sound_dir.iterdir()) if sound_dir else []:
         match = re.fullmatch(r"(\d+)\.a\.bytes(\.ogg)?", sound.name)
@@ -185,4 +209,5 @@ def songs(files: Path, app_path=None):
             continue
         found.append({"code": code, "charts": charts, "music": sound, "cover": image(cover_dir, code, "cover"),
                       "background": image(background_dir, code, "background"), **details.get(code, {})})
+        found[-1]["emblem"] = emblem(found[-1].get("group", ""))
     return found

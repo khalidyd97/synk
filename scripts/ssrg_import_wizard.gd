@@ -46,6 +46,22 @@ var row_buttons:Array[Button]=[]
 var row_stripes:Array[ColorRect]=[]
 var showing_results=false
 var busy_time=0.0
+# Automatic mode (a game pack): scan, import every ready song and report, behind one full-screen loader.
+var automatic=false
+var auto_started=false
+var auto_title_text=""
+var auto_layer:CanvasLayer
+var auto_overlay:Control
+var auto_title:Label
+var auto_count:Label
+var auto_bar:ProgressBar
+var auto_phase:Label
+var auto_song:Label
+var auto_report:VBoxContainer
+var auto_report_scroll:ScrollContainer
+var auto_cancel:Button
+var auto_fix:Button
+var auto_done:Button
 const STEPS=["CHOOSE","CHECK","REVIEW","IMPORT","DONE"]
 # List and review panes share the same native-touch, frame-driven scroll controller.
 var list_scroll:ScrollContainer
@@ -81,11 +97,7 @@ func _ready() -> void:
 	var content=VBoxContainer.new();panel.add_child(content);content.add_theme_constant_override("separation",10)
 	var heading=row(content)
 	var title=label("SSRG  /  SCAN · REVIEW · IMPORT",heading,22);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button("CLOSE",heading,func():
-		# Closing after an import finished frees its unpacked copy (it can be hundreds of MB).
-		if not job.busy() and job.phase()=="done":
-			job.clear_cache();TX.recover(job.root)  # and its finished transaction folders
-		hide())
+	button("CLOSE",heading,close_window)
 	var tools=row(content)
 	files_button=button("ADD FILES / ZIP",tools,choose_files)
 	folder_button=button("CHOOSE FOLDER",tools,choose_folder)
@@ -134,7 +146,123 @@ func _ready() -> void:
 		var helper=preload("res://scripts/drag_scroll.gd").attach(target)
 		helper.friction=6.0;scroll_helpers.append(helper)
 	for dialog in [picker,folder_picker,csv_picker,report_picker]:preload("res://scripts/modal_input.gd").register(dialog)
+	build_automatic()
 	visible=false;set_step("idle");show_details();update_controls()
+
+func build_automatic() -> void:
+	# Its own top layer: above the window's busy shade, the song list's raised cards and the status toast.
+	auto_layer=CanvasLayer.new();auto_layer.layer=85;add_child(auto_layer);auto_layer.hide()
+	visibility_changed.connect(func():auto_layer.visible=visible and auto_overlay.visible)
+	auto_overlay=Control.new();auto_layer.add_child(auto_overlay);auto_overlay.visibility_changed.connect(func():auto_layer.visible=visible and auto_overlay.visible);auto_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);auto_overlay.mouse_filter=MOUSE_FILTER_STOP
+	var shade=ColorRect.new();auto_overlay.add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.color=Color("0b0c14")
+	var column=VBoxContainer.new();auto_overlay.add_child(column)
+	column.anchor_left=.12;column.anchor_right=.88;column.anchor_top=.06;column.anchor_bottom=.94
+	column.add_theme_constant_override("separation",14);column.alignment=BoxContainer.ALIGNMENT_CENTER
+	auto_title=label("",column,30);auto_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	auto_count=label("",column,96);auto_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;auto_count.autowrap_mode=TextServer.AUTOWRAP_OFF
+	auto_bar=ProgressBar.new();auto_bar.show_percentage=false;auto_bar.custom_minimum_size.y=30;column.add_child(auto_bar)
+	var back=StyleBoxFlat.new();back.bg_color=Color(1,1,1,.08);back.set_corner_radius_all(15)
+	var fill=StyleBoxFlat.new();fill.bg_color=WORKING;fill.set_corner_radius_all(15)
+	auto_bar.add_theme_stylebox_override("background",back);auto_bar.add_theme_stylebox_override("fill",fill)
+	auto_phase=label("",column,22);auto_phase.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	auto_song=label("",column,18);auto_song.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;auto_song.add_theme_color_override("font_color",QUIET)
+	auto_report_scroll=ScrollContainer.new();auto_report_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;auto_report_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(auto_report_scroll)
+	auto_report=VBoxContainer.new();auto_report.size_flags_horizontal=Control.SIZE_EXPAND_FILL;auto_report.add_theme_constant_override("separation",8);auto_report_scroll.add_child(auto_report)
+	var helper=preload("res://scripts/drag_scroll.gd").attach(auto_report_scroll);helper.friction=6.0;scroll_helpers.append(helper)
+	var buttons=row(column);buttons.alignment=BoxContainer.ALIGNMENT_CENTER;buttons.add_theme_constant_override("separation",16)
+	auto_cancel=button("CANCEL",buttons,func():job.cancel();auto_phase.text="Stopping after the current song…")
+	auto_fix=button("FIX BY HAND",buttons,func():automatic=false;auto_overlay.hide();update_controls())
+	auto_done=button("DONE",buttons,close_window)
+	for control in [auto_cancel,auto_fix,auto_done]:control.custom_minimum_size=Vector2(240,64);control.add_theme_font_size_override("font_size",20)
+	auto_overlay.hide()
+
+# Shows the loader and lets the next scan run straight into the import.
+func start_automatic(title:String) -> void:
+	automatic=true;auto_started=false;auto_title_text=title
+	auto_title.text="Importing "+title;auto_count.text="…";auto_bar.value=0;auto_bar.indeterminate=true
+	auto_phase.text="Opening the pack";auto_song.text="";clear_children(auto_report);auto_report_scroll.hide()
+	auto_cancel.show();auto_fix.hide();auto_done.hide();auto_overlay.show()
+
+func close_window() -> void:
+	# Closing after an import finished frees its unpacked copy (it can be hundreds of MB).
+	if not job.busy() and job.phase()=="done":
+		job.clear_cache();TX.recover(job.root)  # and its finished transaction folders
+	automatic=false;auto_overlay.hide();hide()
+
+func update_automatic(changed:Dictionary) -> void:
+	var phase_name=str(changed.phase);var total=int(changed.get("total",0));var done=int(changed.get("done",0))
+	if phase_name=="scanning":
+		auto_phase.text="Opening the pack" if str(changed.get("message","")).begins_with("Opening") else "Checking the songs";auto_song.text=""
+		auto_count.text="%d / %d" % [mini(done+1,total),total] if total>0 else "…"
+		auto_bar.indeterminate=total<=0;auto_bar.value=100.0*done/total if total>0 else 0.0
+	elif phase_name in ["importing","prepared"]:
+		auto_phase.text="Importing songs";auto_count.text="%d / %d" % [mini(done+1,total),total] if total>0 else "…"
+		auto_bar.indeterminate=false;auto_bar.value=100.0*done/total if total>0 else 0.0
+		if job.current>=0 and job.current<job.plan.size():auto_song.text=str(job.plan[job.current].get("title",""))
+	elif phase_name=="review" and job.task<0 and not auto_started:
+		auto_started=true
+		if recovery_blocked:finish_automatic();return
+		job.begin_import();refresh_pending=true
+	elif phase_name=="done" and job.task<0:finish_automatic()
+
+# A failed song's title with its song ID (the game's code), to search for its files.
+func with_id(title:String,index:int) -> String:
+	var id=str(job.plan[index].get("song_id","")) if index>=0 and index<job.plan.size() else ""
+	return title if id.is_empty() or id==title else "%s  ·  ID %s" % [title,id]
+
+# Why a song could not import: each level's own reason when every level was refused, else the song's first error.
+func why_not_ready(item:Dictionary) -> String:
+	var errors:Array=item.get("errors",[]);var reasons=[]
+	if item.get("valid_keys",[]).is_empty():
+		for chart in item.get("chart_reports",[]):
+			if not chart.get("errors",[]).is_empty():reasons.append("%d keys: %s" % [int(chart.keys),plain(str(chart.errors[0]))])
+	for error in errors:
+		if not str(error).begins_with("No supported, valid difficulty"):reasons.push_front(plain(str(error)))
+	if reasons.is_empty() and not errors.is_empty():reasons.append(plain(str(errors[0])))
+	return "\n".join(reasons) if not reasons.is_empty() else "No level could be read."
+
+# The end of an automatic import: the counts, then every song that still needs a hand.
+func finish_automatic() -> void:
+	auto_bar.indeterminate=false;auto_bar.value=100
+	auto_cancel.hide();auto_done.show()
+	var counts={"imported":0,"updated":0,"skipped":0,"failed":0,"canceled":0}
+	for report in job.reports:counts[report.outcome]=int(counts.get(report.outcome,0))+1
+	var problems=[]
+	for report in job.reports:
+		if report.outcome in ["failed","canceled"]:problems.append([with_id(str(report.title),int(report.index)),plain(str(report.get("message",""))),BAD if report.outcome=="failed" else WARN])
+	for item in job.plan:
+		if not item.get("ready",false):
+			var errors:Array=item.get("errors",[])
+			problems.append([with_id(str(item.get("title",item.get("song_id","Song"))),job.plan.find(item)),why_not_ready(item),BAD])
+	var added=int(counts.imported)+int(counts.updated)
+	var already=job.plan.filter(func(item):return item.get("ready",false) and not item.get("include",true)).size()
+	auto_title.text=("Import stopped" if int(counts.canceled)>0 else "Import finished")+"  ·  "+auto_title_text
+	auto_count.text="%d added" % added
+	var parts=[]
+	if int(counts.imported)>0:parts.append("%d new" % int(counts.imported))
+	if int(counts.updated)>0:parts.append("%d updated" % int(counts.updated))
+	if already+int(counts.skipped)>0:parts.append("%d already in your library" % (already+int(counts.skipped)))
+	if not problems.is_empty():parts.append("%d need a hand" % problems.size())
+	auto_phase.text=", ".join(parts) if not parts.is_empty() else "Nothing to import."
+	if recovery_blocked:auto_phase.text=recovery_message
+	# Songs that imported with charts the importer could not fully read: worth a test play.
+	var checks=[]
+	for report in job.reports:
+		if report.outcome not in ["imported","updated"]:continue
+		var notes=job.plan[int(report.index)].get("warnings",[]).filter(func(warning):return "unknown marker" in str(warning))
+		if not notes.is_empty():checks.append([with_id(str(report.title),int(report.index)),"Imported. "+str(notes[0]),WARN])
+	if not problems.is_empty():auto_song.text="These were not imported. Tap FIX BY HAND to choose their files."
+	elif not checks.is_empty():auto_song.text="Everything imported. Play the songs below to check their timing."
+	else:auto_song.text="Everything imported."
+	auto_song.add_theme_color_override("font_color",BAD if not problems.is_empty() else (WARN if not checks.is_empty() else GOOD))
+	clear_children(auto_report);auto_report_scroll.visible=not (problems+checks).is_empty();auto_fix.visible=not problems.is_empty()
+	for problem in problems+checks:
+		var card=PanelContainer.new();auto_report.add_child(card)
+		var style=StyleBoxFlat.new();style.bg_color=Color(1,1,1,.05);style.set_corner_radius_all(10);style.border_width_left=5;style.border_color=problem[2]
+		style.content_margin_left=14;style.content_margin_right=12;style.content_margin_top=8;style.content_margin_bottom=8;card.add_theme_stylebox_override("panel",style)
+		var lines=VBoxContainer.new();card.add_child(lines)
+		label(problem[0],lines,18)
+		if not str(problem[1]).is_empty():label(problem[1],lines,15).add_theme_color_override("font_color",problem[2])
 
 func open() -> void:
 	var destination=str(host.selected_game)
@@ -150,7 +278,7 @@ func open() -> void:
 			var restored=TX.read_json(job.root.path_join("songs/library.json"),[])
 			if restored is Array:host.game.library.songs=restored
 			status.text=" ".join(recovered)
-	show();update_controls()
+	move_to_front();show();update_controls()
 
 func choose_files() -> void:
 	if job.busy():return
@@ -299,7 +427,7 @@ func show_results() -> void:
 		var style=StyleBoxFlat.new();style.bg_color=Color(1,1,1,.04);style.set_corner_radius_all(10);style.border_width_left=5;style.border_color=tone
 		style.content_margin_left=14;style.content_margin_right=12;style.content_margin_top=8;style.content_margin_bottom=8;card.add_theme_stylebox_override("panel",style)
 		var lines=VBoxContainer.new();card.add_child(lines)
-		var top=row(lines);label(str(report.title),top,17)
+		var top=row(lines);label(with_id(str(report.title),int(report.index)) if str(report.outcome) in ["failed","canceled"] else str(report.title),top,17)
 		var tag=label(str(report.outcome).to_upper(),top,14);tag.size_flags_horizontal=Control.SIZE_SHRINK_END;tag.autowrap_mode=TextServer.AUTOWRAP_OFF;tag.add_theme_color_override("font_color",tone)
 		var keys:Array=report.get("keys",[])
 		if not keys.is_empty():label("Levels saved: "+levels_text(keys),lines,15)
@@ -506,6 +634,7 @@ func _process(_delta:float) -> void:
 		else:summary.text=str(changed.message);tone=WORKING if job.busy() else QUIET
 		summary.add_theme_color_override("font_color",tone)
 		refresh_rows();update_controls()
+		if automatic:update_automatic(changed)
 	if job.busy():
 		# A moving ellipsis so a long step never looks frozen.
 		busy_time+=_delta;var dots=".".repeat(1+int(busy_time*2.5)%3)
