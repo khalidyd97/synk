@@ -134,7 +134,7 @@ func run() -> void:
 	# layout-17 / layout-18 / layout-21: record block, Start flush with the bottom right.
 	var start=browser.detail.get_node_or_null("Start") as Button
 	var page=browser.song_page.size
-	check(start!=null and absf(start.position.x+start.size.x-page.x)<1.0 and absf(start.position.y+start.size.y-page.y)<1.0 and absf(start.size.x-330.0*u)<1.0 and absf(start.size.y-72.0*u)<1.0,"Start is 330x72, flush with the bottom right")
+	check(start!=null and absf(start.position.x+start.size.x-page.x)<1.0 and absf(start.position.y+start.size.y-page.y)<1.0 and absf(start.size.x-330.0*u)<1.0 and absf(start.size.y-120.0*u)<1.0,"Start is 330x120 (no score strip), flush with the bottom right")
 	var start_label=start.get_children().filter(func(c):return c is Label)[0] if start else null
 	check(start_label!=null and start_label.text=="Start" and start_label.get_theme_font("font").resource_path.ends_with("ChakraPetch-Bold.ttf") and start_label.get_theme_color("font_color").is_equal_approx(Color(.443,.075,.413)),"Start is plum ChakraPetch-Bold, title case")
 	check(browser.start_sweep!=null and absf(browser.start_sweep.rotation-PI*.25)<.01,"Start carries the sweep shine")
@@ -142,7 +142,7 @@ func run() -> void:
 	check("NO RECORD" in texts,"My record shows NO RECORD without a best score")
 	browser.select_song("skd_select_fixture_2");browser.set_difficulty(4)
 	texts=browser.detail.get_children().filter(func(c):return c is Label).map(func(c):return c.text)
-	check("900,000" in texts and "-" in texts,"My record shows the best score; the world record shows -")
+	check("900,000" in texts and not "-" in texts,"My record shows the best score; there is no world record row")
 	check(browser.detail.get_children().any(func(c):return c is ColorRect and absf(c.size.x-330.0*u)<1.0 and absf(c.position.y-(page.y-120.0*u))<1.0),"The record block is 330x120 at the bottom left")
 
 	# layout-25: the crumb shows only the last level, clipped.

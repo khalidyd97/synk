@@ -361,6 +361,8 @@ func _ready() -> void:
 	for i in 2:
 		var side = Control.new(); song_page.add_child(side); side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# Above the raised selected card (z 1), so a card at either edge never hides these controls.
+		side.z_index = 2
 		if i == 0: left_side = side
 		else: right_side = side
 	# The top bar and the bottom blocks; rebuilt for each selection (no fade: they update in place).
@@ -1528,7 +1530,8 @@ func center_selected(animate: bool) -> void:
 	# enough to bring it in, in SKD's 0.1 s linear tween.
 	var bar = carousel.get_h_scroll_bar()
 	var left = carousel.scroll_horizontal
-	var spot = first_spot(); var margin = roundf(32.0*unit())+edge_bleed().y
+	# The right margin clears the column of circles (shuffle, Easy, Normal, Hard), so the chosen card never sits under it.
+	var spot = first_spot(); var margin = roundf(108.0*unit())+edge_bleed().y
 	var wanted = card.position.x-spot
 	if animate:
 		var on_left = card.position.x-left; var on_right = on_left+card.size.x
@@ -1729,7 +1732,7 @@ func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> v
 		title.add_theme_color_override("font_shadow_color",Color(0,0,0,.5)); title.add_theme_constant_override("shadow_offset_x",1); title.add_theme_constant_override("shadow_offset_y",1)
 
 # The bottom: Record (330x120, bottom left), Info (between, 120 high) holding the member-card
-# slots, the score strip (330x48) and Start (330x72, flush with the bottom right).
+# slots, and Start (330x120, flush with the bottom right; the score strip is dropped, SYNK has no bonuses).
 func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Dictionary) -> void:
 	var id = str(song.get("id",""))
 	# Record: my record only (there is no world record without a server), one row centred in the block:
@@ -1762,31 +1765,29 @@ func build_bottom(u: float, W: float, H: float, song: Dictionary, chart: Diction
 			put(art,slot,Rect2(Vector2.ZERO,slot.size))
 			if not game.has_custom_cover(id): art.modulate = game.cover_tint_for_id(id)
 			sprite(detail,"member_frame",Rect2(center-Vector2(32.9,46.2)*u,Vector2(65.8,92.4)*u))
-	# The score strip above Start (Bg &1079): grade (S) and theme (lightning) bonuses; SYNK has none: "-".
-	nine(detail,"score_strip",Rect2(W-330.0*u,H-120.0*u,330.0*u+e.y,48.0*u),[2,2,2,4],Color(0.137,0.133,0.184))
-	var strip_mid = H-96.0*u
-	sprite(detail,"icon_score",Rect2(Vector2(W-307.0*u-12.0*u,strip_mid-12.0*u),Vector2(24,24)*u))
-	skd_label(detail,"-",Rect2(Vector2(W-170.0*u-112.0*u,strip_mid-25.0*u),Vector2(112,50)*u),font_title(),24.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
-	sprite(detail,"icon_rave",Rect2(Vector2(W-142.0*u-12.0*u,strip_mid-12.0*u),Vector2(24,24)*u))
-	skd_label(detail,"-",Rect2(Vector2(W-13.5*u-112.0*u,strip_mid-25.0*u),Vector2(112,50)*u),font_title(),24.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_RIGHT)
 	# BtnStart &1580: the pink plate (btnBg06), the looping sweep (btn_sweep) and "Start".
-	var start = touch(detail,Rect2(W-330.0*u,H-72.0*u,330.0*u+e.y,72.0*u+e.w),func(): play(selected_id,selected_variant,auto_play_on()))
+	var start = touch(detail,Rect2(W-330.0*u,H-120.0*u,330.0*u+e.y,120.0*u+e.w),func(): play(selected_id,selected_variant,auto_play_on()))
 	start.name = "Start"; start.tooltip_text = "Start"
+	# A solid backing in the game's accent: some games' plates are see-through (The SuperStar's is ~15% opaque).
+	block(start,Rect2(Vector2.ZERO,start.size),pink().darkened(.3))
 	nine(start,"start_plate",Rect2(Vector2.ZERO,start.size),[1,1,1,1])
 	start_sweep_clip = Control.new(); put(start_sweep_clip,start,Rect2(Vector2.ZERO,start.size)); start_sweep_clip.clip_contents = true
 	start_sweep = TextureRect.new(); start_sweep.texture = skd("start_sweep"); start_sweep.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; start_sweep.stretch_mode = TextureRect.STRETCH_SCALE
 	put(start_sweep,start_sweep_clip,Rect2(start.size*.5-Vector2(250,78)*u,Vector2(500,156)*u))
 	start_sweep.pivot_offset = start_sweep.size*.5; start_sweep.rotation = PI*.25
 	update_sweep()
-	var label = skd_label(start,"Start",Rect2(Vector2(10.0*u,0),Vector2(310,72)*u),font_start(),43.0*u,plum())
+	var label = skd_label(start,"Start",Rect2(Vector2(70.0*u,0),Vector2(250,120)*u),font_start(),52.0*u,plum())
 	label.clip_text = false
 	label.add_theme_color_override("font_shadow_color",Color(1,.145,.647,.216)); label.add_theme_constant_override("shadow_offset_x",-1); label.add_theme_constant_override("shadow_offset_y",1)
 	# AUTO: a toggle at the left of Start; Start then plays the chart by itself.
 	var auto_on = auto_play_on()
-	var auto = touch(start,Rect2(Vector2(10,16)*u,Vector2(68,40)*u),toggle_auto_play); auto.tooltip_text = "Auto play"
+	var auto = touch(start,Rect2(Vector2(14,38)*u,Vector2(76,44)*u),toggle_auto_play); auto.tooltip_text = "Auto play"
 	var chip = Panel.new(); put(chip,auto,Rect2(Vector2.ZERO,auto.size)); chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel",box(Color(0.10,0.0,0.09,.88) if auto_on else Color(0,0,0,.22),Color.WHITE if auto_on else Color(0.10,0.0,0.09,.6),roundi(20.0*u)))
-	skd_label(auto,"AUTO ✓" if auto_on else "AUTO",Rect2(Vector2(0,1)*u,auto.size),font_bold(),13.0*u,Color.WHITE if auto_on else Color(0.10,0.0,0.09,.9))
+	# A solid chip either way: dark with white text when off, white with dark text and a tick when on.
+	var chip_style = box(Color.WHITE if auto_on else Color(0.09,0.0,0.08,.78),Color(1,1,1,.9) if auto_on else Color(1,1,1,.28),roundi(20.0*u))
+	chip_style.shadow_color = Color(0,0,0,.25); chip_style.shadow_size = roundi(4.0*u)
+	chip.add_theme_stylebox_override("panel",chip_style)
+	skd_label(auto,"AUTO ✓" if auto_on else "AUTO",Rect2(Vector2(0,1)*u,auto.size),font_bold(),13.0*u,Color(0.20,0.0,0.18) if auto_on else Color(1,1,1,.9))
 	if chart.is_empty():
 		start.disabled = true
 		block(start,Rect2(Vector2.ZERO,start.size),Color(0.217,0,0.199,.4))
