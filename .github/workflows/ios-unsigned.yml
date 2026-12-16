@@ -1,22 +1,30 @@
 name: Build unsigned iOS IPA
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac runner (another image can start sooner when one queue is long)
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15, macos-latest]
   push:
     branches: [codex/unsigned-ios]
 permissions:
   contents: write
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode 26
+      # Xcode 26 where the image has it, else the newest Xcode on the runner (macos-15 images).
+      - name: Select Xcode
         shell: bash
         run: |
           set -euo pipefail
           ls -d /Applications/Xcode*.app
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$xcode" ]; then xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); fi
           sudo xcode-select -s "$xcode"
           xcodebuild -version
       # Caches are shared only between runs on the same branch, so builds run from the one
