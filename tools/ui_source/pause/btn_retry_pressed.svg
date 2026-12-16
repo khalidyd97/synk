@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="142" viewBox="0 0 232 142">
+  <rect width="232" height="142" rx="16" fill="#1D1A1F"/>
+  <rect width="232" height="142" rx="16" fill="#FFFFFF" fill-opacity="0.08"/>
+  <rect x="0.75" y="0.75" width="230.5" height="140.5" rx="15.25"
+        fill="none" stroke="#FFC36B" stroke-opacity="0.60" stroke-width="1.5"/>
+  <g transform="translate(98 38) scale(1.5)" fill="none" stroke="#FFF1DC"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 11a8 8 0 1 1-2.34-5.66L21 9"/>
+    <path d="M21 3v6h-6"/>
+  </g>
+  <text x="116" y="110" fill="#FFF1DC"
+        font-family="Inter, system-ui, sans-serif"
+        font-size="18" font-weight="600" letter-spacing="0.08em"
+        text-anchor="middle" dominant-baseline="middle">RETRY</text>
+</svg>

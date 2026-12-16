@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="312" viewBox="0 0 212 312">
+  <rect x="0.75" y="0.75" width="210.5" height="310.5" rx="19.25" fill="#262229" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+  <rect x="12" y="12" width="188" height="188" rx="14" fill="#0E0C10" />
+  <path d="M12 20.5 4.7 13.4 C-.2 8.6 6.3 2 11 7 L12 8 13 7 C17.7 2 24.2 8.6 19.3 13.4Z" transform="translate(12 273) scale(0.75)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(136 273) scale(0.75)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(158 273) scale(0.75)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(180 273) scale(0.75)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+</svg>

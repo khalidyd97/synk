@@ -63,4 +63,4 @@ static func show_problem() -> void:
 	var box=AcceptDialog.new();box.title="Files / Photos picker did not load"
 	box.dialog_text="The iPhone file picker could not start, so the basic file box opens instead.\nPlease send a screenshot of this:\n\n"+diagnosis()
 	box.dialog_autowrap=true;box.min_size=Vector2i(720,0)
-	tree.root.add_child(box);box.popup_centered();box.confirmed.connect(box.queue_free);box.canceled.connect(box.queue_free)
+	tree.root.add_child(box);preload("res://scripts/modal_input.gd").dim_behind(box);box.popup_centered();box.confirmed.connect(box.queue_free);box.canceled.connect(box.queue_free)

@@ -39,6 +39,8 @@ func run() -> void:
 	for child in game.get_children():
 		if child is CanvasLayer and child.layer>=90:child.hide()
 	game.prefs.set_value("ssrg","preview",false);game.prefs.set_value("ssrg","difficulty",13)
+	# The game's stage clips play in the game-art look (the settings' "SYNK look" off).
+	game.prefs.set_value("ssrg","list_look","game")
 	for id in ["PACKTEST","OTHERGAME"]:
 		game.library.songs.append({"id":"pack_fixture_"+id,"title":"Pack","artist":"A","album":"B","ssrg":[4,13],"ssrg_game":id,"length":120.0,"file":"x.ogg","added":0.0,"ssrg_charts":[{"keys":4,"variant":"lv4","notes":100,"density":2.0},{"keys":13,"variant":"lv13","notes":100,"density":2.0}]})
 	var browser=game.ssrg_playables

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="56" viewBox="0 0 300 56">
+  <text x="150" y="28" fill="#FFF1DC"
+        font-family="Inter, system-ui, sans-serif"
+        font-size="40" font-weight="800" letter-spacing="0.3em"
+        text-anchor="middle" dominant-baseline="middle">PAUSED</text>
+</svg>

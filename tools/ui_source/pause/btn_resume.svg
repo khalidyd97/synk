@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="142" viewBox="0 0 232 142">
+  <rect width="232" height="142" rx="16" fill="#FF6B3D"/>
+  <g transform="translate(98 38) scale(1.5)" fill="none" stroke="#121014"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 5.5v13L19 12Z"/>
+  </g>
+  <text x="116" y="110" fill="#121014"
+        font-family="Inter, system-ui, sans-serif"
+        font-size="18" font-weight="600" letter-spacing="0.08em"
+        text-anchor="middle" dominant-baseline="middle">RESUME</text>
+</svg>

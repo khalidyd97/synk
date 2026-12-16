@@ -34,12 +34,12 @@ func run() -> void:
 	check(screen.end.y-page.end.y>30.0 and page.position.x-screen.position.x>30.0,"The test insets leave room around the page")
 	var reach=Rect2(page.get_center(),Vector2.ZERO)
 	for node in browser.detail.get_children():
-		if (node is NinePatchRect or node is ColorRect or node is Button) and node.visible:reach=reach.merge(node.get_global_rect())
+		if (node is NinePatchRect or node is ColorRect or node is Button or node is TextureRect) and node.visible:reach=reach.merge(node.get_global_rect())
 	check(reach.position.x<=screen.position.x+1.0 and reach.end.x>=screen.end.x-1.0,"The bars reach both side edges")
 	check(reach.position.y<=screen.position.y+1.0 and reach.end.y>=screen.end.y-1.0,"The bars reach the top and bottom edges")
 	var start_label:Label=null
 	for node in browser.detail.find_children("*","Label",true,false):
-		if node.text=="Start":start_label=node
+		if node.text in ["Start","START"]:start_label=node
 	check(start_label!=null and page.encloses(start_label.get_global_rect().grow(-1.0)),"Start's caption stays inside the safe area")
 	check(browser.padding_bars.all(func(bar):return not bar.visible),"No dim strips beside the safe area")
 	var shelf=browser.carousel.get_global_rect()

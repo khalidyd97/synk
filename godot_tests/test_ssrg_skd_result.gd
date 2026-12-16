@@ -48,6 +48,8 @@ func run() -> void:
 	game=load("res://scenes/main.tscn").instantiate();root.add_child(game)
 	await process_frame;await process_frame
 	freeze(game)
+	# SKD's ResultScene is the game-art look (the settings' "SYNK look" off).
+	game.prefs.set_value("ssrg","list_look","game")
 	audio=SkdAudio.find(game);screen=game.ssrg_screens.skd_result
 	check(screen!=null and audio!=null,"The SKD result screen and audio node exist")
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="350" viewBox="0 0 238 350">
+  <defs><clipPath id="card-shape"><rect width="238" height="350" rx="20"/></clipPath></defs>
+  <rect x="0" y="0" width="238" height="350" rx="20" fill="#262229" />
+  <rect x="14" y="14" width="211" height="211" rx="14" fill="#0E0C10" />
+  <rect x="0" y="346" width="238" height="4" fill="#FF6B3D" clip-path="url(#card-shape)"/>
+  <rect x="1" y="1" width="236" height="348" rx="19" fill="none" stroke="#FF6B3D" stroke-width="2"/>
+  <path d="M12 20.5 4.7 13.4 C-.2 8.6 6.3 2 11 7 L12 8 13 7 C17.7 2 24.2 8.6 19.3 13.4Z" transform="translate(14 306) scale(0.833333)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(153 306) scale(0.833333)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(178 306) scale(0.833333)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+  <path d="M12 2.5 14.9 8.6 21.6 9.5 16.8 14.2 17.9 21 12 17.8 6.1 21 7.2 14.2 2.4 9.5 9.1 8.6Z" transform="translate(203 306) scale(0.833333)" fill="none" stroke="#FFF1DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.55"/>
+</svg>

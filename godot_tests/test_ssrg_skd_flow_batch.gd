@@ -64,12 +64,15 @@ func run() -> void:
 	check(flow_layer.dim.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Imported: the dim lets held fingers through")
 	check(flow_layer.pause_card.visible and not flow_layer.lobby_card.visible and not flow_layer.gameover.visible,"Imported: the SKD PAUSE popup shows")
 	var retry:Button=flow_layer.buttons.pause_retry;var lobby:Button=flow_layer.buttons.pause_lobby;var resume:Button=flow_layer.buttons.pause_resume
-	check(retry.position.x<lobby.position.x and lobby.position.x<resume.position.x,"Imported: RETRY, LOBBY, RESUME from left to right")
-	check(is_equal_approx(retry.size.x,238) and is_equal_approx(retry.size.y,128),"Imported: buttons are 238x128 blueBtnBg")
-	var panel:NinePatchRect=flow_layer.pause_card.get_child(0)
-	check(panel.size.is_equal_approx(Vector2(806,262)) and is_equal_approx(panel.modulate.a,.9607843) and panel.patch_margin_left==100,"Imported: 'pause' panel 806x262, sliced, a .96")
-	var labels=flow_layer.pause_card.find_children("*","Label",true,false)
-	check(labels.is_empty(),"Imported: no song info, progress, speed control or gear on the popup")
+	# SYNK's flat pause popup (tools/ui_source/pause): SONG LIST (SKD's LOBBY), RETRY, RESUME, each 232x142 with
+	# its own pressed picture and an Inter Tight label, on an 806x380 card, and a speed row under them.
+	check(lobby.position.x<retry.position.x and retry.position.x<resume.position.x,"Imported: SONG LIST, RETRY, RESUME from left to right")
+	check(is_equal_approx(retry.size.x,232) and is_equal_approx(retry.size.y,142),"Imported: buttons are 232x142")
+	check(str(retry.get_theme_stylebox("pressed").texture.resource_path).ends_with("ssrg/pause/btn_retry_pressed.png"),"Imported: RETRY has its own pressed picture")
+	check(retry.find_children("*","Label",true,false).any(func(l):return l.text=="RETRY"),"Imported: RETRY is labelled in text")
+	var panel:TextureRect=flow_layer.pause_card.get_child(0)
+	check(panel.size.is_equal_approx(Vector2(806,380)) and str(panel.texture.resource_path).ends_with("ssrg/pause/pause_card.png"),"Imported: pause card 806x380")
+	check(flow_layer.buttons.has("pause_speed_down") and flow_layer.buttons.has("pause_speed_up") and flow_layer.pause_speed.text.begins_with("SPEED"),"Imported: the speed row shows the song's speed")
 	game.toggle_pause(false)
 	start_run(true);check(not game.ssrg_imported_run(),"Forced run")
 	game.toggle_pause(false);flow()

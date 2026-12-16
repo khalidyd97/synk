@@ -85,9 +85,6 @@
  "test_ssrg_score_hud": [
   "ERROR: Regular SYNK OG play restores its score panel"
  ],
- "test_ssrg_song_select_bottom_inset": [
-  "ERROR: The bars reach the top and bottom edges"
- ],
  "test_ssrg_song_select_skd": [
   "ERROR: Can't open file from path 'user://songs/skd_select_fixture.ogg'.",
   "ERROR: Cannot open file 'user://songs/skd_select_fixture.ogg'.",

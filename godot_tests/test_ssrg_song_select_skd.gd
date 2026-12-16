@@ -30,6 +30,8 @@ func run() -> void:
 	for child in game.get_children():
 		if child is CanvasLayer and child.layer>=90:child.hide()
 	game.prefs.set_value("ssrg","preview",false);game.prefs.set_value("ssrg","difficulty",13);game.prefs.set_value("ssrg","sort","GAME")
+	# SKD's layout is the game-art look (the settings' "SYNK look" off).
+	game.prefs.set_value("ssrg","list_look","game")
 	for i in 6:game.library.songs.append(song(i,[4,7,13] if i!=3 else [4,7]))
 	browser=game.ssrg_playables
 	audio=SkdAudio.find(game)

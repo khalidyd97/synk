@@ -150,6 +150,77 @@ var overlays:Array=[]
 var skip_button:Button
 var context_label:Label
 
+# --- SYNK's flat result screen ------------------------------------------------------------------------------------
+# The default look, with the song list's (the settings' "SYNK look"; off shows SKD's ResultScene above):
+# tools/ui_source/result (hand-written SVGs and LAYOUT.md, rendered to assets/ssrg/result by
+# tools/render_ui_svgs.gd). The song card, the judgement panel with its share bar, the score panel with rank,
+# accuracy, max combo and the stamp, and RETRY / LOBBY / SONG LIST. Its sequence is LAYOUT.md's 1.13 s:
+# panels 0-0.18, counts 0.18-0.68, the bar 0.4-0.68, stars 0.68-0.98 one by one, the stamp 0.98-1.13.
+const FLAT_ART="res://assets/ssrg/result/"
+const FLAT_TEXT=Color("fff1dc")
+const FLAT_MUTED=Color(1.0,0.945,0.863,.55)
+const FLAT_CORAL=Color("ff6b3d")
+const FLAT_CORAL_DOWN=Color("e85a2e")
+const FLAT_AMBER=Color("ffc36b")
+const FLAT_DARK=Color("0e0c10")
+const JUDGEMENT_NAMES=["SUPER PERFECT","PERFECT","GOOD","MISS"]
+const JUDGEMENT_COLORS=[Color("ffc36b"),Color("ff6b3d"),Color("8fb8c9"),Color(1.0,0.945,0.863,.35)]
+const FLAT_PANELS=0.18
+const FLAT_COUNTS=[0.18,0.68]
+const FLAT_BAR=[0.4,0.68]
+const FLAT_STARS=[0.68,0.98]
+const FLAT_STAMP=[0.98,1.13]
+var flat_look:=false
+var flat_panels:Array=[]
+var flat_counts:Array=[]
+var flat_stars:Array=[]
+var flat_bar:Control
+var flat_total:Label
+var flat_stamp:Control
+static func flat_default(game_node:Node) -> bool:
+	return game_node!=null and str(game_node.prefs.get_value("ssrg","list_look","synk"))!="game"
+func flat_tex(name:String) -> Texture2D:
+	var key="flat/"+name
+	if not texture_cache.has(key):texture_cache[key]=load(FLAT_ART+name+".png")
+	return texture_cache[key]
+func flat_pic(parent:Control,name:String,rect:Rect2,tint:Color=Color.WHITE) -> TextureRect:
+	var node=TextureRect.new();node.texture=flat_tex(name);node.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode=TextureRect.STRETCH_SCALE;node.modulate=tint
+	put(node,parent,rect);node.pivot_offset=rect.size*.5
+	return node
+# Inter Tight at a weight, with letter spacing in canvas px.
+func inter(weight:int,spacing:float=0.0) -> Font:
+	var key="inter|%d|%d" % [weight,roundi(spacing*u)]
+	if not font_cache.has(key):
+		var face=FontVariation.new();face.base_font=load("res://assets/fonts/InterTight-Variable.ttf")
+		face.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):weight}
+		face.spacing_glyph=roundi(spacing*u)
+		font_cache[key]=face
+	return font_cache[key]
+func flat_text(parent:Control,value:String,rect:Rect2,px:float,weight:int,color:Color,align:int=HORIZONTAL_ALIGNMENT_CENTER,spacing:float=0.0) -> Label:
+	var node=Label.new();node.text=value
+	node.add_theme_font_override("font",inter(weight,spacing));node.add_theme_font_size_override("font_size",maxi(6,roundi(px*u)))
+	node.add_theme_color_override("font_color",color)
+	node.horizontal_alignment=align;node.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	node.autowrap_mode=TextServer.AUTOWRAP_OFF;node.clip_text=true;node.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	put(node,parent,rect);return node
+# The largest size up to px (canvas) at which value fits width (canvas): long scores and combos shrink.
+func fit_px(value:String,weight:int,px:float,width:float) -> float:
+	var size_px=px
+	while size_px>10.0 and inter(weight).get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(size_px*u)).x>width*u:size_px-=1.0
+	return size_px
+func rounded(parent:Control,rect:Rect2,radius:float) -> Panel:
+	var holder=Panel.new();put(holder,parent,rect);holder.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+	var style=StyleBoxFlat.new();style.bg_color=Color.WHITE;style.set_corner_radius_all(roundi(radius*u))
+	holder.add_theme_stylebox_override("panel",style)
+	return holder
+func difficulty_name() -> String:
+	return {4:"EASY",7:"NORMAL"}.get(int(info.get("ssrg_lane_count",13)),"HARD")
+func stamp_kind() -> String:
+	if prism:return "all_perfect"
+	if int(counts[3])==0:return "full_combo"
+	return "cleared"
+
 func _ready() -> void:
 	name="SkdResult";set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_STOP
 	visible=false
@@ -172,6 +243,24 @@ func open(result:Dictionary) -> void:
 	stars=star_count(source);prism=all_super_perfect(source)
 	star_name=star_sprite(int(result.get("ssrg_lane_count",13)),prism)
 	t=0.0;skipped=false;complete=false;fired={};light_time=0.0;title_time=0.0
+	flat_look=flat_default(game)
+	if flat_look:
+		# LAYOUT.md's sequence, with SKD's sounds on its beats: the cheer as it opens, the count roll, a star
+		# sound per star (rainbow_star once on an all-SUPER-PERFECT run), excellent as the stamp lands.
+		t_note=FLAT_COUNTS[0];t_score=FLAT_COUNTS[0];t_stage=FLAT_STAMP[0];t_done=FLAT_STAMP[1]
+		events=[[0.0,"resultcheer"],[FLAT_COUNTS[0],"resultscore2s"]]
+		for index in stars:
+			var at_time=star_time(index)
+			if prism:
+				if index==0:events.append([at_time,"rainbow_star"])
+			else:events.append([at_time,"cardreceive"])
+		events.append([t_stage,"excellent"])
+		visible=true;built_for=Rect2()
+		layout()
+		if not quit_blocked and is_inside_tree():get_tree().set_quit_on_go_back(false);quit_blocked=true
+		play_events()
+		apply()
+		return
 	var clip:Dictionary=STAR_CLIPS.get(stars,{})
 	t_note=float(clip.get("length",0.0))
 	t_score=t_note+(NOTE_COUNT_TIME if counts.max()>0 else 0.0)+SCORE_WAIT_TIME
@@ -270,7 +359,9 @@ func layout() -> void:
 	right_x=clampf(safe.end.x-CANVAS.x*u,origin.x,maxf(origin.x,size.x-CANVAS.x*u))
 	for child in get_children():remove_child(child);child.queue_free()
 	star_nodes=[];note_numbers=[];lights=[];keep_nodes=[];buttons={};overlays=[];bars=[]
-	build()
+	flat_panels=[];flat_counts=[];flat_stars=[];flat_bar=null;flat_total=null;flat_stamp=null
+	if flat_look:build_flat()
+	else:build()
 	apply()
 
 func at(x:float,y:float,w:float,h:float) -> Rect2:return Rect2(Vector2(x,y)*u,Vector2(w,h)*u)
@@ -464,6 +555,7 @@ func press(action:Callable) -> void:
 # --- Per-frame state --------------------------------------------------------------------------------------------
 func apply() -> void:
 	if canvas==null:return
+	if flat_look:apply_flat();return
 	# Stars: off until StarAnim, then the clip; Stars beyond the count stay inactive.
 	var clip:Dictionary=STAR_CLIPS.get(stars,{})
 	star_layer.visible=stars>0
@@ -504,3 +596,158 @@ func apply() -> void:
 		title_strip.position.x=-maxf(0.0,phase-3.0)*speed
 
 static func format(value:int) -> String:return Digits.format(value)
+
+# When star index (0 = the first, from the left) lands: spread over FLAT_STARS.
+func star_time(index:int) -> float:
+	return FLAT_STARS[0]+(FLAT_STARS[1]-FLAT_STARS[0])*(float(index)/3.0)
+
+func build_flat() -> void:
+	var display=Rect2(Vector2.ZERO,size)
+	var bleed=Rect2(display.position-Vector2(800,400),display.size+Vector2(1600,800))
+	black=block(self,bleed,FLAT_DARK)
+	backdrop=TextureRect.new();backdrop.name="Background";backdrop.texture=flat_tex("result_background");backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;put(backdrop,self,display)
+	var root=Control.new();root.name="SynkResultCanvas";put(root,self,Rect2(Vector2(0,origin.y),Vector2(display.size.x,CANVAS.y*u)))
+	var groups=[]
+	for x in [left_x,origin.x,right_x]:
+		var group=Control.new();put(group,root,Rect2(Vector2(x,0),CANVAS*u));groups.append(group)
+	canvas=groups[0];build_flat_song()
+	canvas=groups[1];build_flat_judgements()
+	canvas=groups[2];build_flat_score()
+	canvas=root;build_flat_bottom()
+	skip_button=Button.new();skip_button.name="Skip";skip_button.flat=true;skip_button.focus_mode=Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus","disabled"]:skip_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	put(skip_button,self,bleed)
+	skip_button.pressed.connect(skip)
+
+# result_song_card at (50,74): the cover (14,14,210,210, radius 14), the difficulty tag at (72,96), the title and
+# artist, and three stars at (113 / 153 / 193, 372): outlines, then filled amber (coral on all SUPER PERFECT).
+func build_flat_song() -> void:
+	var card=Control.new();card.name="SongCard";put(card,canvas,at(50,74,238,350));flat_panels.append(card)
+	flat_pic(card,"result_song_card",at(0,0,238,350))
+	var window=rounded(card,at(14,14,210,210),14)
+	var cover=TextureRect.new();cover.name="Cover";cover.texture=info.get("cover",null)
+	cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	put(cover,window,Rect2(Vector2.ZERO,window.size))
+	flat_pic(card,"difficulty_tag",at(22,22,84,24))
+	flat_text(card,difficulty_name(),at(28,22,72,24),12,800,FLAT_DARK,HORIZONTAL_ALIGNMENT_CENTER,1)
+	flat_text(card,str(info.get("title","")),at(14,232,210,36),20,700,FLAT_TEXT).name="Title"
+	flat_text(card,str(info.get("artist","")),at(14,268,210,24),13,500,FLAT_MUTED).name="Artist"
+	var filled="result_star_perfect" if prism else "result_star_filled"
+	for index in 3:
+		flat_pic(card,"result_star",at(63+40*index,298,32,32))
+		var star=flat_pic(card,filled,at(63+40*index,298,32,32));star.name="Star%d" % index
+		flat_stars.append(star)
+	# The AUTO PLAY / PRACTICE note, above the card.
+	var note=""
+	if info.get("auto_play",false):note="AUTO PLAY  ·  SCORE NOT SAVED"
+	elif info.get("practice",false):note="PRACTICE  ·  SCORE NOT SAVED"
+	context_label=flat_text(canvas,note,at(30,42,278,24),12,700,FLAT_AMBER,HORIZONTAL_ALIGNMENT_CENTER,1.5)
+	context_label.name="Context";context_label.visible=not note.is_empty()
+
+# judgement_panel at (312,74): JUDGEMENTS, the share bar (judgement_bar at 30,76: one segment per judgement in
+# its colour, clipped round), and four rows: the tinted marker, the label and the count.
+func build_flat_judgements() -> void:
+	var panel=Control.new();panel.name="Judgements";put(panel,canvas,at(312,74,420,420));flat_panels.append(panel)
+	flat_pic(panel,"judgement_panel",at(0,0,420,420))
+	flat_text(panel,"JUDGEMENTS",at(30,20,360,28),13,700,FLAT_MUTED,HORIZONTAL_ALIGNMENT_LEFT,1.5)
+	flat_pic(panel,"judgement_bar",at(30,76,360,8))
+	var track=rounded(panel,at(30,76,360,8),4)
+	flat_bar=Control.new();flat_bar.name="ShareBar";put(flat_bar,track,Rect2(Vector2.ZERO,track.size))
+	flat_bar.draw.connect(func():
+		var all=0
+		for count in counts:all+=int(count)
+		if all<=0:return
+		var fill=flat_bar.get_meta("fill",1.0);var x=0.0
+		for index in 4:
+			var width=flat_bar.size.x*float(counts[index])/float(all)*fill
+			if width>0.0:flat_bar.draw_rect(Rect2(x,0,width,flat_bar.size.y),JUDGEMENT_COLORS[index])
+			x+=width)
+	for index in 4:
+		var y=100.0+75.0*index
+		var marker=flat_pic(panel,"judgement_marker",at(30,y+23.5,4,28),JUDGEMENT_COLORS[index])
+		marker.name="Marker%d" % index
+		flat_text(panel,JUDGEMENT_NAMES[index],at(48,y,192,75),16,600,FLAT_MUTED if index==3 else FLAT_TEXT,HORIZONTAL_ALIGNMENT_LEFT,.5)
+		var count=flat_text(panel,"0",at(252,y,138,75),fit_px(format(int(counts[index])),800,34,138),800,FLAT_TEXT,HORIZONTAL_ALIGNMENT_RIGHT)
+		count.name="Count%d" % index;flat_counts.append(count)
+
+# score_panel at (756,74): SCORE and NEW BEST, the total, RANK / ACCURACY / MAX COMBO, and the stamp
+# (all_perfect, full_combo or cleared).
+func build_flat_score() -> void:
+	var panel=Control.new();panel.name="ScorePanel";put(panel,canvas,at(756,74,330,420));flat_panels.append(panel)
+	flat_pic(panel,"score_panel",at(0,0,330,420))
+	flat_text(panel,"SCORE",at(24,18,180,28),13,700,FLAT_MUTED,HORIZONTAL_ALIGNMENT_LEFT,1.5)
+	if info.get("new_best",false):
+		flat_pic(panel,"new_best_tag",at(210,20,96,24)).name="NewBest"
+		flat_text(panel,"NEW BEST",at(216,20,84,24),11,800,FLAT_DARK,HORIZONTAL_ALIGNMENT_CENTER,1)
+	flat_total=flat_text(panel,"0",at(24,62,282,84),fit_px(format(total),800,52,282),800,FLAT_TEXT);flat_total.name="Total"
+	total_label=flat_total  # the shown total, whichever look
+	var heads=["RANK","ACCURACY","MAX COMBO"]
+	for index in 3:flat_text(panel,heads[index],at(24+94*index,174,94,24),11,700,FLAT_MUTED,HORIZONTAL_ALIGNMENT_CENTER,1)
+	flat_pic(panel,"rank_badge",at(35,207,72,72))
+	flat_text(panel,str(info.get("rank","")),at(39,207,64,72),42,800,FLAT_CORAL).name="Rank"
+	var accuracy="%.1f%%" % clampf(float(info.get("accuracy",0.0)),0.0,100.0)
+	flat_text(panel,accuracy,at(118,207,94,72),fit_px(accuracy,800,24,90),800,FLAT_TEXT).name="Accuracy"
+	var combo=format(int(info.get("max_combo",0)))
+	flat_text(panel,combo,at(212,207,94,72),fit_px(combo,800,26,90),800,FLAT_TEXT).name="MaxCombo"
+	var kind=stamp_kind()
+	flat_stamp=Control.new();flat_stamp.name="Stamp";put(flat_stamp,panel,at(55,328,220,56));flat_stamp.pivot_offset=flat_stamp.size*.5
+	flat_pic(flat_stamp,kind+"_stamp",at(0,0,220,56))
+	var words={"all_perfect":["ALL PERFECT",20,FLAT_DARK],"full_combo":["FULL COMBO",20,FLAT_CORAL],"cleared":["CLEARED",23,FLAT_AMBER]}[kind]
+	flat_text(flat_stamp,words[0],at(10,0,200,56),words[1],800,words[2],HORIZONTAL_ALIGNMENT_CENTER,2).name="StampText"
+
+# result_bottom_bar (568, to the screen's edges): RETRY (24,576) and LOBBY (296,576) from the left column, and
+# SONG LIST (coral, from 806 to the right edge; SKD's Music Select).
+func build_flat_bottom() -> void:
+	var top=568.0*u
+	# To the screen's sides and bottom (not past them: its 1.5 px top edge would stretch with it).
+	var bar=flat_pic(canvas,"result_bottom_bar",Rect2(Vector2(0,top),Vector2(size.x,size.y-origin.y-top)))
+	bar.name="BottomBar"
+	for spec in [["Retry","btn_retry",24.0,"RETRY",screens.retry],["Lobby","btn_lobby",296.0,"LOBBY",screens.leave_to_lobby]]:
+		var button=Button.new();button.name=spec[0];button.focus_mode=Control.FOCUS_NONE
+		for state in ["normal","hover","pressed","focus","disabled"]:
+			var style=StyleBoxTexture.new();style.texture=flat_tex(spec[1]+("_pressed" if state=="pressed" else ""))
+			button.add_theme_stylebox_override(state,style)
+		put(button,canvas,Rect2(Vector2(left_x+float(spec[2])*u,top+8.0*u),Vector2(260,56)*u))
+		var action:Callable=spec[4];button.pressed.connect(func():press(action))
+		flat_text(button,spec[3],at(64,0,160,56),18,700,FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,1).mouse_filter=Control.MOUSE_FILTER_IGNORE
+		buttons[spec[0]]=button
+	var music_x=right_x+806.0*u
+	var music=Button.new();music.name="MusicSelect";music.focus_mode=Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus","disabled"]:
+		var plate=StyleBoxFlat.new();plate.bg_color=FLAT_CORAL_DOWN if state=="pressed" else FLAT_CORAL
+		plate.corner_radius_top_left=roundi(20*u);plate.corner_radius_bottom_left=roundi(20*u)
+		music.add_theme_stylebox_override(state,plate)
+	put(music,canvas,Rect2(Vector2(music_x,top),Vector2(size.x-music_x,size.y-origin.y-top)))
+	music.pressed.connect(func():press(screens.leave_results))
+	# btn_song_list's "list" icon (dots and lines on a 24 grid, x1.33 from 28,20), drawn so the plate can stretch.
+	var icon=Control.new();put(icon,music,at(28,20,32,32))
+	icon.draw.connect(func():
+		var k=1.333333*u
+		for y in [6.0,12.0,18.0]:
+			icon.draw_line(Vector2(8,y)*k,Vector2(21,y)*k,FLAT_DARK,2.0*k,true)
+			icon.draw_circle(Vector2(3.05,y)*k,1.0*k,FLAT_DARK))
+	flat_text(music,"SONG LIST",at(72,0,216,72),28,800,FLAT_DARK,HORIZONTAL_ALIGNMENT_CENTER,1).mouse_filter=Control.MOUSE_FILTER_IGNORE
+	buttons["MusicSelect"]=music
+
+# LAYOUT.md's sequence at time t (skipping jumps to the end).
+func apply_flat() -> void:
+	var enter=clampf(t/FLAT_PANELS,0.0,1.0)
+	var ease_in=ease(enter,0.4)
+	for index in flat_panels.size():
+		var panel:Control=flat_panels[index]
+		panel.modulate.a=ease_in;panel.position.y=(74.0+(1.0-ease_in)*16.0)*u
+	var roll=ease(clampf((t-FLAT_COUNTS[0])/(FLAT_COUNTS[1]-FLAT_COUNTS[0]),0.0,1.0),0.4)
+	for index in flat_counts.size():(flat_counts[index] as Label).text=format(int(round(float(counts[index])*roll)))
+	flat_total.text=format(int(round(float(total)*roll)))
+	if flat_bar:
+		flat_bar.set_meta("fill",ease(clampf((t-FLAT_BAR[0])/(FLAT_BAR[1]-FLAT_BAR[0]),0.0,1.0),0.4));flat_bar.queue_redraw()
+	for index in flat_stars.size():
+		var star:TextureRect=flat_stars[index]
+		if index>=stars:star.visible=false;continue
+		var local=clampf((t-star_time(index))/.1,0.0,1.0)
+		star.visible=local>0.0;star.modulate.a=local;star.scale=Vector2.ONE*lerpf(.85,1.0,ease(local,0.4))
+	var settle=clampf((t-FLAT_STAMP[0])/(FLAT_STAMP[1]-FLAT_STAMP[0]),0.0,1.0)
+	flat_stamp.visible=t>=FLAT_STAMP[0];flat_stamp.modulate.a=settle;flat_stamp.scale=Vector2.ONE*lerpf(1.05,1.0,ease(settle,0.4))
+	for key in buttons:(buttons[key] as Button).disabled=not complete
+	skip_button.visible=not complete
