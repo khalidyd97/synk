@@ -200,6 +200,13 @@ func old_ssrg_ui() -> bool:
 # (assets/ssrg/sbts, cut by tools/make_sbts_art.py). SBTS's hit flashes are SKD's own frames.
 func sbts_ssrg_ui() -> bool:
 	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="sbts"
+# The PLEDIS skin (SuperStar PLEDIS): SKD's stage and HUD layout drawn with PLEDIS's same-named sprites
+# (SsrgGameArt.use_skin("pledis"), tools/make_pledis_art.py).
+func pledis_ssrg_ui() -> bool:
+	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="pledis"
+# A skin that draws only its own game's art and ignores the colour theme (SBTS, PLEDIS).
+func own_art_skin() -> bool:
+	return sbts_ssrg_ui() or pledis_ssrg_ui()
 # The SBTS skin's judgment bar and touch beams follow the rave: press_board_1-5 / press line_1-5 for
 # Energy and Fever (states 0 and 1), then each rave tier up to Ultra (state 5, the rainbow bar).
 func sbts_rave_index() -> int:
@@ -207,11 +214,12 @@ func sbts_rave_index() -> int:
 	var state:int=int(presentation.visual_state) if presentation and presentation.active else 1
 	return [1,1,2,3,4,5][clampi(state,0,5)]
 # The chosen SSRG skin: "sbts", "old" (the STAYC UI) or "" (Current, the SKD art). The old look keeps its own saved switch.
-const SSRG_LOOKS = ["sbts", "old", ""]
-const SSRG_LOOK_NAMES = {"sbts": "SBTS", "old": "Old", "": "Current"}
+const SSRG_LOOKS = ["sbts", "pledis", "old", ""]
+const SSRG_LOOK_NAMES = {"sbts": "SBTS", "pledis": "PLEDIS", "old": "Old", "": "Current"}
 func ssrg_look() -> String:
 	if bool(prefs.get_value("highway","old_ssrg_ui",false)): return "old"
-	return "sbts" if str(prefs.get_value("highway","ssrg_look",""))=="sbts" else ""
+	var look=str(prefs.get_value("highway","ssrg_look",""))
+	return look if look in ["sbts","pledis"] else ""
 # SYNK mode: the SSRG stage, projection, timing and rules, drawn with SYNK's own highway,
 # rails, judgment bar and notes (assets/synk_mode, made by tools/make_synk_mode_art.py).
 # The stage art (rails, judgment bar, lane markers): SYNK mode in play, and in the recorder
@@ -227,7 +235,10 @@ func synk_art() -> bool:
 	return synk_mode() or uses_skd_recorder_surface()
 # Which artwork the SSRG stage draws: "synk", "old" (the 2014 UI), "sbts" (SuperStar BTS) or "" (the stock SSRG art).
 func ssrg_skin() -> String:
-	return "synk" if synk_mode() else ("old" if old_ssrg_ui() else ("sbts" if sbts_ssrg_ui() else ""))
+	if synk_mode(): return "synk"
+	if old_ssrg_ui(): return "old"
+	if sbts_ssrg_ui(): return "sbts"
+	return "pledis" if pledis_ssrg_ui() else ""
 # The note art itself: the recorder's "Realistic notes" wear SYNK mode's notes too when
 # SYNK mode is the chosen highway style.
 # The recorder's ghosts of the existing chart wear SYNK mode's notes too.

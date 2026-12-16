@@ -161,7 +161,7 @@ const SYNK_PAUSE=preload("res://assets/synk_mode/pause.png")
 func pause_icon_rect() -> Rect2:
 	if not is_instance_valid(score_hud):score_hud=game.ui.find_child("SSRGScoreHud",true,false)
 	var layout=score_hud.hud_layout()
-	if game.sbts_ssrg_ui() and not game.synk_mode():
+	if score_hud.newer_hud():
 		var rect:Rect2=score_hud.sbts_pause_rect(layout.unit)
 		return Rect2(get_global_transform_with_canvas().affine_inverse()*(score_hud.get_global_transform_with_canvas()*rect.position),rect.size)
 	var origin=get_global_transform_with_canvas().affine_inverse()*(score_hud.get_global_transform_with_canvas()*layout.origin)

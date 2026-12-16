@@ -13,7 +13,6 @@ Effect_A / Effect_B frames.
 Writes assets/ssrg/sbts/:
   tap1-6    na1-6   blue gem taps (212x116)
   hold1-6   nb1-6   gold gem long-note heads (212x116)
-  slide1-6  ns1-6   purple gem slide heads (212x116)
   tail1-6   nc1-6   small gold long-note ends (128x70, drawn in SKD's 132x72 slot)
   guide.png         note_guide 01, the lane ring (212x116)
   board1-5          press_board_1-5, the judgment bar per rave level (1136x136):
@@ -73,7 +72,8 @@ def main():
         x, y, w, h = SPRITES[name]
         return atlas.crop((x, y, x + w, y + h))
 
-    for prefix, out in (("na", "tap"), ("nb", "hold"), ("ns", "slide")):
+    # Slides use the gold hold gem (nb) like holds; SBTS's purple ns gems are not used.
+    for prefix, out in (("na", "tap"), ("nb", "hold")):
         for i in range(1, 7):
             cut(f"{prefix}{i}").save(OUT / f"{out}{i}.png")
     for i in range(1, 7):

@@ -112,19 +112,23 @@ static func font(built_in_name: String) -> Font:
 # labels, swapped over whatever the game pack shows for as long as an SBTS song is played (main.gd), then
 # put back. Its art and list come from tools/make_sbts_art.py (scripts/ssrg_sbts_art.gd).
 const SBTS = preload("res://scripts/ssrg_sbts_art.gd")
+# The PLEDIS skin: SuperStar PLEDIS's same-named version of every SKD sprite (tools/make_pledis_art.py).
+const PLEDIS = preload("res://scripts/ssrg_pledis_art.gd")
+const SKIN_ART = {"sbts": SBTS, "pledis": PLEDIS}
 static var skin: String = ""
 static var skin_textures: Dictionary = {}   # res:// path -> the texture shown under the skin
 static var skin_under: Dictionary = {}      # res:// path -> its pixels before the skin (pack or built-in)
 static func use_skin(name: String) -> void:
 	if name == skin: return
 	clear_skin()
-	if name != "sbts": return
+	if not SKIN_ART.has(name): return
 	skin = name
-	for rel in SBTS.ART:
-		var path = SBTS.BUILT_IN + rel
-		if not ResourceLoader.exists(path) or not ResourceLoader.exists(SBTS.FOLDER + rel): continue
+	var list = SKIN_ART[name]
+	for rel in list.ART:
+		var path = list.BUILT_IN + rel
+		if not ResourceLoader.exists(path) or not ResourceLoader.exists(list.FOLDER + rel): continue
 		var texture = load(path) as Texture2D
-		var art = load(SBTS.FOLDER + rel) as Texture2D
+		var art = load(list.FOLDER + rel) as Texture2D
 		if texture == null or art == null: continue
 		var under = texture.get_image()
 		var image = art.get_image()

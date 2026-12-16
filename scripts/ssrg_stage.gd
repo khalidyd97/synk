@@ -24,6 +24,12 @@ const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)  # SKD's grey
 # The judgment bar is gold in the old and the new SSRG UI alike (a bar colour chosen in Settings wins).
 const GOLD_BAR_COLOR=Color8(255,220,65,149)
 const SBTS_BAR_COLOR=Color(1,1,1,.9)
+# PLEDIS's glass bar in its gameplay recording: a translucent mint over the song's picture.
+const PLEDIS_BAR_COLOR=Color8(175,228,200,160)
+# The rest of that tier colour in PLEDIS's recording: its rail-edge side lines (side_l_eff / side_r_eff) flash green
+# on the beat beside the green rail ball (Main_side light_EM, SideBallSprNames[0]), over a faint green track glow.
+const PLEDIS_TIER_EFF=Color(.45,1.0,.62,1.0)
+const PLEDIS_TIER_GLOW=Color(.45,1.0,.62,.05)
 const SBTS_FLOOR_OPACITY=.45
 const SBTS_GLOW_REST=.7
 const SBTS_RAILS=[preload("res://assets/ssrg/sbts/rail_l.png"),preload("res://assets/ssrg/sbts/rail_r.png")]
@@ -568,7 +574,8 @@ func update_side(world: Node3D) -> void:
 	var game=world.game
 	var beats=(world.render_time()-game.chart_offset())*game.chart_bpm()/60.0
 	var flash=SOURCE_CURVES.side_beat_alpha(fposmod(beats,1.0)) if game.mode in ["play","paused"] else 0.0
-	for line in side_effs:line.material_override.set_shader_parameter("tint",Color(TIER_EFF_COLOR,flash))
+	var eff:Color=PLEDIS_TIER_EFF if game.pledis_ssrg_ui() else TIER_EFF_COLOR
+	for line in side_effs:line.material_override.set_shader_parameter("tint",Color(eff,flash))
 	const UNIT = 9.75/512.0
 	for index in side_balls.size():
 		var pose=side_ball_pose(index,game.hud_motion_time-side_ball_start)
@@ -651,11 +658,12 @@ func configure(world: Node3D) -> void :
 	var band = world.custom_color("band_color")
 	# The SSRG bar stays gold under a colour theme; only a bar colour picked by hand replaces it.
 	var picked_text = str(world.game.get("band_color")) if world.game.get("band_color") != null else ""
-	var picked_band = Color.from_string(picked_text,Color.BLACK) if picked_text != "" and not sbts else null
+	var picked_band = Color.from_string(picked_text,Color.BLACK) if picked_text != "" and not world.game.own_art_skin() else null
 	var band_color:Color=Color(picked_band,.82) if picked_band != null else GOLD_BAR_COLOR
 	if synk: band_color=Color(band,.95) if band != null else Color(1,1,1,.95)
 	# The SBTS bar is gold art of its own, drawn untinted (a bar colour picked by hand still wins).
 	if sbts and picked_band == null: band_color=SBTS_BAR_COLOR
+	if world.game.pledis_ssrg_ui() and picked_band == null: band_color=PLEDIS_BAR_COLOR
 	press.material_override.set_shader_parameter("base_color",band_color)
 	press_glow.material_override.set_shader_parameter("glow_color",Color(SYNK_GLOW,150.0/255.0) if synk and band == null else Color(band_color,150.0/255.0))
 	judgment_scan.material_override.set_shader_parameter("color",SYNK_SCAN if synk else Color8(255,220,65))
@@ -701,8 +709,8 @@ func configure(world: Node3D) -> void :
 		for line in side_effs:line.visible=false
 	for glow in sbts_glows:glow.visible=sbts and stock_road
 	if skd:
-		press.material_override.set_shader_parameter("base_color",Color(picked_band,.82) if picked_band != null else (SBTS_BAR_COLOR if sbts else GOLD_BAR_COLOR))
+		press.material_override.set_shader_parameter("base_color",Color(picked_band,.82) if picked_band != null else (SBTS_BAR_COLOR if sbts else (PLEDIS_BAR_COLOR if world.game.pledis_ssrg_ui() else GOLD_BAR_COLOR)))
 		press_glow.visible=false
 		entrance_shadow.visible=false
-		for glow in track_glows:glow.material_override.set_shader_parameter("tint",TIER_GLOW_COLOR)
+		for glow in track_glows:glow.material_override.set_shader_parameter("tint",PLEDIS_TIER_GLOW if world.game.pledis_ssrg_ui() else TIER_GLOW_COLOR)
 		side_ball_start=world.game.hud_motion_time

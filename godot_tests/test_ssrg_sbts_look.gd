@@ -18,14 +18,14 @@ func run() -> void:
 	var world=game.field.world
 	world.refresh_highway_look()
 	check(game.ssrg_look()=="sbts" and game.sbts_ssrg_ui() and not game.old_ssrg_ui(),"SBTS look is chosen on its own")
-	check(game.SSRG_LOOKS.map(func(l):return game.SSRG_LOOK_NAMES[l])==["SBTS","Old","Current"],"Three skins: SBTS, Old and Current")
+	check(game.SSRG_LOOKS.map(func(l):return game.SSRG_LOOK_NAMES[l])==["SBTS","PLEDIS","Old","Current"],"Four skins: SBTS, PLEDIS, Old and Current")
 	check(game.ssrg_skin()=="sbts" and game.note_skin()=="sbts","SBTS look sets the note skin")
 	check(world.SsrgNotes.artwork(false,true,0.0,"sbts").resource_path.contains("ssrg/sbts/tap"),"SBTS taps use the blue gem")
 	check(world.SsrgNotes.artwork(true,true,0.0,"sbts").resource_path.contains("ssrg/sbts/hold"),"SBTS hold heads use the gold gem")
 	check(world.SsrgNotes.artwork(true,false,0.0,"sbts").resource_path.contains("ssrg/sbts/tail"),"SBTS tails use the small gold gem")
 	var stage=world.ssrg_theme.original_stage
 	stage.configure(world)
-	check(world.ssrg_cap_artwork(3,false,0.0,"sbts").resource_path.contains("ssrg/sbts/slide"),"SBTS slide heads use the purple gem")
+	check(world.ssrg_cap_artwork(3,false,0.0,"sbts").resource_path.contains("ssrg/sbts/hold"),"SBTS slide heads use the gold hold gem")
 	check(world.ssrg_cap_artwork(3,true,0.0,"sbts").resource_path.contains("ssrg/sbts/tail"),"SBTS slide ends use the small gold gem")
 	check(world.ssrg_cap_artwork(3,false,0.0,"").resource_path.contains("note_animation/nb"),"Current slides keep SKD's gold head")
 	var bar_art=func(): return str(stage.press.material_override.get_shader_parameter("artwork").resource_path)
@@ -60,6 +60,17 @@ func run() -> void:
 	if hud:
 		var layout=hud.hud_layout()
 		check(hud.sbts_pause_rect(layout.unit).position.x<layout.unit*0.0+1.0,"SBTS pause sits in the top-left corner")
+	# PLEDIS: SKD's stage and HUD with PLEDIS's same-named sprites swapped in, and its pink slide heads.
+	game.change_ssrg_look("pledis")
+	check(game.pledis_ssrg_ui() and game.own_art_skin() and game.ssrg_skin()=="pledis","PLEDIS skin is chosen")
+	check(world.ssrg_cap_artwork(3,false,0.0,"pledis").resource_path.contains("note_animation/nb"),"PLEDIS slide heads use the gold hold note")
+	check(world.custom_color("rail_color")==null,"PLEDIS ignores the colour theme")
+	stage.configure(world)
+	check(stage.press.material_override.get_shader_parameter("base_color")==stage.PLEDIS_BAR_COLOR,"PLEDIS bar is its mint glass")
+	SsrgGameArt.use_skin("pledis")
+	for rel in ["rail_original.png","judgment_Main_black_BG3.png","guide_original.png","note_animation/na1.png","Effect_A_03.png","hud/UI_score_0.png","presentation/card_beam.png"]:
+		check(SsrgGameArt.skin_textures.has("res://assets/ssrg/imported/"+rel),"PLEDIS draws its own "+rel)
+	SsrgGameArt.use_skin("")
 	game.change_ssrg_look("old")
 	check(game.old_ssrg_ui() and not game.sbts_ssrg_ui() and bool(game.prefs.get_value("highway","old_ssrg_ui",false)),"Old look replaces SBTS")
 	game.change_old_ssrg_ui(false)

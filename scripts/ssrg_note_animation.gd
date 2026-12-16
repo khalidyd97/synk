@@ -73,15 +73,19 @@ static func art_note_set(design: String, kind: String) -> Array:
 		art_note_frames[key] = frames
 	return art_note_frames[key]
 
-# The SBTS look's gem notes (tools/make_sbts_art.py): tap1-6 blue (na), hold1-6 gold (nb), slide1-6
-# purple (ns) and tail1-6 small gold (nc), in SKD's own sprite slots (212x116, tails 132x72), loaded the first time they are drawn.
-static var sbts_frames := {}
+# The SBTS look's gem notes (tools/make_sbts_art.py): tap1-6 blue (na), hold1-6 gold (nb, for slides too) and
+# tail1-6 small gold (nc), in SKD's own sprite slots (212x116, tails 132x72), loaded the first time they are drawn.
+static var skin_frames := {}
 static func sbts_set(kind: String) -> Array:
-	if not sbts_frames.has(kind):
+	return skin_set("sbts", kind)
+# A skin's own six frames, res://assets/ssrg/<skin>/<kind>1-6.png.
+static func skin_set(skin: String, kind: String) -> Array:
+	var key := skin + "/" + kind
+	if not skin_frames.has(key):
 		var frames: Array = []
-		for i in 6: frames.append(load("res://assets/ssrg/sbts/%s%d.png" % [kind, i + 1]))
-		sbts_frames[kind] = frames
-	return sbts_frames[kind]
+		for i in 6: frames.append(load("res://assets/ssrg/%s/%s%d.png" % [skin, kind, i + 1]))
+		skin_frames[key] = frames
+	return skin_frames[key]
 
 static func frame_index(beat01: float) -> int:
 	# Caller supplies the beat phase, shared by all visible notes.

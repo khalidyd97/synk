@@ -639,14 +639,14 @@ func build_track() -> void:
 func custom_color(key: String) -> Variant:
 	if game!=null and game.uses_recorder_colors(): return null
 	# The SBTS skin is drawn as SBTS draws it: no colour theme or picked rail / bar colour.
-	if game!=null and game.sbts_ssrg_ui(): return null
+	if game!=null and game.own_art_skin(): return null
 	var role="rail" if key=="rail_color" else "band"
 	if game!=null and game.highway_colors=="theme" and game.gameplay_colors.has(role): return element_color(role,Color.WHITE)
 	var value = str(game.get(key)) if game != null and game.get(key) != null else ""
 	return Color.from_string(value,Color.BLACK) if value != "" else null
 
 func element_color(key: String,fallback: Color) -> Color:
-	if game!=null and game.sbts_ssrg_ui(): return fallback
+	if game!=null and game.own_art_skin(): return fallback
 	# A hit colour picked on the Hit effects page wins over theme and adaptive colours.
 	if key in ["hits","sparks"] and game!=null and str(game.get("hit_color"))!="" and not game.uses_recorder_colors():
 		return Color.from_string(str(game.hit_color),fallback)
@@ -1418,8 +1418,6 @@ func synk_note_wall(art_height: float = 116.0, art_disc_width: float = 212.0) ->
 	return SYNK_NOTE_WALL_PX[clampi(game.note_thickness,0,3)]*art_disc_width/212.0/art_height
 
 func ssrg_cap_artwork(palette: int, tail: bool, phase: float, skin: String) -> Texture2D:
-	# The SBTS skin's slide heads are its purple ns gems; holds keep the gold nb gem.
-	if skin=="sbts" and palette==3 and not tail: return SsrgNotes.sbts_set("slide")[SsrgNotes.frame_index(phase)]
 	return SsrgNotes.artwork(palette in [1,3],not tail,phase,skin)
 
 func make_source_long_glow(parent: Node3D, position_value: Vector3, size: float) -> void:

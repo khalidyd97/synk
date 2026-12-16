@@ -1,7 +1,7 @@
 extends SceneTree
-# Lists every texture on screen during SBTS-skin autoplay that is not SBTS's own art: a texture counts as
-# SBTS's when it lives under res://assets/ssrg/sbts/ or is one of the HUD sprites SsrgGameArt.use_skin("sbts")
-# swaps for SBTS's version. Run windowed: ... --script res://godot_tests/audit_sbts_art.gd
+# Lists every texture on screen during autoplay with an own-art skin (SBTS, or PLEDIS with -- pledis) that is not
+# that game's art: a texture counts as the skin's when it lives under res://assets/ssrg/<skin>/ or is one of the
+# sprites SsrgGameArt.use_skin swaps for the skin's version. Run windowed: ... --script res://godot_tests/audit_sbts_art.gd
 var seen := {}
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
@@ -10,7 +10,8 @@ func run() -> void:
 	await process_frame;await process_frame
 	var saved_old=game.prefs.get_value("highway","old_ssrg_ui",false)
 	var saved_look=game.prefs.get_value("highway","ssrg_look","")
-	game.prefs.set_value("highway","old_ssrg_ui",false);game.prefs.set_value("highway","ssrg_look","sbts")
+	var skin=OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size()>0 else "sbts"
+	game.prefs.set_value("highway","old_ssrg_ui",false);game.prefs.set_value("highway","ssrg_look",skin)
 	game.stage_intro_enabled=false
 	var notes=[]
 	for i in 60:
@@ -28,13 +29,14 @@ func run() -> void:
 		await process_frame
 		if Engine.get_process_frames()%10==0: collect(root)
 	var swapped:={}
-	for rel in SsrgGameArt.SBTS.ART: swapped[SsrgGameArt.SBTS.BUILT_IN+rel]=true
+	var list=SsrgGameArt.SKIN_ART[skin]
+	for rel in list.ART: swapped[list.BUILT_IN+rel]=true
 	var shared:=[]
 	for path in seen:
-		if path.begins_with("res://assets/ssrg/sbts/") or swapped.has(path): continue
+		if path.begins_with("res://assets/ssrg/%s/" % skin) or swapped.has(path): continue
 		shared.append("%s   <- %s" % [path, seen[path]])
 	shared.sort()
-	print("NON-SBTS ART ON SCREEN: %d" % shared.size())
+	print("NON-%s ART ON SCREEN: %d" % [skin.to_upper(), shared.size()])
 	for line in shared: print("  ",line)
 	game.prefs.set_value("highway","old_ssrg_ui",saved_old);game.prefs.set_value("highway","ssrg_look",saved_look)
 	game.prefs.save("user://preferences.cfg")

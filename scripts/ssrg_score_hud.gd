@@ -17,7 +17,8 @@ func _ready() -> void:
 func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
 	# The SBTS skin's HUD and judgement art, in place only while an SBTS song is on screen.
-	SsrgGameArt.use_skin("sbts" if visible and game.sbts_ssrg_ui() else "")
+	# A skin with its own art (SBTS, PLEDIS) has its sprites in place only while its song is on screen.
+	SsrgGameArt.use_skin(game.ssrg_skin() if visible and game.own_art_skin() else "")
 	if visible:
 		follow_lost_life(_delta);queue_redraw()
 		if tail_layer:tail_layer.queue_redraw()
@@ -47,7 +48,7 @@ func _draw() -> void:
 	var alpha=float(game.score_panel.modulate.a)
 	var color=Color(1,1,1,alpha)
 	# The SBTS skin draws SBTS's own HUD layout instead of SKD's.
-	if game.sbts_ssrg_ui() and not game.synk_mode():
+	if newer_hud():
 		draw_sbts_hud(unit,alpha);return
 	var score_origin=origin
 	if not game.synk_mode():
@@ -310,7 +311,7 @@ func draw_skd_tails() -> void:
 	var skd=presentation.skd_hud
 	var layout=hud_layout();var unit:float=layout.unit;var origin:Vector2=layout.origin
 	var alpha=float(game.score_panel.modulate.a)
-	var sbts=game.sbts_ssrg_ui() and not game.synk_mode()
+	var sbts=newer_hud()
 	for index in int(skd.level)+1:
 		var value=skd.gauge_value(index)
 		if not skd.shown(index) or value<=0.0 or value>=1.0 or not artwork.has(SKD_TAIL_ART[index]):continue
@@ -437,22 +438,40 @@ func sbts_text_left(text:String,left:float,top:float,cap_height:float,unit:float
 # The pause button: the 80x85 UI_pause sprite centred at (36,45) from the top-left corner (SBTS hud/Anchor/pause).
 func sbts_pause_rect(unit:float) -> Rect2:
 	return Rect2(Vector2(36-40,45-42.5)*unit,Vector2(80,85)*unit)
+# The newer SuperStar HUD (SBTS's screenshot, PLEDIS 1.11's score_back / combo_fever_back scene): SBTS writes
+# its words and numbers in its font; PLEDIS has upright sprites for them, drawn here in the same places.
+func newer_hud() -> bool:
+	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui()) and not game.synk_mode()
 func draw_sbts_hud(unit:float,alpha:float) -> void:
 	var color=Color(1,1,1,alpha)
 	var right=size.x
+	var sprites:bool=game.pledis_ssrg_ui()
 	# score_back (-110,317) scale (-452,85): x 6..458 from the left, 3..88 from the top, mirrored; its twin
-	# combo_fever_back (563,317) 452x85 on the right.
-	draw_set_transform(Vector2(458*unit,0),0.0,Vector2(-1,1))
-	draw_texture_rect(backing,Rect2(Vector2(0,3)*unit,Vector2(452,85)*unit),false,color)
+	# combo_fever_back (563,317) 452x85 on the right. PLEDIS (its gameplay recording) keeps the pause button in its
+	# own box and starts the score panel after it: x 83..454, 7..81 from the top.
+	var panel=Rect2(83,7,371,74) if sprites else Rect2(6,3,452,85)
+	draw_set_transform(Vector2(panel.end.x*unit,0),0.0,Vector2(-1,1))
+	draw_texture_rect(backing,Rect2(Vector2(0,panel.position.y)*unit,panel.size*unit),false,color)
 	draw_set_transform(Vector2.ZERO)
 	draw_texture_rect(backing,Rect2(Vector2(right-457*unit,3*unit),Vector2(452,85)*unit),false,color)
 	# score/line (-495,317) 2x72, score_text (-489,307) 100x32, score_num right edge at x -187, 38 tall from y 284.
-	draw_texture_rect(SBTS_DIVIDER,Rect2(Vector2(72,3)*unit,Vector2(2,72)*unit),false,color)
-	# "SCORE" in the font (15-unit capitals from 23 down) after its round S icon (22 units, from x 81).
-	draw_texture_rect(SBTS_ICON_SCORE,Rect2(Vector2(81,19)*unit,Vector2(22,22)*unit),false,color)
-	sbts_text_left("SCORE",111*unit,23,15,unit,color)
 	var shown=maxi(0,roundi(game.displayed_score))
-	sbts_text(game.format_score(shown) if game.has_method("format_score") else str(shown),381*unit,38,32,unit,color)
+	if sprites:
+		# PLEDIS: its "S SCORE" sprite (text_score, 92x24) and its upright 30x38 score digits in SKD's slots
+		# (UINumber right edges 249,229,... and commas at 169 / 99), moved so the last digit ends 381 from the left.
+		draw_texture_rect(caption,Rect2(Vector2(92,10)*unit,Vector2(92,24)*unit),false,color)
+		var value=str(shown)
+		for i in value.length():
+			var edge=SOURCE.SCORE_RIGHT_EDGES[i] if i<SOURCE.SCORE_RIGHT_EDGES.size() else 249.0-20*i-10*floori(i/3.0)
+			draw_texture_rect(digits[int(value[value.length()-1-i])],Rect2(Vector2(edge-249+381-30,36)*unit,Vector2(30,38)*unit),false,color)
+		for comma in [[3,169.0],[6,99.0]]:
+			if value.length()>int(comma[0]):draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(Vector2(float(comma[1])-249+381,57)*unit,Vector2(16,19)*unit),false,color)
+	else:
+		draw_texture_rect(SBTS_DIVIDER,Rect2(Vector2(72,3)*unit,Vector2(2,72)*unit),false,color)
+		# "SCORE" in the font (15-unit capitals from 23 down) after its round S icon (22 units, from x 81).
+		draw_texture_rect(SBTS_ICON_SCORE,Rect2(Vector2(81,19)*unit,Vector2(22,22)*unit),false,color)
+		sbts_text_left("SCORE",111*unit,23,15,unit,color)
+		sbts_text(game.format_score(shown) if game.has_method("format_score") else str(shown),381*unit,38,32,unit,color)
 	var presentation=game.ssrg_presentation
 	if presentation==null or not presentation.active or presentation.skd_hud==null:return
 	var skd=presentation.skd_hud
@@ -470,15 +489,37 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 	# The rave level in the font, right-aligned 13 units from the right edge, after its round icon.
 	var level=clampi(int(skd.level),0,5)
 	var label_color=Color(1,1,1,alpha*skd.text_alpha())
-	var name:String=SBTS_LEVEL_NAMES[level]
-	var text_left=sbts_text(name,right-13*unit,23,15,unit,label_color)
-	draw_texture_rect(SBTS_ICON_ENERGY if level<2 else SBTS_ICON_RAVE,Rect2(Vector2(text_left-30*unit,19*unit),Vector2(22,22)*unit),false,label_color)
+	if sprites:
+		# PLEDIS: the level's upright Fever_T sprite (228x42) at 4..232 from the right, 8 from the top.
+		var text_key="Fever_T_Energy" if level<2 else "Fever_T_Fever_%d" % (level-1)
+		if artwork.has(text_key):draw_texture_rect(artwork[text_key],Rect2(Vector2(right-232*unit,8*unit),Vector2(228,42)*unit),false,label_color)
+	else:
+		var name:String=SBTS_LEVEL_NAMES[level]
+		var text_left=sbts_text(name,right-13*unit,23,15,unit,label_color)
+		draw_texture_rect(SBTS_ICON_ENERGY if level<2 else SBTS_ICON_RAVE,Rect2(Vector2(text_left-30*unit,19*unit),Vector2(22,22)*unit),false,label_color)
 	# Ravebonus (the screenshot): "RAVE BONUS X4" 14 units tall from 139 down, and "+715,582" in cyan, 23
 	# tall from 167 down, both right-aligned 25 units from the right edge.
 	if skd.rave_visible():
 		var root:Array=skd.rave_root()
 		var fade=Color(1,1,1,alpha*float(root[2]))
-		sbts_text("RAVE BONUS X%d" % clampi(int(skd.rave_level)-1,1,4),right-25*unit,139,14,unit,fade)
+		var multiplier=clampi(int(skd.rave_level)-1,1,4)
+		if sprites:
+			# PLEDIS (its gameplay recording): a plain dark see-through box, 305 wide, from 97 to 180 down, running on
+			# past the right edge; on it its "RAVE BONUS" and xN sprites (from 108) and its cyan bonus digits at .8
+			# scale (with + and commas, from 137), right-aligned 12 units from the right edge.
+			draw_rect(Rect2(Vector2(right-305*unit,97*unit),Vector2(345,83)*unit),Color(0,0,0,.42*fade.a))
+			if SOURCE.RAVE_MULTIPLIERS.has(multiplier):draw_texture_rect(SOURCE.RAVE_MULTIPLIERS[multiplier],Rect2(Vector2(right-44*unit,112*unit),Vector2(32,22)*unit),false,fade)
+			draw_texture_rect(artwork.ui_rave_T,Rect2(Vector2(right-182*unit,108*unit),Vector2(134,30)*unit),false,fade)
+			var text="+"+game.format_score(maxi(0,int(skd.rave_value)))
+			var x=right-12*unit
+			for i in range(text.length()-1,-1,-1):
+				var c=text[i]
+				var key="ui_rave_T_plus" if c=="+" else ("ui_rave_T_com" if c=="," else "ui_rave_T_"+c)
+				var dims=Vector2(10,18) if c=="," else Vector2(21,26)
+				x-=dims.x*unit
+				if artwork.has(key):draw_texture_rect(artwork[key],Rect2(Vector2(x,(137+26-dims.y)*unit),dims*unit),false,fade)
+			return
+		sbts_text("RAVE BONUS X%d" % multiplier,right-25*unit,139,14,unit,fade)
 		var bonus=str(maxi(0,int(skd.rave_value)))
 		var grouped=""
 		for i in bonus.length():
