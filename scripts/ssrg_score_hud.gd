@@ -17,9 +17,9 @@ func _ready() -> void:
 func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
 	# The SBTS skin's HUD and judgement art, in place only while an SBTS song is on screen.
-	# A skin with its own art (SBTS, PLEDIS) has its sprites in place only while its song is on screen.
-	# Loop skin spreads a change over a few frames (behind its dim); otherwise all at once.
-	SsrgGameArt.use_skin(game.ssrg_skin() if visible and game.own_art_skin() else "",game.skin_swap_budget())
+	# A skin with its own HUD art (SBTS, PLEDIS, and Old's PLEDIS-style HUD) has its sprites in place only while its
+	# song is on screen. Loop skin spreads a change over a few frames (behind its dim); otherwise all at once.
+	SsrgGameArt.use_skin(game.hud_skin() if visible else "",game.skin_swap_budget())
 	if visible:
 		follow_lost_life(_delta);queue_redraw()
 		if tail_layer:tail_layer.queue_redraw()
@@ -436,17 +436,32 @@ func sbts_text(text:String,right:float,top:float,cap_height:float,unit:float,col
 func sbts_text_left(text:String,left:float,top:float,cap_height:float,unit:float,color:Color) -> void:
 	var px=maxi(6,roundi(cap_height*unit/.735))
 	draw_string(sbts_number_font(),Vector2(left,(top+cap_height)*unit),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+# The old UI's slanted (italic) words: a sprite drawn leaning right, its bottom edge in place.
+const OLD_SLANT=.22
+const OLD_BONUS_CYAN=Color("5fe1ff")
+const OLD_BONUS_SCALE=1.3
+const OLD_RAVE_ICON_WIDTH=33.0  # ui_rave_T's lightning icon, left of "RAVE BONUS" (of 164)
+func italic_texture(texture:Texture2D,rect:Rect2,color:Color,region:Rect2=Rect2()) -> void:
+	var lean=OLD_SLANT*rect.size.y
+	draw_set_transform_matrix(Transform2D(Vector2(1,0),Vector2(-OLD_SLANT,1),Vector2(rect.position.x-lean*.5,rect.end.y)))
+	var local=Rect2(Vector2(0,-rect.size.y),rect.size)
+	if region.has_area():draw_texture_rect_region(texture,local,region,color)
+	else:draw_texture_rect(texture,local,false,color)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 # The pause button: the 80x85 UI_pause sprite centred at (36,45) from the top-left corner (SBTS hud/Anchor/pause).
 func sbts_pause_rect(unit:float) -> Rect2:
 	return Rect2(Vector2(36-40,45-42.5)*unit,Vector2(80,85)*unit)
 # The newer SuperStar HUD (SBTS's screenshot, PLEDIS 1.11's score_back / combo_fever_back scene): SBTS writes
-# its words and numbers in its font; PLEDIS has upright sprites for them, drawn here in the same places.
+# its words and numbers in its font; PLEDIS has upright sprites for them, drawn here in the same places. The Old skin
+# (STAYC) wears PLEDIS's.
 func newer_hud() -> bool:
-	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui()) and not game.synk_mode()
+	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui() or game.old_ssrg_ui()) and not game.synk_mode()
 func draw_sbts_hud(unit:float,alpha:float) -> void:
 	var color=Color(1,1,1,alpha)
 	var right=size.x
-	var sprites:bool=game.pledis_ssrg_ui()
+	var sprites:bool=game.pledis_ssrg_ui() or game.old_ssrg_ui()
+	# The old UI (its gameplay screenshot) slants its rave words and writes the bonus in cyan, without a box.
+	var old_look:bool=game.old_ssrg_ui()
 	# score_back (-110,317) scale (-452,85): x 6..458 from the left, 3..88 from the top, mirrored; its twin
 	# combo_fever_back (563,317) 452x85 on the right. PLEDIS (its gameplay recording) keeps the pause button in its
 	# own box and starts the score panel after it: x 83..454, 7..81 from the top.
@@ -493,7 +508,9 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 	if sprites:
 		# PLEDIS: the level's upright Fever_T sprite (228x42) at 4..232 from the right, 8 from the top.
 		var text_key="Fever_T_Energy" if level<2 else "Fever_T_Fever_%d" % (level-1)
-		if artwork.has(text_key):draw_texture_rect(artwork[text_key],Rect2(Vector2(right-232*unit,8*unit),Vector2(228,42)*unit),false,label_color)
+		if artwork.has(text_key):
+			if old_look:italic_texture(artwork[text_key],Rect2(Vector2(right-232*unit,8*unit),Vector2(228,42)*unit),label_color)
+			else:draw_texture_rect(artwork[text_key],Rect2(Vector2(right-232*unit,8*unit),Vector2(228,42)*unit),false,label_color)
 	else:
 		var name:String=SBTS_LEVEL_NAMES[level]
 		var text_left=sbts_text(name,right-13*unit,23,15,unit,label_color)
@@ -504,6 +521,23 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 		var root:Array=skd.rave_root()
 		var fade=Color(1,1,1,alpha*float(root[2]))
 		var multiplier=clampi(int(skd.rave_level)-1,1,4)
+		if old_look:
+			# The old UI: "RAVE BONUS" (ui_rave_T without its icon) slanted in cyan and the larger slanted white xN after
+			# it, 104-138 down; under them the cyan bonus digits at 1.3x, right-aligned 12 units from the right edge.
+			if SOURCE.RAVE_MULTIPLIERS.has(multiplier):italic_texture(SOURCE.RAVE_MULTIPLIERS[multiplier],Rect2(Vector2(right-50*unit,104*unit),Vector2(40,30)*unit),fade)
+			var words:Texture2D=artwork.ui_rave_T
+			var cut=OLD_RAVE_ICON_WIDTH*words.get_width()/164.0
+			var words_size=Vector2((words.get_width()-cut)/words.get_width()*134.0,30)*unit
+			italic_texture(words,Rect2(Vector2(right-58*unit-words_size.x,108*unit),words_size),Color(OLD_BONUS_CYAN,fade.a),Rect2(cut,0,words.get_width()-cut,words.get_height()))
+			var bonus="+"+game.format_score(maxi(0,int(skd.rave_value)))
+			var at=right-12*unit
+			for i in range(bonus.length()-1,-1,-1):
+				var c=bonus[i]
+				var key="ui_rave_T_plus" if c=="+" else ("ui_rave_T_com" if c=="," else "ui_rave_T_"+c)
+				var dims=(Vector2(10,18) if c=="," else Vector2(21,26))*OLD_BONUS_SCALE
+				at-=dims.x*unit
+				if artwork.has(key):draw_texture_rect(artwork[key],Rect2(Vector2(at,(140+26*OLD_BONUS_SCALE-dims.y)*unit),dims*unit),false,fade)
+			return
 		if sprites:
 			# PLEDIS (its gameplay recording): a plain dark see-through box, 305 wide, from 97 to 180 down, running on
 			# past the right edge; on it its "RAVE BONUS" and xN sprites (from 108) and its cyan bonus digits at .8

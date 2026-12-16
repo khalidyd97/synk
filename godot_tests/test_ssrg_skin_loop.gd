@@ -27,7 +27,7 @@ func run() -> void:
 	while game.field.world.prebuilding:game.field.world.step_prebuild()
 	game.mode="play";game.countdown=0;game.start_go_pending=false
 	check(game.loop_active() and game.ssrg_look()=="sbts" and game.ssrg_skin()=="sbts","Every song starts on SBTS")
-	check(SsrgGameArt.prepared.has("sbts") and SsrgGameArt.prepared.has("pledis"),"SBTS and PLEDIS art is made ready as the song loads")
+	check(SsrgGameArt.prepared.has("sbts") and SsrgGameArt.prepared.has("pledis") and SsrgGameArt.prepared.has("old"),"SBTS, PLEDIS and Old HUD art is made ready as the song loads")
 	var cached=SsrgGameArt.under_cache.size()
 	check(cached>=SsrgGameArt.prepared.pledis.size(),"What their sprites cover is kept from the song's start")
 	for i in 5:await process_frame
@@ -51,7 +51,7 @@ func run() -> void:
 		if game.loop_tween and game.loop_tween.is_running():await game.loop_tween.finished
 		order.append(game.ssrg_look())
 		check(game.ssrg_skin()==game.ssrg_look(),"The stage and notes follow (%s)" % game.ssrg_look())
-		check(not SsrgGameArt.swapping() and SsrgGameArt.skin==(game.ssrg_look() if game.ssrg_look() in ["sbts","pledis"] else ""),"The HUD's sprites finish changing (%s)" % game.ssrg_look())
+		check(not SsrgGameArt.swapping() and SsrgGameArt.skin==game.hud_skin(),"The HUD's sprites finish changing (%s)" % game.ssrg_look())
 	check(order==["sbts","pledis","old","","sbts"],"Every skin in turn, round again: %s" % str(order))
 	check(spread>=2,"A change of sprites is spread over a few frames (%d)" % spread)
 	check(SsrgGameArt.under_cache.size()==cached,"No change reads sprites back from the GPU")

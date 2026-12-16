@@ -207,6 +207,11 @@ func pledis_ssrg_ui() -> bool:
 # A skin that draws only its own game's art and ignores the colour theme (SBTS, PLEDIS).
 func own_art_skin() -> bool:
 	return sbts_ssrg_ui() or pledis_ssrg_ui()
+# The skin whose sprites the HUD wears (SsrgGameArt.use_skin): SBTS's and PLEDIS's own, and Old's PLEDIS-style top
+# HUD; "" for SKD's.
+func hud_skin() -> String:
+	if own_art_skin(): return ssrg_skin()
+	return "old" if old_ssrg_ui() else ""
 # The SBTS skin's judgment bar and touch beams follow the rave: press_board_1-5 / press line_1-5 for
 # Energy and Fever (states 0 and 1), then each rave tier up to Ultra (state 5, the rainbow bar).
 func sbts_rave_index() -> int:
@@ -253,9 +258,9 @@ func skin_swap_budget() -> int:
 func begin_skin_loop() -> void:
 	loop_next=-1.0; loop_index=0
 	if ssrg_look_setting()!="loop": return
-	# The SBTS and PLEDIS art, and what it covers, made ready while the song loads (art once per session, the
+	# The SBTS, PLEDIS and Old HUD art, and what it covers, made ready while the song loads (art once per session, the
 	# covered pixels once per game), so no change mid-song decodes art or reads the GPU back.
-	for look in ["sbts","pledis"]: SsrgGameArt.prepare_skin(look); SsrgGameArt.prepare_under(look)
+	for look in ["sbts","pledis","old"]: SsrgGameArt.prepare_skin(look); SsrgGameArt.prepare_under(look)
 func step_skin_loop() -> void:
 	if mode!="play" or finishing or not loop_active(): return
 	if loop_next<0.0: loop_next=maxf(song_time,0.0)+LOOP_SECONDS; return

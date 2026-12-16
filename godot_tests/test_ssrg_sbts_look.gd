@@ -73,6 +73,20 @@ func run() -> void:
 	SsrgGameArt.use_skin("")
 	game.change_ssrg_look("old")
 	check(game.old_ssrg_ui() and not game.sbts_ssrg_ui() and bool(game.prefs.get_value("highway","old_ssrg_ui",false)),"Old look replaces SBTS")
+	# Old's top HUD is PLEDIS's (score panel, rave gauge and bonus, pause); its notes, track and lights stay STAYC's.
+	var score_hud=game.ui.find_child("SSRGScoreHud",true,false)
+	check(game.hud_skin()=="old" and score_hud!=null and score_hud.newer_hud(),"Old draws the PLEDIS-style top HUD")
+	# The old UI's score panel is near black (its screenshot): Old's copy of PLEDIS's is darkened, its edge kept.
+	var panel_path="res://assets/ssrg/imported/hud/UI_max_combo.png"
+	var old_panel:Image=SsrgGameArt.prepare_skin("old")[panel_path];var pledis_panel:Image=SsrgGameArt.prepare_skin("pledis")[panel_path]
+	var middle=Vector2i(old_panel.get_width()/2,old_panel.get_height()/2)
+	check(old_panel.get_pixelv(middle).get_luminance()<pledis_panel.get_pixelv(middle).get_luminance()*.5,"Old's score panel is darker than PLEDIS's")
+	SsrgGameArt.use_skin("old")
+	for rel in ["hud/UI_score_0.png","hud/text_score.png","hud/UI_max_combo.png","presentation/Fever_G_BG.png","presentation/Fever_T_Energy.png","presentation/ui_rave_T.png","presentation/UI_pause.png"]:
+		check(SsrgGameArt.skin_textures.has("res://assets/ssrg/imported/"+rel),"Old's HUD wears PLEDIS's "+rel)
+	for rel in ["note_animation/na1.png","rail_original.png","guide_original.png","hud/combo/super_0.png","presentation/Fever_bg_1.png","presentation/card_beam.png"]:
+		check(not SsrgGameArt.skin_textures.has("res://assets/ssrg/imported/"+rel),"Old keeps its own "+rel)
+	SsrgGameArt.use_skin("")
 	game.change_old_ssrg_ui(false)
 	check(game.ssrg_look()=="" and game.ssrg_skin()=="","Turning the old look off returns to SKD")
 	stage.configure(world)

@@ -115,6 +115,33 @@ const SBTS = preload("res://scripts/ssrg_sbts_art.gd")
 # The PLEDIS skin: SuperStar PLEDIS's same-named version of every SKD sprite (tools/make_pledis_art.py).
 const PLEDIS = preload("res://scripts/ssrg_pledis_art.gd")
 const SKIN_ART = {"sbts": SBTS, "pledis": PLEDIS}
+# The Old skin (the STAYC UI) has no HUD art of its own here, so its top HUD wears PLEDIS's: the score panel and
+# digits (hud/, not the combo numbers), the rave gauge and its label (Fever_G_ / Fever_T_), the rave bonus
+# (ui_rave_), the pause button and max combo. Its notes, track and lights stay STAYC's.
+const OLD_HUD_NAMES = ["Fever_G_", "Fever_T_", "ui_rave_", "UI_pause", "UI_max"]
+static var old_hud_art: Dictionary = {}
+# The old UI's score panel and pause box are near black with a thin light edge (its gameplay screenshot), where
+# PLEDIS's are see-through maroon: their fill is darkened, their white edge and pause bars kept.
+const OLD_DARK_PANELS = ["hud/UI_max_combo.png", "presentation/UI_pause.png"]
+const OLD_PANEL_DARKNESS = .3
+static func darken_fill(image: Image) -> void:
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel = image.get_pixel(x, y)
+			if pixel.a <= 0.0 or minf(pixel.r, minf(pixel.g, pixel.b)) > .75: continue
+			image.set_pixel(x, y, Color(pixel.r*OLD_PANEL_DARKNESS, pixel.g*OLD_PANEL_DARKNESS, pixel.b*OLD_PANEL_DARKNESS, pixel.a))
+## A skin's art list (BUILT_IN, FOLDER, ART), or null for a skin with none.
+static func skin_art(name: String) -> Variant:
+	if SKIN_ART.has(name): return SKIN_ART[name]
+	if name != "old": return null
+	if old_hud_art.is_empty():
+		var art: Array = []
+		for rel in PLEDIS.ART:
+			var file = str(rel).get_file()
+			if (rel.begins_with("hud/") and not rel.begins_with("hud/combo/")) or (rel.begins_with("presentation/") and OLD_HUD_NAMES.any(func(prefix): return file.begins_with(prefix))):
+				art.append(rel)
+		old_hud_art = {"BUILT_IN": PLEDIS.BUILT_IN, "FOLDER": PLEDIS.FOLDER, "ART": art}
+	return old_hud_art
 static var skin: String = ""
 static var skin_textures: Dictionary = {}   # res:// path -> the texture shown under the skin
 static var skin_under: Dictionary = {}      # res:// path -> its pixels before the skin (pack or built-in)
@@ -123,8 +150,8 @@ static var skin_under: Dictionary = {}      # res:// path -> its pixels before t
 # name -> {res:// path: Image}. Shuffle switches skins mid-song, so a switch must only hand ready images over.
 static var prepared: Dictionary = {}
 static func prepare_skin(name: String) -> Dictionary:
-	if prepared.has(name) or not SKIN_ART.has(name): return prepared.get(name,{})
-	var list = SKIN_ART[name]; var ready: Dictionary = {}
+	if prepared.has(name) or skin_art(name) == null: return prepared.get(name,{})
+	var list = skin_art(name); var ready: Dictionary = {}
 	for rel in list.ART:
 		var path = list.BUILT_IN + rel
 		if not ResourceLoader.exists(path) or not ResourceLoader.exists(list.FOLDER + rel): continue
@@ -138,6 +165,7 @@ static func prepare_skin(name: String) -> Dictionary:
 		image.convert(Image.FORMAT_RGBA8)
 		var size = Vector2i(texture.get_width(),texture.get_height())
 		if image.get_size() != size: image.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
+		if name == "old" and rel in OLD_DARK_PANELS: darken_fill(image)
 		var under = texture.get_image()
 		if under != null and under.has_mipmaps(): image.generate_mipmaps()
 		ready[path] = image
@@ -165,7 +193,7 @@ static func swapping() -> bool: return not swap_queue.is_empty()
 ## Puts a skin's sprites in place ("" puts the plain art back). With a budget, at most that many sprites change
 ## per call (the HUD calls this every frame), so a change mid-song is spread over a few frames.
 static func use_skin(name: String, budget: int = -1) -> void:
-	if not SKIN_ART.has(name): name = ""
+	if skin_art(name) == null: name = ""
 	if name != skin:
 		for path in skin_textures:
 			restoring[path] = skin_under[path]; swap_queue.append([path, skin_under[path], false])
