@@ -120,10 +120,10 @@ const POST_COUNTDOWN_FLASH_TIME = .9
 var post_countdown_flash = 0.0
 var audio_handoff = 0.0   # seconds after the music starts in which notes ease onto its clock
 # Imported SSRG songs run on SKD's clock (step_skd_clock): one steady frame clock for notes and touches.
-var skd_drift_frames = 0
+var skd_drift_time = 0.0
 var skd_clock_usec = 0   # when song_time last advanced, to time a touch that lands between frames
 const SKD_DRIFT_LIMIT = .05   # SKD UpdateAudioSync: |audio - game| >= 0.05 s...
-const SKD_DRIFT_FRAMES = 21   # ...on 21 checks in a row before the music is moved
+const SKD_DRIFT_SECONDS = .35   # ...for 21 checks in a row at SKD's 60 fps before the music is moved
 var resume_countdown = 0.0
 # A song starts with no 3-2-1: the first frame after the stage entrance starts it (resume keeps its 3-2-1).
 var start_go_pending = false
@@ -1730,20 +1730,21 @@ func change_bluetooth_latency(value: float) -> void:
 # SKD (IngameView.UpdateGame / UpdateAudioSync 0x1445190): the sequencer, advanced by frame time, is
 # the one clock that moves the notes and judges the touches, so a note moves at a constant speed and
 # a touch that looks on time is on time. The music follows it: only when it has been 0.05 s or more
-# off for 21 frames in a row is the music moved onto the clock. Imported SSRG songs play this way.
+# off for 0.35 s in a row (21 frames at SKD's 60 fps; SYNK runs at the screen's rate) is the music
+# moved onto the clock. Imported SSRG songs play this way.
 func step_skd_clock(heard: float, delta: float) -> void:
 	skd_clock_usec=Time.get_ticks_usec()
 	if not visual_clock_ready:
 		# Music just started or resumed: hold the notes until it is heard, then run from there.
 		if heard<song_time-.001:visual_song_time=song_time;return
-		song_time=heard;visual_clock_ready=true;skd_drift_frames=0
+		song_time=heard;visual_clock_ready=true;skd_drift_time=0.0
 		return
 	song_time+=maxf(0,delta)*maxf(0,audio.pitch_scale)
-	if not audio.playing or audio.stream_paused:skd_drift_frames=0;return
+	if not audio.playing or audio.stream_paused:skd_drift_time=0.0;return
 	var error=heard-song_time
-	skd_drift_frames=skd_drift_frames+1 if absf(error)>=SKD_DRIFT_LIMIT else 0
-	if skd_drift_frames>=SKD_DRIFT_FRAMES:
-		skd_drift_frames=0
+	skd_drift_time=skd_drift_time+maxf(0,delta) if absf(error)>=SKD_DRIFT_LIMIT else 0.0
+	if skd_drift_time>=SKD_DRIFT_SECONDS-.001:
+		skd_drift_time=0.0
 		audio.seek(maxf(0,audio.get_playback_position()-error))
 
 # The game clock at this moment: a touch that arrives between frames is timed past the last step.
@@ -2125,8 +2126,10 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	post_countdown_flash=0.0; start_go_pending=ssrg_imported_run()
 	# SKD's shipped judgement config for imported songs; SYNK charts keep the earlier SSRG windows.
 	SsrgRules.use_skd_config(ssrg_imported_run())
-	# SKD runs its gameplay at a fixed 60 fps, and Back pauses a song instead of leaving the app.
-	if ssrg_imported_run(): Engine.max_fps=60; get_tree().set_quit_on_go_back(false)
+	# Back pauses a song instead of leaving the app. SKD paces 60 fps through the display; Godot's
+	# max_fps is a sleep timer that drifts against a 120 Hz screen (uneven frames, late taps), so
+	# imported songs keep the screen's own rate, like SYNK charts.
+	if ssrg_imported_run(): get_tree().set_quit_on_go_back(false)
 	update_section_volume()
 	# A restart only replays the stage entrance; coming from a menu shows the loading card first.
 	# flow-13: SKD's retry reloads the whole IngameLoading scene, so an imported song shows its loading view again.
