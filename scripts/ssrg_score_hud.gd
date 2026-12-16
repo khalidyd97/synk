@@ -18,7 +18,8 @@ func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
 	# The SBTS skin's HUD and judgement art, in place only while an SBTS song is on screen.
 	# A skin with its own art (SBTS, PLEDIS) has its sprites in place only while its song is on screen.
-	SsrgGameArt.use_skin(game.ssrg_skin() if visible and game.own_art_skin() else "")
+	# Loop skin spreads a change over a few frames (behind its dim); otherwise all at once.
+	SsrgGameArt.use_skin(game.ssrg_skin() if visible and game.own_art_skin() else "",game.skin_swap_budget())
 	if visible:
 		follow_lost_life(_delta);queue_redraw()
 		if tail_layer:tail_layer.queue_redraw()

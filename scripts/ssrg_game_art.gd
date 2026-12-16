@@ -143,26 +143,56 @@ static func prepare_skin(name: String) -> Dictionary:
 		ready[path] = image
 	prepared[name] = ready
 	return ready
-static func use_skin(name: String) -> void:
-	if name == skin: return
-	clear_skin()
-	if not SKIN_ART.has(name): return
-	skin = name
-	var ready = prepare_skin(name)
-	for path in ready:
+# The pixels each skinned sprite shows without the skin (the game pack's or built-in art), read back from the GPU once
+# per game ("<current>|<path>") and kept: a readback stalls a phone, so a skin change mid-song must not do one.
+static var under_cache: Dictionary = {}
+# Pending sprite changes of a skin change, done a few a frame when a budget is given: [path, Image, applies skin].
+static var swap_queue: Array = []
+# Sprites whose restore is still queued: path -> the pixels they go back to.
+static var restoring: Dictionary = {}
+static func under_image(texture: Texture2D, path: String) -> Image:
+	if restoring.has(path): return restoring[path]
+	if skin_textures.has(path): return skin_under[path]
+	var key = current + "|" + path
+	if not under_cache.has(key): under_cache[key] = texture.get_image()
+	return under_cache[key]
+# Reads back (once per game) what every sprite of a skin covers, so a later change needs no readback.
+static func prepare_under(name: String) -> void:
+	for path in prepare_skin(name):
 		var texture = load(path) as Texture2D
+		if texture: under_image(texture, path)
+static func swapping() -> bool: return not swap_queue.is_empty()
+## Puts a skin's sprites in place ("" puts the plain art back). With a budget, at most that many sprites change
+## per call (the HUD calls this every frame), so a change mid-song is spread over a few frames.
+static func use_skin(name: String, budget: int = -1) -> void:
+	if not SKIN_ART.has(name): name = ""
+	if name != skin:
+		for path in skin_textures:
+			restoring[path] = skin_under[path]; swap_queue.append([path, skin_under[path], false])
+		skin_textures.clear(); skin_under.clear()
+		# A skin change before the last one finished: its sprites not yet in place need nothing undone.
+		swap_queue = swap_queue.filter(func(job): return not job[2])
+		skin = name
+		if skin != "":
+			var ready = prepare_skin(skin)
+			for path in ready: swap_queue.append([path, ready[path], true])
+	var done = 0
+	while not swap_queue.is_empty() and (budget < 0 or done < budget):
+		var job: Array = swap_queue.pop_front(); done += 1
+		var texture = load(job[0]) as Texture2D
 		if texture == null: continue
-		var under = texture.get_image()
+		if not job[2]:
+			restoring.erase(job[0])
+			RenderingServer.texture_replace(texture.get_rid(), RenderingServer.texture_2d_create(job[1]))
+			continue
+		var under = under_image(texture, job[0])
 		if under == null: continue
-		var image: Image = ready[path]
+		var image: Image = job[1]
 		if under.has_mipmaps() and not image.has_mipmaps(): image.generate_mipmaps()
-		skin_textures[path] = texture; skin_under[path] = under
-		RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(image))
+		skin_textures[job[0]] = texture; skin_under[job[0]] = under
+		RenderingServer.texture_replace(texture.get_rid(), RenderingServer.texture_2d_create(image))
 static func clear_skin() -> void:
-	for path in skin_textures:
-		var texture: Texture2D = skin_textures[path]
-		if is_instance_valid(texture): RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(skin_under[path]))
-	skin_textures.clear(); skin_under.clear(); skin = ""
+	use_skin("")
 
 # Built-in art everywhere again.
 static func restore() -> void:

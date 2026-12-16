@@ -1,6 +1,6 @@
 extends SceneTree
-# Stills of Shuffle skin in one run: before a change, at the dim, and after
-# (recordings/ssrg_compare/shuffle_before.png, shuffle_dim.png, shuffle_after.png). Preferences are restored.
+# Stills of Loop skin in one run: SBTS before a change, at the dim, and PLEDIS after
+# (recordings/ssrg_compare/loop_before.png, loop_dim.png, loop_after.png). Preferences are restored.
 func _initialize() -> void: run.call_deferred()
 func shot(name:String) -> void:
 	await RenderingServer.frame_post_draw
@@ -16,17 +16,16 @@ func run() -> void:
 	var notes=[]
 	for i in 80: notes.append(SynkChart.note(2.0+i*.25,[0,4,8,12][i%4]))
 	game.ssrg_playable_run=true;game.ssrg_lane_count=4;game.highway_style="ssrg"
-	game.change_ssrg_look("shuffle")
+	game.change_ssrg_look("loop")
 	game.start_game(notes,true)
-	game.shuffle_look="sbts";game.apply_shuffle_look("sbts")
 	var start=Time.get_ticks_msec()
 	while game.song_time<4.0 and Time.get_ticks_msec()-start<20000: await process_frame
-	await shot("shuffle_before")
-	game.shuffle_to("pledis")
+	await shot("loop_before")
+	game.loop_to(1)
 	for i in 5: await process_frame
-	await shot("shuffle_dim")
+	await shot("loop_dim")
 	for i in 30: await process_frame
-	await shot("shuffle_after")
+	await shot("loop_after")
 	var f=FileAccess.open(prefs_path,FileAccess.WRITE);f.store_buffer(saved);f.close()
-	print("captured shuffle")
+	print("captured loop")
 	quit(0)

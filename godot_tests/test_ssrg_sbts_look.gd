@@ -18,7 +18,7 @@ func run() -> void:
 	var world=game.field.world
 	world.refresh_highway_look()
 	check(game.ssrg_look()=="sbts" and game.sbts_ssrg_ui() and not game.old_ssrg_ui(),"SBTS look is chosen on its own")
-	check(game.SSRG_LOOKS.map(func(l):return game.SSRG_LOOK_NAMES[l])==["SBTS","PLEDIS","Old","Current","Shuffle"],"Four skins and Shuffle: SBTS, PLEDIS, Old, Current, Shuffle")
+	check(game.SSRG_LOOKS.map(func(l):return game.SSRG_LOOK_NAMES[l])==["SBTS","PLEDIS","Old","Current","Loop"],"Four skins and Loop: SBTS, PLEDIS, Old, Current, Loop")
 	check(game.ssrg_skin()=="sbts" and game.note_skin()=="sbts","SBTS look sets the note skin")
 	check(world.SsrgNotes.artwork(false,true,0.0,"sbts").resource_path.contains("ssrg/sbts/tap"),"SBTS taps use the blue gem")
 	check(world.SsrgNotes.artwork(true,true,0.0,"sbts").resource_path.contains("ssrg/sbts/hold"),"SBTS hold heads use the gold gem")

@@ -16,7 +16,6 @@ var game:Control
 var progress:=0.0
 var backdrop:TextureRect
 var shade:ColorRect
-var emblem:TextureRect
 var pads:Array=[]
 var top:ColorRect
 var album:TextureRect
@@ -33,9 +32,7 @@ func _ready() -> void:
 	backdrop=TextureRect.new();add_child(backdrop);backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	shade=ColorRect.new();add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.color=Color(0,0,0,.35)
-	# SKD's loading art is its own logo over a soft background; an imported song shows its group emblem.
-	emblem=TextureRect.new();add_child(emblem);emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;emblem.modulate=Color(1,1,1,.85)
+	# SKD shows its own logo here; SYNK shows just the song's gameplay picture, blurred (no group emblem over it).
 	for side in 2:
 		var pad=ColorRect.new();add_child(pad);pad.color=PADDING_BLACK;pads.append(pad)
 	top=ColorRect.new();add_child(top);top.color=Color.WHITE
@@ -54,15 +51,13 @@ func caption(color:Color,parent:Control=null) -> Label:
 	node.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;node.clip_text=true;node.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return node
 
-## Fills the view for the song about to play (called by stage_intro.begin for an imported run).
-func setup(title:String,artist:String,lane_count:int,cover:Texture2D,background:Texture2D,group_emblem:Texture2D) -> void:
+## Fills the view for the song about to play (called by stage_intro.begin for an imported run): the song's gameplay
+## picture (its background, else its cover) blurred behind the top bar. group_emblem is no longer shown.
+func setup(title:String,artist:String,lane_count:int,cover:Texture2D,background:Texture2D,_group_emblem:Texture2D=null) -> void:
 	music_name.text=title;group_name.text=artist
 	difficulty.text=str(DIFFICULTY_NAMES.get(lane_count,"Lv %d" % lane_count))
 	album.texture=cover
 	backdrop.texture=preload("res://scripts/gaussian_blur.gd").of(background,48,4.0) if background else null
-	emblem.texture=group_emblem
-	if group_emblem and game and game.ssrg_playables:
-		emblem.material=game.ssrg_playables.white_mark()
 	progress=0.0;layout()
 
 func unit() -> float:return size.y/640.0
@@ -79,8 +74,6 @@ func layout() -> void:
 	if game and game.has_method("safe_rect_for"):safe=game.safe_rect_for(self)
 	# PaddingBG Left/Right: translucent black outside the safe area.
 	place(pads[0],Rect2(0,0,safe.position.x,size.y));place(pads[1],Rect2(safe.end.x,0,size.x-safe.end.x,size.y))
-	# Where SKD's logo background sits: centred a little below the screen middle (p9/p10).
-	place(emblem,box(0,-45,600,400))
 	var bar=box(0,220,1002,100);place(top,bar)
 	place(album,Rect2(bar.position+Vector2(501-450-38.5,50-38.5)*u,Vector2(77,77)*u))
 	place(music_name,Rect2(bar.position+Vector2(110,50-18-20.5)*u,Vector2(720,41)*u));font(music_name,28)

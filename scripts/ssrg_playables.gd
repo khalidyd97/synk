@@ -134,7 +134,6 @@ var right_side: Control
 var shadow_layer: Control
 var detail: Control
 var touch_lock: Control
-var black_fade: ColorRect
 var options_panel: Control
 var start_sweep: TextureRect
 var start_sweep_clip: Control
@@ -470,8 +469,6 @@ func _ready() -> void:
 	image_picker.file_selected.connect(func(path): set_cover(path) if image_target=="cover" else set_background(path))
 	move_child(safe_content,get_child_count()-1)
 	# enter-leave-1: Start fades the screen to black over 0.5 s before the run opens.
-	black_fade = ColorRect.new(); add_child(black_fade); black_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	black_fade.color = Color(0,0,0,0); black_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; black_fade.visible = false
 	# Toast for short messages (SKD's ShowToastMessage), above both pages.
 	status_label = Label.new(); safe_content.add_child(status_label); status_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -504,7 +501,6 @@ var return_game = ""
 
 func open() -> void:
 	pending = {}; delete_armed = 0; launch_at = -1.0
-	black_fade.visible = false; black_fade.color.a = 0.0
 	visible = true
 	logout_button.visible = game.app_login != null and game.app_login.required()
 	if return_game.is_empty(): show_games()
@@ -2241,7 +2237,7 @@ func open_ssrg_settings() -> void:
 		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
 	var look_rows: Array = [["SYNK look","Flat song list and results. Off shows each game's own art.","toggle",flat(),func(on): set_flat(on)],["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
 	if game.highway_style == "ssrg":
-		look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Shuffle (changes during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
+		look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
 	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
 	if game.app_login != null and game.app_login.required():
 		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])
@@ -2565,9 +2561,9 @@ func play(id: String, variant: String, automated: bool) -> void:
 		preview_fade = preview_player.create_tween()
 		preview_fade.tween_property(preview_player,"volume_db",-60.0,.7).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		preview_fade.tween_callback(preview_player.stop)
-	black_fade.visible = true; black_fade.color.a = 0.0; move_child(black_fade,get_child_count()-1)
-	var fade = black_fade.create_tween(); fade.tween_property(black_fade,"color:a",1.0,.5)
-	launch_at = .5
+	# No fade to black (SKD's enter-leave-1): the run opens as soon as the song is loaded, straight into its
+	# loading screen. The touch lock still stops a second tap.
+	launch_at = -1.0
 	lock_touch(.5)
 	if game.select_song(index): pass
 
@@ -2632,9 +2628,9 @@ func _process(delta: float) -> void:
 	if not visible or pending.is_empty() or game.loading_song_index > 0: return
 	launch_at = -1.0
 	if str(game.song.id) == str(pending.id): launch()
-	else: pending = {}; black_fade.visible = false; status_label.text = "Could not load this song."
+	else: pending = {}; status_label.text = "Could not load this song."
 
-# SSRG skin: SuperStar BTS's gem notes, PLEDIS, the old STAYC UI, the current SKD art or Shuffle, in turn.
+# SSRG skin: SuperStar BTS's gem notes, PLEDIS, the old STAYC UI, the current SKD art or Loop, in turn.
 func cycle_ssrg_look() -> void:
 	SkdAudio.play(self,"select")
 	var looks: Array = game.SSRG_LOOKS
@@ -2644,7 +2640,7 @@ func launch() -> void:
 	var run = pending; pending = {}
 	game.features.choose_level(str(run.variant))
 	var notes: Array = game.baseline_notes()
-	if notes.is_empty(): status_label.text = "This chart could not be loaded."; black_fade.visible = false; return
+	if notes.is_empty(): status_label.text = "This chart could not be loaded."; return
 	notes=notes.duplicate(true)
 	for note in notes:
 		if note.kind=="slide": note.ssrg_path=true
@@ -2652,7 +2648,6 @@ func launch() -> void:
 	preview_delay = -1.0
 	running = run
 	visible = false
-	black_fade.visible = false
 	# SSRG visuals belong only to imported SSRG playables. Keep the user's normal
 	# highway preference and restore it automatically when the run ends.
 	game.ssrg_playable_previous_style=game.highway_style

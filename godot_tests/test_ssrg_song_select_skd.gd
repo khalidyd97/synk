@@ -179,9 +179,9 @@ func run() -> void:
 	audio.played.clear()
 	browser.preview_player.play()
 	browser.play(browser.selected_id,browser.selected_variant,false)
-	check(clips()==["select"] and browser.black_fade.visible and not browser.pending.is_empty(),"Start plays SELECT and fades to black first")
+	check(clips()==["select"] and not browser.pending.is_empty() and browser.launch_at<0.0,"Start plays SELECT and opens the run once the song is loaded (no fade to black)")
 	check(browser.visible and game.mode=="menu","The run does not open before the fade ends")
-	browser.pending={};browser.launch_at=-1.0;browser.black_fade.visible=false;browser.lock_until=0
+	browser.pending={};browser.launch_at=-1.0;browser.lock_until=0
 
 	# input-3 / sound-3: back plays CANCEL and returns to the Games page.
 	audio.played.clear();browser.back()
