@@ -479,7 +479,8 @@ func _ready() -> void:
 	var toast = StyleBoxFlat.new(); toast.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.88)); toast.set_corner_radius_all(6)
 	toast.content_margin_left = 18; toast.content_margin_right = 18; toast.content_margin_top = 8; toast.content_margin_bottom = 8
 	status_label.add_theme_stylebox_override("normal",toast); status_label.add_theme_font_size_override("font_size",17)
-	status_label.modulate.a = 0.0
+	status_label.modulate.a = 0.0; status_label.visible = false
+	status_label.set_meta("interface_life_decoration",true)  # its own fade; screen entrances leave it alone
 	preview_player = AudioStreamPlayer.new(); add_child(preview_player); preview_player.volume_db = preview_db()
 	# preview-4: SKD's preview loops (BgmPlayer.Play(..., loop=true)): start again from the same point.
 	preview_player.finished.connect(func():
@@ -2583,6 +2584,9 @@ func _process(delta: float) -> void:
 		status_time -= delta
 		status_label.modulate.a = clampf(status_time/.3,0.0,1.0)
 	else: status_label.modulate.a = 0.0
+	# Hidden, not only clear, between messages: a screen's entrance fades its children's opacity in, and an
+	# empty toast would show as a dark bar while it does.
+	status_label.visible = status_time > 0.0 and not status_shown.is_empty()
 	if preview_delay >= 0:
 		preview_delay -= delta
 		if preview_delay < 0: start_preview()

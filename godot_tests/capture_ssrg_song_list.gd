@@ -19,9 +19,14 @@ func run() -> void:
 		game.library.songs.append({"id":"capture_song_%d" % i,"title":titles[i],"artist":"ARTIST","album":"ALBUM","ssrg":[4,7,13],"ssrg_game":"SSPLEDIS","length":120.0,"file":"capture.ogg","added":float(i),"ssrg_charts":[{"keys":4,"variant":"lv4","notes":300,"density":2.0},{"keys":7,"variant":"lv7","notes":500,"density":3.0},{"keys":13,"variant":"lv13","notes":800,"density":5.0}]})
 	var browser=game.ssrg_playables
 	game.set_mode("menu");game.open_ssrg_playables()
-	for i in 40: await process_frame
+	for i in 90: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://recordings/ssrg_compare/songlist_games.png")
+	browser.games_page.open_flat_dialog()
+	for i in 10: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://recordings/ssrg_compare/songlist_add_game.png")
+	browser.games_page.close_flat_dialog()
 	browser.open_game("SSPLEDIS")
 	for i in 90: await process_frame
 	await RenderingServer.frame_post_draw

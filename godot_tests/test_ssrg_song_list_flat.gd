@@ -28,6 +28,12 @@ func run() -> void:
 		game.library.songs.append({"id":"flat_fixture_%d" % i,"title":"Flat %d" % i,"artist":"A","album":"B","ssrg":[4,7,13],"ssrg_game":"FLATTEST","length":168.0,"file":"x.ogg","added":float(i),"ssrg_charts":charts})
 	var browser=game.ssrg_playables
 	game.set_mode("menu");game.open_ssrg_playables()
+	# The Games screen's entrance fades its pieces in; the empty message toast is not one of them (no dark bar).
+	var toast_seen=false
+	for i in 30:
+		await process_frame
+		if browser.status_label.is_visible_in_tree() and browser.status_label.modulate.a>0.0:toast_seen=true
+	check(not toast_seen,"No empty message toast shows while the Games screen comes in")
 	browser.open_game("FLATTEST")
 	for i in 60:await process_frame
 	check(browser.flat(),"The flat look is the default")
