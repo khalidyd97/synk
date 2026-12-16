@@ -222,7 +222,9 @@ func update_ssrg_warp() -> void:
 	bend=bend_state()
 	RenderingServer.global_shader_parameter_set("ssrg_bend",bend)
 	road_flare=FLARE if curved_road_on() else 0.0
+	road_flare_far=FLARE_FAR
 	RenderingServer.global_shader_parameter_set("ssrg_flare",road_flare)
+	RenderingServer.global_shader_parameter_set("ssrg_flare_far",road_flare_far)
 	road_spread=horizon_spread()
 	RenderingServer.global_shader_parameter_set("ssrg_spread",road_spread)
 	var shift=bend_at(1.0)
@@ -247,6 +249,7 @@ var bend = Vector4(0,0,1,1)
 const FLARE = 1.85
 const FLARE_FAR = .068
 var road_flare = 0.0
+var road_flare_far = FLARE_FAR
 func curved_road_on() -> bool:
 	return game != null and game.curved_road and game.uses_skd_stage() and not game.old_ssrg_ui() \
 		and not game.uses_skd_recorder_surface() and uses_projected_highway() and not even_view()
@@ -264,8 +267,8 @@ func horizon_spread() -> float:
 func width_at(q: float) -> float:
 	var spread=1.0+road_spread
 	if road_flare<=0.0: return q*spread
-	if q>=1.0: return (1.0+(q-1.0)*(1.0-FLARE_FAR)*road_flare)*spread
-	return (FLARE_FAR+(1.0-FLARE_FAR)*pow(maxf(q,0.0),road_flare))*spread
+	if q>=1.0: return (1.0+(q-1.0)*(1.0-road_flare_far)*road_flare)*spread
+	return (road_flare_far+(1.0-road_flare_far)*pow(maxf(q,0.0),road_flare))*spread
 func bend_state() -> Vector4:
 	if game == null or not game.road_bends or not game.uses_skd_stage() or game.mode not in ["play","paused"] or not uses_projected_highway() or even_view():
 		return Vector4(0,0,1,1)
@@ -635,12 +638,15 @@ func build_track() -> void:
 # A player's custom color, or null to follow the style and song palette.
 func custom_color(key: String) -> Variant:
 	if game!=null and game.uses_recorder_colors(): return null
+	# The SBTS skin is drawn as SBTS draws it: no colour theme or picked rail / bar colour.
+	if game!=null and game.sbts_ssrg_ui(): return null
 	var role="rail" if key=="rail_color" else "band"
 	if game!=null and game.highway_colors=="theme" and game.gameplay_colors.has(role): return element_color(role,Color.WHITE)
 	var value = str(game.get(key)) if game != null and game.get(key) != null else ""
 	return Color.from_string(value,Color.BLACK) if value != "" else null
 
 func element_color(key: String,fallback: Color) -> Color:
+	if game!=null and game.sbts_ssrg_ui(): return fallback
 	# A hit colour picked on the Hit effects page wins over theme and adaptive colours.
 	if key in ["hits","sparks"] and game!=null and str(game.get("hit_color"))!="" and not game.uses_recorder_colors():
 		return Color.from_string(str(game.hit_color),fallback)
@@ -1412,6 +1418,8 @@ func synk_note_wall(art_height: float = 116.0, art_disc_width: float = 212.0) ->
 	return SYNK_NOTE_WALL_PX[clampi(game.note_thickness,0,3)]*art_disc_width/212.0/art_height
 
 func ssrg_cap_artwork(palette: int, tail: bool, phase: float, skin: String) -> Texture2D:
+	# The SBTS skin's slide heads are its purple ns gems; holds keep the gold nb gem.
+	if skin=="sbts" and palette==3 and not tail: return SsrgNotes.sbts_set("slide")[SsrgNotes.frame_index(phase)]
 	return SsrgNotes.artwork(palette in [1,3],not tail,phase,skin)
 
 func make_source_long_glow(parent: Node3D, position_value: Vector3, size: float) -> void:

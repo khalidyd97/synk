@@ -48,6 +48,7 @@ static func apply(game_id: String) -> void:
 	if not id.is_empty() and unified_ready(): id = CATALOG.normalize(UNIFIED_ID)
 	if id == current: return
 	restore()
+	requested = game_id
 	if id.is_empty(): return
 	if id == CATALOG.normalize(UNIFIED_ID):
 		apply_gold()
@@ -107,8 +108,43 @@ static func font(built_in_name: String) -> Font:
 	if not fonts.has(path): fonts[path] = load(path)
 	return fonts[path]
 
+# The SBTS skin (SSRG skin "sbts"): SuperStar BTS's judgement words, combo and score digits, rave gauge and
+# labels, swapped over whatever the game pack shows for as long as an SBTS song is played (main.gd), then
+# put back. Its art and list come from tools/make_sbts_art.py (scripts/ssrg_sbts_art.gd).
+const SBTS = preload("res://scripts/ssrg_sbts_art.gd")
+static var skin: String = ""
+static var skin_textures: Dictionary = {}   # res:// path -> the texture shown under the skin
+static var skin_under: Dictionary = {}      # res:// path -> its pixels before the skin (pack or built-in)
+static func use_skin(name: String) -> void:
+	if name == skin: return
+	clear_skin()
+	if name != "sbts": return
+	skin = name
+	for rel in SBTS.ART:
+		var path = SBTS.BUILT_IN + rel
+		if not ResourceLoader.exists(path) or not ResourceLoader.exists(SBTS.FOLDER + rel): continue
+		var texture = load(path) as Texture2D
+		var art = load(SBTS.FOLDER + rel) as Texture2D
+		if texture == null or art == null: continue
+		var under = texture.get_image()
+		var image = art.get_image()
+		if under == null or image == null or image.is_empty(): continue
+		if image.is_compressed(): image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		var size = Vector2i(texture.get_width(),texture.get_height())
+		if image.get_size() != size: image.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
+		if under.has_mipmaps(): image.generate_mipmaps()
+		skin_textures[path] = texture; skin_under[path] = under
+		RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(image))
+static func clear_skin() -> void:
+	for path in skin_textures:
+		var texture: Texture2D = skin_textures[path]
+		if is_instance_valid(texture): RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(skin_under[path]))
+	skin_textures.clear(); skin_under.clear(); skin = ""
+
 # Built-in art everywhere again.
 static func restore() -> void:
+	clear_skin()
 	for path in held:
 		var texture: Texture2D = held[path]
 		if is_instance_valid(texture) and originals.has(path):

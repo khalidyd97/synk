@@ -1,0 +1,115 @@
+{
+ "test_ambient_motion": "hang",
+ "test_beat_grid": "hang",
+ "test_chart_audit": "hang",
+ "test_chart_library_reference": "hang",
+ "test_chart_settings": "hang",
+ "test_concept_highways": "hang",
+ "test_core": "hang",
+ "test_creator_tools": "hang",
+ "test_custom_effects": "hang",
+ "test_editor_clipboard": "hang",
+ "test_editor_range": "hang",
+ "test_floating_text_input": "hang",
+ "test_game": "hang",
+ "test_gameplay_colors": "hang",
+ "test_gameplay_start_lead": "hang",
+ "test_highway_backdrop_glow": "hang",
+ "test_hit_styles": "hang",
+ "test_lane_pads_recording_hold": "hang",
+ "test_lobby_carousel": [
+  "ERROR: Autoplay toggle applies to the gradient Play button"
+ ],
+ "test_menu_button_motion": [
+  "ERROR: Press feedback eases away",
+  "ERROR: Visible menu buttons animate"
+ ],
+ "test_mode_lobby": "hang",
+ "test_mr_audio": "hang",
+ "test_music_recognition": "hang",
+ "test_music_recognition_fallback": "hang",
+ "test_note_sizing": "hang",
+ "test_practice_timing": "hang",
+ "test_prism_highway": "hang",
+ "test_rail_bounds_touch_hits": "hang",
+ "test_range_transform": [
+  "ERROR: Mirror transforms slide and directional flick"
+ ],
+ "test_recorder_restored": "hang",
+ "test_recorder_seek_overview": [
+  "ERROR: Resuming starts ahead of the chosen position"
+ ],
+ "test_recorder_slide_management": [
+  "ERROR: Recorder note faces draw above the slide trail",
+  "ERROR: Recorder slide heads and end caps use the calm recorder disc"
+ ],
+ "test_recorder_workflow": "hang",
+ "test_reference_results": "hang",
+ "test_screen_polish": "hang",
+ "test_settings_drilldown_trails": "hang",
+ "test_settings_redesign": "hang",
+ "test_shared_ssrg_gameplay": [
+  "ERROR: Dense hits do not evict preceding effects",
+  "ERROR: Leaving play keeps the Gold style"
+ ],
+ "test_skd_recorder_surface": [
+  "ERROR: The recorder's judgment band is a faint cream strip, not the play gold"
+ ],
+ "test_smooth_gameplay": [
+  "ERROR: Missed hold retires after its tail leaves the highway"
+ ],
+ "test_solid_circle_notes": "hang",
+ "test_song_browser": "hang",
+ "test_ssrg_album_card": "hang",
+ "test_ssrg_audited_connector_rules": "hang",
+ "test_ssrg_effect_timing_layers": "hang",
+ "test_ssrg_full_integration": [
+  "ERROR: Imported judgment bar takes SKD's no-card tier colour"
+ ],
+ "test_ssrg_game_art": [
+  "ERROR: The game's sprite replaces the built-in one (got (1.0, 0.8353, 0.9922, 1.0))"
+ ],
+ "test_ssrg_game_pack": [
+  "ERROR: A game without a pack shows the still"
+ ],
+ "test_ssrg_games": "hang",
+ "test_ssrg_import_scroll": [
+  "ERROR: A tap still selects a row (selected -1)",
+  "ERROR: The SSRG song shelf follows sideways drags"
+ ],
+ "test_ssrg_import_wizard": "hang",
+ "test_ssrg_presentation_systems": [
+  "ERROR: Regular play remains SYNK OG after every source transition"
+ ],
+ "test_ssrg_render_alignment": "hang",
+ "test_ssrg_score_hud": [
+  "ERROR: Regular SYNK OG play restores its score panel"
+ ],
+ "test_ssrg_song_select_bottom_inset": [
+  "ERROR: The bars reach the top and bottom edges"
+ ],
+ "test_ssrg_song_select_skd": [
+  "ERROR: Can't open file from path 'user://songs/skd_select_fixture.ogg'.",
+  "ERROR: Cannot open file 'user://songs/skd_select_fixture.ogg'.",
+  "ERROR: Lambda capture at index 0 was freed. Passed \"null\" instead.",
+  "ERROR: Start is plum ChakraPetch-Bold, title case"
+ ],
+ "test_ssrg_touch_feedback": "hang",
+ "test_ssrg_unified_ui": [
+  "ERROR: Unified UI on: the Start plate is gold for SSYG",
+  "ERROR: Unified UI on: the Start plate is gold for TESTGAME"
+ ],
+ "test_stage_rail_effects": "hang",
+ "test_sustain_end_caps": "hang",
+ "test_synk_long_visuals": [
+  "ERROR: SYNK slide shares warped edges at bends"
+ ],
+ "test_synk_projected_highway": "hang",
+ "test_text_slides": [
+  "ERROR: A selected hold shows its type, edit tools, Letter and Delete"
+ ],
+ "test_tools_scope": "hang",
+ "test_ui_motion": "hang",
+ "test_vertical_editor": "hang",
+ "test_workbench": "hang"
+}

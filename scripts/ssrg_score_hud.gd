@@ -16,6 +16,8 @@ func _ready() -> void:
 	visible=false
 func _process(_delta:float) -> void:
 	visible=game.uses_ssrg_gameplay() and game.mode in ["play","paused"]
+	# The SBTS skin's HUD and judgement art, in place only while an SBTS song is on screen.
+	SsrgGameArt.use_skin("sbts" if visible and game.sbts_ssrg_ui() else "")
 	if visible:
 		follow_lost_life(_delta);queue_redraw()
 		if tail_layer:tail_layer.queue_redraw()
@@ -44,9 +46,13 @@ func _draw() -> void:
 	var origin:Vector2=layout.origin
 	var alpha=float(game.score_panel.modulate.a)
 	var color=Color(1,1,1,alpha)
+	# The SBTS skin draws SBTS's own HUD layout instead of SKD's.
+	if game.sbts_ssrg_ui() and not game.synk_mode():
+		draw_sbts_hud(unit,alpha);return
+	var score_origin=origin
 	if not game.synk_mode():
 		draw_texture_rect(backing,Rect2(origin+Vector2(-362,-8)*unit,Vector2(850,158)*unit),false,color)
-		draw_texture_rect(caption,Rect2(origin+Vector2(68,62)*unit,Vector2(92,24)*unit),false,color)
+		draw_texture_rect(caption,Rect2(score_origin+Vector2(68,62)*unit,Vector2(92,24)*unit),false,color)
 	var presentation=game.ssrg_presentation
 	var active= presentation and presentation.active
 	# SYNK mode draws its own life bar, score and best with the game's font.
@@ -56,6 +62,7 @@ func _draw() -> void:
 		return
 	# Imported SSRG songs: SKD's own gauge, label, rave bonus and extras (skd_hud on the presentation).
 	var skd=uses_skd_hud()
+	var score_at=score_origin
 	var gauge_rect=gauge_rect_for(origin,unit)
 	var fraction=float(presentation.shown_gauge) if active else clampf(float(game.score_panel.shown_energy),0,1)
 	if game.synk_mode():draw_synk_life(presentation,active,origin,unit,alpha)
@@ -83,9 +90,10 @@ func _draw() -> void:
 	for i in value.length():
 		var right=SOURCE.SCORE_RIGHT_EDGES[i] if i<SOURCE.SCORE_RIGHT_EDGES.size() else 249.0-20*i-10*floori(i/3.0)
 		var texture=digits[int(value[value.length()-1-i])]
-		draw_texture_rect(texture,Rect2(origin+Vector2(right-30,84)*unit,Vector2(30,38)*unit),false,color)
-	if value.length()>3:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(origin+Vector2(169,105)*unit,Vector2(16,19)*unit),false,color)
-	if value.length()>6:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(origin+Vector2(99,105)*unit,Vector2(16,19)*unit),false,color)
+		draw_texture_rect(texture,Rect2(score_at+Vector2(right-30,84)*unit,Vector2(30,38)*unit),false,color)
+	if value.length()>3:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(score_at+Vector2(169,105)*unit,Vector2(16,19)*unit),false,color)
+	if value.length()>6:draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(score_at+Vector2(99,105)*unit,Vector2(16,19)*unit),false,color)
+	origin=score_at
 
 	color=Color(1,1,1,alpha)
 	if skd:draw_skd_extras(presentation,origin,unit,color)
@@ -206,6 +214,7 @@ func draw_synk_score(presentation:Node,active:bool,origin:Vector2,unit:float,alp
 func words(value:String,at:Vector2,font_size:int,tint:Color) -> void:
 	draw_string(ThemeDB.fallback_font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)
 func draw_source_extras(presentation:Node,origin:Vector2,unit:float,color:Color) -> void:
+	var rave_at=origin
 	var right=size.x-origin.x-200*unit
 	words("BEST  "+game.format_score(presentation.best_score),Vector2(right-80*unit,47*unit),maxi(12,roundi(17*unit)),color)
 	# Album art is shown by play_cover.gd; the old portrait card box is gone.
@@ -217,7 +226,7 @@ func draw_source_extras(presentation:Node,origin:Vector2,unit:float,color:Color)
 		words("COLLECTED  %d" % presentation.collected,Vector2(right-20*unit,320*unit),maxi(12,roundi(18*unit)),color)
 	var bonus=presentation.score_rules.current_pending_bonus()
 	if bonus>0:
-		draw_rave_bonus(bonus,int(presentation.state),origin,unit,color)
+		draw_rave_bonus(bonus,int(presentation.state),rave_at,unit,color)
 	if presentation.event_age<1.0:
 		var key="text_bomb" if presentation.event_kind==2 else ("text_item_lv_up" if presentation.event_kind in [3,4] else "")
 		if artwork.has(key):
@@ -301,12 +310,19 @@ func draw_skd_tails() -> void:
 	var skd=presentation.skd_hud
 	var layout=hud_layout();var unit:float=layout.unit;var origin:Vector2=layout.origin
 	var alpha=float(game.score_panel.modulate.a)
+	var sbts=game.sbts_ssrg_ui() and not game.synk_mode()
 	for index in int(skd.level)+1:
 		var value=skd.gauge_value(index)
 		if not skd.shown(index) or value<=0.0 or value>=1.0 or not artwork.has(SKD_TAIL_ART[index]):continue
 		var center=Vector2(86+282*value,54.5)
+		# The SBTS gauge (draw_sbts_hud): 382 wide from 394 units left of the right edge, centred 60 down.
+		if sbts:
+			var tip=Vector2(size.x-394*unit+382*unit*value,60*unit)
+			tail_layer.draw_texture_rect(artwork[SKD_TAIL_ART[index]],Rect2(tip-Vector2(43,109)*.5*unit,Vector2(43,109)*unit),false,Color(1,1,1,.5019608*alpha))
+			continue
 		tail_layer.draw_texture_rect(artwork[SKD_TAIL_ART[index]],Rect2(origin+(center-Vector2(43,109)*.5)*unit,Vector2(43,109)*unit),false,Color(1,1,1,.5019608*alpha))
 func draw_skd_extras(presentation:Node,origin:Vector2,unit:float,color:Color) -> void:
+	var rave_at=origin
 	var skd=presentation.skd_hud
 	# hud-17: no BEST readout. mission (568,-418): mission_back UI_max combo 550x64 TopRight at (-724,194),
 	# mission_text ui_mission 80x20 Left at (-554,236), mission_num ui_mission_N 14x20 TopRight at (-408,222).
@@ -326,8 +342,8 @@ func draw_skd_extras(presentation:Node,origin:Vector2,unit:float,color:Color) ->
 	if skd.rave_visible():
 		var root:Array=skd.rave_root();var number:Array=skd.rave_number()
 		var tint=Color(color,color.a*float(root[2]))
-		draw_rave_bonus(int(skd.rave_value),int(skd.rave_level),origin,unit,tint,Vector2(root[0].x,-root[0].y),float(root[1]),float(number[0]),float(number[1]),float(number[2]))
-	if skd.rave_complete_age>=0.0 and skd.rave_complete_age<=CURVES.RAVE_ADDED_SECONDS:draw_rave_added(skd,origin,unit,color)
+		draw_rave_bonus(int(skd.rave_value),int(skd.rave_level),rave_at,unit,tint,Vector2(root[0].x,-root[0].y),float(root[1]),float(number[0]),float(number[1]),float(number[2]))
+	if skd.rave_complete_age>=0.0 and skd.rave_complete_age<=CURVES.RAVE_ADDED_SECONDS:draw_rave_added(skd,rave_at,unit,color)
 	if presentation.event_age<1.0:
 		var key="text_bomb" if presentation.event_kind==2 else ("text_item_lv_up" if presentation.event_kind in [3,4] else "")
 		if artwork.has(key):
@@ -388,3 +404,84 @@ func draw_skd_collect(skd:RefCounted,origin:Vector2,unit:float,color:Color) -> v
 		draw_texture_rect(artwork["UI_max_"+text[text.length()-1-i]],Rect2(origin+(center-Vector2(10,13)*num_scale)*unit,Vector2(20,26)*num_scale*unit),false,num_tint)
 	var plus=Vector2(root_x+num_x+num_scale*(-31+leading-18),208-num_y)
 	draw_texture_rect(artwork.UI_max_plus,Rect2(origin+(plus-Vector2(13,13)*num_scale)*unit,Vector2(26,26)*num_scale*unit),false,num_tint)
+
+# --- The SBTS skin's HUD ------------------------------------------------------------------------------------
+# SBTS's IngameScene hud (positions in its 1136x640 UI, kept against the screen corners like its anchors) and its
+# gameplay screenshot: across the top two outlined slanted panels (UI_max combo, mirrored on the left). Left: the
+# pause button, a divider (UI_score_line), "SCORE" after its S icon and the score. Right: the rave level ("ULTRA
+# RAVE") after its icon over the 382x29 rave gauge, and under the panel "RAVE BONUS X4" with the bonus in cyan.
+# The newer SBTS in the screenshot writes all of these words and numbers in its font (NotoSansCJKsc-Regular,
+# assets/ssrg/sbts/font); the icons come from 1.9.6's italic label sprites.
+const SBTS_ICON_SCORE=preload("res://assets/ssrg/sbts/hud_native/icon_score.png")
+const SBTS_ICON_RAVE=preload("res://assets/ssrg/sbts/hud_native/icon_rave.png")
+const SBTS_ICON_ENERGY=preload("res://assets/ssrg/sbts/hud_native/icon_energy.png")
+const SBTS_LEVEL_NAMES=["ENERGY","ENERGY","RAVE","SUPER RAVE","HYPER RAVE","ULTRA RAVE"]
+const SBTS_DIVIDER=preload("res://assets/ssrg/sbts/hud_native/UI_score_line.png")
+const SBTS_FONT_PATH="res://assets/ssrg/sbts/font/sbts_numbers.otf"
+const SBTS_BONUS_CYAN=Color("7fe8ff")
+var sbts_font:Font
+func sbts_number_font() -> Font:
+	if sbts_font==null:sbts_font=load(SBTS_FONT_PATH) if ResourceLoader.exists(SBTS_FONT_PATH) else ThemeDB.fallback_font
+	return sbts_font
+# Right-aligned text whose capital letters / digits span cap_height units, with its top at top units.
+# Returns the text's left edge.
+func sbts_text(text:String,right:float,top:float,cap_height:float,unit:float,color:Color) -> float:
+	var font=sbts_number_font()
+	var px=maxi(6,roundi(cap_height*unit/.735))
+	var width=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	draw_string(font,Vector2(right-width,(top+cap_height)*unit),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+	return right-width
+func sbts_text_left(text:String,left:float,top:float,cap_height:float,unit:float,color:Color) -> void:
+	var px=maxi(6,roundi(cap_height*unit/.735))
+	draw_string(sbts_number_font(),Vector2(left,(top+cap_height)*unit),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+# The pause button: the 80x85 UI_pause sprite centred at (36,45) from the top-left corner (SBTS hud/Anchor/pause).
+func sbts_pause_rect(unit:float) -> Rect2:
+	return Rect2(Vector2(36-40,45-42.5)*unit,Vector2(80,85)*unit)
+func draw_sbts_hud(unit:float,alpha:float) -> void:
+	var color=Color(1,1,1,alpha)
+	var right=size.x
+	# score_back (-110,317) scale (-452,85): x 6..458 from the left, 3..88 from the top, mirrored; its twin
+	# combo_fever_back (563,317) 452x85 on the right.
+	draw_set_transform(Vector2(458*unit,0),0.0,Vector2(-1,1))
+	draw_texture_rect(backing,Rect2(Vector2(0,3)*unit,Vector2(452,85)*unit),false,color)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(backing,Rect2(Vector2(right-457*unit,3*unit),Vector2(452,85)*unit),false,color)
+	# score/line (-495,317) 2x72, score_text (-489,307) 100x32, score_num right edge at x -187, 38 tall from y 284.
+	draw_texture_rect(SBTS_DIVIDER,Rect2(Vector2(72,3)*unit,Vector2(2,72)*unit),false,color)
+	# "SCORE" in the font (15-unit capitals from 23 down) after its round S icon (22 units, from x 81).
+	draw_texture_rect(SBTS_ICON_SCORE,Rect2(Vector2(81,19)*unit,Vector2(22,22)*unit),false,color)
+	sbts_text_left("SCORE",111*unit,23,15,unit,color)
+	var shown=maxi(0,roundi(game.displayed_score))
+	sbts_text(game.format_score(shown) if game.has_method("format_score") else str(shown),381*unit,38,32,unit,color)
+	var presentation=game.ssrg_presentation
+	if presentation==null or not presentation.active or presentation.skd_hud==null:return
+	var skd=presentation.skd_hud
+	# fever_gauge: every fill 382x29 at x 12..394 from the right, centred 60 from the top; its label (228x42,
+	# the level's Fever_T sprite) at 4..232 from the right, 8 from the top.
+	var gauge_rect=Rect2(Vector2(right-394*unit,45.5*unit),Vector2(382,29)*unit)
+	draw_texture_rect(gauge,gauge_rect,false,color)
+	draw_texture_rect_region(artwork.get("Fever_G_Fever_5",gauge),Rect2(gauge_rect.position,Vector2(gauge_rect.size.x*clampf(float(skd.back.value),0,1),gauge_rect.size.y)),Rect2(0,0,382*clampf(float(skd.back.value),0,1),29),color)
+	for index in int(skd.level)+1:
+		if not skd.shown(index):continue
+		var value=clampf(skd.gauge_value(index),0,1)
+		if value<=0.0:continue
+		var art:Texture2D=skd_fill_art(index,skd.frame(index))
+		draw_texture_rect_region(art,Rect2(gauge_rect.position,Vector2(gauge_rect.size.x*value,gauge_rect.size.y)),Rect2(0,0,art.get_width()*value,art.get_height()),color)
+	# The rave level in the font, right-aligned 13 units from the right edge, after its round icon.
+	var level=clampi(int(skd.level),0,5)
+	var label_color=Color(1,1,1,alpha*skd.text_alpha())
+	var name:String=SBTS_LEVEL_NAMES[level]
+	var text_left=sbts_text(name,right-13*unit,23,15,unit,label_color)
+	draw_texture_rect(SBTS_ICON_ENERGY if level<2 else SBTS_ICON_RAVE,Rect2(Vector2(text_left-30*unit,19*unit),Vector2(22,22)*unit),false,label_color)
+	# Ravebonus (the screenshot): "RAVE BONUS X4" 14 units tall from 139 down, and "+715,582" in cyan, 23
+	# tall from 167 down, both right-aligned 25 units from the right edge.
+	if skd.rave_visible():
+		var root:Array=skd.rave_root()
+		var fade=Color(1,1,1,alpha*float(root[2]))
+		sbts_text("RAVE BONUS X%d" % clampi(int(skd.rave_level)-1,1,4),right-25*unit,139,14,unit,fade)
+		var bonus=str(maxi(0,int(skd.rave_value)))
+		var grouped=""
+		for i in bonus.length():
+			if i>0 and (bonus.length()-i)%3==0:grouped+=","
+			grouped+=bonus[i]
+		sbts_text("+"+grouped,right-25*unit,167,23,unit,Color(SBTS_BONUS_CYAN,alpha*float(root[2])))

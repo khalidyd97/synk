@@ -195,7 +195,23 @@ func uses_even_correct_view() -> bool:
 func uses_skd_stage() -> bool:
 	return uses_ssrg_gameplay() or uses_skd_recorder_surface()
 func old_ssrg_ui() -> bool:
-	return uses_ssrg_gameplay() and not synk_mode() and bool(prefs.get_value("highway","old_ssrg_ui",false))
+	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="old"
+# The SBTS look (SuperStar BTS): its gem notes and gold judgment bar on the SKD stage
+# (assets/ssrg/sbts, cut by tools/make_sbts_art.py). SBTS's hit flashes are SKD's own frames.
+func sbts_ssrg_ui() -> bool:
+	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="sbts"
+# The SBTS skin's judgment bar and touch beams follow the rave: press_board_1-5 / press line_1-5 for
+# Energy and Fever (states 0 and 1), then each rave tier up to Ultra (state 5, the rainbow bar).
+func sbts_rave_index() -> int:
+	var presentation=ssrg_presentation
+	var state:int=int(presentation.visual_state) if presentation and presentation.active else 1
+	return [1,1,2,3,4,5][clampi(state,0,5)]
+# The chosen SSRG skin: "sbts", "old" (the STAYC UI) or "" (Current, the SKD art). The old look keeps its own saved switch.
+const SSRG_LOOKS = ["sbts", "old", ""]
+const SSRG_LOOK_NAMES = {"sbts": "SBTS", "old": "Old", "": "Current"}
+func ssrg_look() -> String:
+	if bool(prefs.get_value("highway","old_ssrg_ui",false)): return "old"
+	return "sbts" if str(prefs.get_value("highway","ssrg_look",""))=="sbts" else ""
 # SYNK mode: the SSRG stage, projection, timing and rules, drawn with SYNK's own highway,
 # rails, judgment bar and notes (assets/synk_mode, made by tools/make_synk_mode_art.py).
 # The stage art (rails, judgment bar, lane markers): SYNK mode in play, and in the recorder
@@ -209,9 +225,9 @@ func synk_mode() -> bool:
 # hit flashes, lasers). The recorder's logic (its grid, channels and timing) is unchanged.
 func synk_art() -> bool:
 	return synk_mode() or uses_skd_recorder_surface()
-# Which artwork the SSRG stage draws: "synk", "old" (the 2014 UI) or "" (the stock SSRG art).
+# Which artwork the SSRG stage draws: "synk", "old" (the 2014 UI), "sbts" (SuperStar BTS) or "" (the stock SSRG art).
 func ssrg_skin() -> String:
-	return "synk" if synk_mode() else ("old" if old_ssrg_ui() else "")
+	return "synk" if synk_mode() else ("old" if old_ssrg_ui() else ("sbts" if sbts_ssrg_ui() else ""))
 # The note art itself: the recorder's "Realistic notes" wear SYNK mode's notes too when
 # SYNK mode is the chosen highway style.
 # The recorder's ghosts of the existing chart wear SYNK mode's notes too.
@@ -223,7 +239,10 @@ func change_unified_ui(on: bool) -> void:
 	SsrgGameArt.unified=on;SsrgGameArt.reapply()
 	if settings_panel:settings_panel.refresh()
 func change_old_ssrg_ui(on: bool) -> void:
-	prefs.set_value("highway","old_ssrg_ui",on);prefs.save("user://preferences.cfg")
+	change_ssrg_look("old" if on else "")
+func change_ssrg_look(look: String) -> void:
+	prefs.set_value("highway","old_ssrg_ui",look=="old");prefs.set_value("highway","ssrg_look",look)
+	prefs.save("user://preferences.cfg")
 	if field and field.world:
 		field.world.refresh_highway_look()
 		field.world.ssrg_animation_frame=-1

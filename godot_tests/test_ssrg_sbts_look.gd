@@ -1,0 +1,74 @@
+extends SceneTree
+# The SBTS look: SuperStar BTS gem notes, guide ring and gold judgment bar on the SKD stage.
+var failures=0
+func check(ok: bool,label: String) -> void:
+	if not ok: failures+=1; push_error(label)
+func _initialize() -> void: run.call_deferred()
+func run() -> void:
+	var game=load("res://scenes/main.tscn").instantiate(); root.add_child(game)
+	await process_frame; await process_frame
+	var saved_old=game.prefs.get_value("highway","old_ssrg_ui",false)
+	var saved_look=game.prefs.get_value("highway","ssrg_look","")
+	game.stage_intro_enabled=false
+	var notes=[SynkChart.note(3,4)]
+	var hold=SynkChart.note(4,0,"hold");hold.duration=.5;notes.append(hold)
+	game.ssrg_playable_run=true;game.ssrg_lane_count=13;game.highway_style="ssrg"
+	game.change_ssrg_look("sbts")
+	game.start_game(notes,true)
+	var world=game.field.world
+	world.refresh_highway_look()
+	check(game.ssrg_look()=="sbts" and game.sbts_ssrg_ui() and not game.old_ssrg_ui(),"SBTS look is chosen on its own")
+	check(game.SSRG_LOOKS.map(func(l):return game.SSRG_LOOK_NAMES[l])==["SBTS","Old","Current"],"Three skins: SBTS, Old and Current")
+	check(game.ssrg_skin()=="sbts" and game.note_skin()=="sbts","SBTS look sets the note skin")
+	check(world.SsrgNotes.artwork(false,true,0.0,"sbts").resource_path.contains("ssrg/sbts/tap"),"SBTS taps use the blue gem")
+	check(world.SsrgNotes.artwork(true,true,0.0,"sbts").resource_path.contains("ssrg/sbts/hold"),"SBTS hold heads use the gold gem")
+	check(world.SsrgNotes.artwork(true,false,0.0,"sbts").resource_path.contains("ssrg/sbts/tail"),"SBTS tails use the small gold gem")
+	var stage=world.ssrg_theme.original_stage
+	stage.configure(world)
+	check(world.ssrg_cap_artwork(3,false,0.0,"sbts").resource_path.contains("ssrg/sbts/slide"),"SBTS slide heads use the purple gem")
+	check(world.ssrg_cap_artwork(3,true,0.0,"sbts").resource_path.contains("ssrg/sbts/tail"),"SBTS slide ends use the small gold gem")
+	check(world.ssrg_cap_artwork(3,false,0.0,"").resource_path.contains("note_animation/nb"),"Current slides keep SKD's gold head")
+	var bar_art=func(): return str(stage.press.material_override.get_shader_parameter("artwork").resource_path)
+	var presentation=game.ssrg_presentation
+	presentation.active=true;presentation.visual_state=1;stage.configure(world)
+	check(bar_art.call().ends_with("ssrg/sbts/board1.png"),"SBTS Fever bar is press_board_1")
+	presentation.visual_state=5;stage.update_sbts_board(world)
+	check(bar_art.call().ends_with("ssrg/sbts/board5.png"),"SBTS Ultra Rave bar is the rainbow press_board_5")
+	world.ssrg_theme.update_sbts_beams(game)
+	var beam_mat=world.ssrg_finger_beam_material
+	check(beam_mat.get_shader_parameter("art_color") and str(beam_mat.get_shader_parameter("ssrg_beam_art").resource_path).ends_with("ssrg/sbts/beam5.png"),"SBTS Ultra Rave beams are the pink press line_5")
+	presentation.visual_state=3;stage.update_sbts_board(world);world.ssrg_theme.update_sbts_beams(game)
+	check(bar_art.call().ends_with("ssrg/sbts/board3.png") and str(beam_mat.get_shader_parameter("ssrg_beam_art").resource_path).ends_with("ssrg/sbts/beam3.png"),"SBTS bar and beams follow the rave level")
+	check(stage.press.material_override.get_shader_parameter("base_color")==stage.SBTS_BAR_COLOR,"SBTS bar is drawn untinted")
+	check(str(stage.guide_art.resource_path).ends_with("ssrg/sbts/guide.png"),"SBTS guide rings")
+	check(not stage.side_effs.any(func(line):return line.visible),"SBTS hides SKD's side lines")
+	check(str(stage.rails[0].material_override.get_shader_parameter("artwork").resource_path).ends_with("ssrg/sbts/rail_l.png") and str(stage.rails[1].material_override.get_shader_parameter("artwork").resource_path).ends_with("ssrg/sbts/rail_r.png"),"SBTS rails: blue-glow left, pink-glow right")
+	# Theme and picked colours are ignored under the SBTS skin.
+	check(world.custom_color("rail_color")==null and world.element_color("rail",Color.WHITE)==Color.WHITE,"SBTS ignores the colour theme")
+	# HUD art: swapped in while an SBTS song is on screen, put back after.
+	var word_tex:Texture2D=load("res://assets/ssrg/imported/Text_perpect.png")
+	var before:Color=word_tex.get_image().get_pixel(136,27)
+	SsrgGameArt.use_skin("sbts")
+	check(SsrgGameArt.skin=="sbts" and SsrgGameArt.skin_textures.size()>100,"SBTS HUD art is swapped in")
+	# Nothing in SBTS play is drawn with another skin's art: hit flashes, lasers, rave backgrounds, track glow,
+	# rail balls and gauge tails are SBTS's own too.
+	for rel in ["Effect_A_03.png","Effect_B_03.png","background/D-1.png","presentation/Fever_bg_2.png","presentation/card_beam.png","presentation/Main_side_light_EM.png","presentation/Fever_L_Fever_2.png"]:
+		check(SsrgGameArt.skin_textures.has("res://assets/ssrg/imported/"+rel),"SBTS draws its own "+rel)
+	SsrgGameArt.use_skin("")
+	check(SsrgGameArt.skin=="" and word_tex.get_image().get_pixel(136,27)==before,"SBTS HUD art is put back")
+	var hud=game.find_child("SSRGScoreHud",true,false)
+	if hud:
+		var layout=hud.hud_layout()
+		check(hud.sbts_pause_rect(layout.unit).position.x<layout.unit*0.0+1.0,"SBTS pause sits in the top-left corner")
+	game.change_ssrg_look("old")
+	check(game.old_ssrg_ui() and not game.sbts_ssrg_ui() and bool(game.prefs.get_value("highway","old_ssrg_ui",false)),"Old look replaces SBTS")
+	game.change_old_ssrg_ui(false)
+	check(game.ssrg_look()=="" and game.ssrg_skin()=="","Turning the old look off returns to SKD")
+	stage.configure(world)
+	check(str(stage.press.material_override.get_shader_parameter("artwork").resource_path).ends_with("judgment_Main_black_BG3.png"),"SKD bar returns")
+	world.ssrg_theme.update_sbts_beams(game)
+	check(not beam_mat.get_shader_parameter("art_color") and str(beam_mat.get_shader_parameter("ssrg_beam_art").resource_path).ends_with("beam_original.png"),"SKD beams return")
+	game.prefs.set_value("highway","old_ssrg_ui",saved_old);game.prefs.set_value("highway","ssrg_look",saved_look)
+	game.prefs.save("user://preferences.cfg")
+	print("SBTS look failures: ",failures)
+	quit(failures)

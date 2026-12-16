@@ -869,11 +869,25 @@ func _process(delta: float) -> void:
 		world.cover_material.set_shader_parameter("ssrg_fever_weights",Vector4(weights[0],weights[1],weights[2],weights[3]) if using_state and not synk else Vector4.ZERO)
 		world.cover_material.set_shader_parameter("ssrg_fever_dark",0.0 if synk else dark)
 		update_skd_backdrop(game,using_state and not synk)
-	if using_state:
+	if using_state and not game.sbts_ssrg_ui():
 		world.ssrg_finger_beam_material.set_shader_parameter("tint",world.element_color("beams",presentation.beam_color))
+	update_sbts_beams(game)
 	original_stage.update_hold_blink(world,delta,playing)
 	update_siren(delta,playing)
 	advance_hits(delta,hit_playing)
+
+# The SBTS skin's touch beams: press line_1-5, one per rave level like its judgment bar, drawn in their
+# own colours (a beam colour picked in Settings still tints them). Other skins keep SKD's tinted strip.
+const SKD_BEAM_ART=preload("res://assets/ssrg/imported/beam_original.png")
+var sbts_beam_shown=-1
+func update_sbts_beams(game: Control) -> void:
+	var index:int=game.sbts_rave_index() if game.sbts_ssrg_ui() else 0
+	var mat:ShaderMaterial=world.ssrg_finger_beam_material
+	if index>0: mat.set_shader_parameter("tint",world.element_color("beams",Color.WHITE))
+	if index==sbts_beam_shown: return
+	sbts_beam_shown=index
+	mat.set_shader_parameter("art_color",index>0)
+	mat.set_shader_parameter("ssrg_beam_art",load("res://assets/ssrg/sbts/beam%d.png" % index) if index>0 else SKD_BEAM_ART)
 
 # hud-5 / hud-15 (imported SSRG songs only). Each fever_N_bg layer runs its own fixed-time looping
 # alpha clip (fever_1..4_bg.anim, PlayAutomatically, WrapMode 2) instead of SYNK's beat-synced cosine, and

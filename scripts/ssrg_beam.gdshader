@@ -10,6 +10,8 @@ uniform float intensity = 1.0;
 uniform float release_alpha = 1.0;
 uniform float ssrg_beam_reach=9.90234375;
 uniform sampler2D ssrg_beam_art : filter_linear, repeat_disable;
+// The SBTS skin's beams (press line_1-5) carry their own colours and stars: drawn as they are.
+uniform bool art_color = false;
 // SYNK mode's beam: a lane glow. Amber light pools on the road at the judgment line under
 // the finger and fades away up the road and out to the sides, with no hard edge anywhere.
 uniform bool synk_glow = false;
@@ -40,6 +42,11 @@ void fragment() {
 	// Strong coloured lane light, matching the supplied SMTOWN gameplay.
 	// Keep alpha blending so the light remains coloured beneath bright notes.
 	ALPHA = 0.62 * reach * intensity * release_alpha;
+	if(art_color){
+		vec4 art=texture(ssrg_beam_art,UV);
+		ALBEDO = art.rgb*tint;
+		ALPHA = art.a * intensity * release_alpha;
+	}
 	if(synk_glow){
 		// Worked out from this point's real place on the road, not the quad's UV: the quad
 		// is two triangles squeezed into perspective, and UV would break along their seam.

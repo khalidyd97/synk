@@ -161,6 +161,9 @@ const SYNK_PAUSE=preload("res://assets/synk_mode/pause.png")
 func pause_icon_rect() -> Rect2:
 	if not is_instance_valid(score_hud):score_hud=game.ui.find_child("SSRGScoreHud",true,false)
 	var layout=score_hud.hud_layout()
+	if game.sbts_ssrg_ui() and not game.synk_mode():
+		var rect:Rect2=score_hud.sbts_pause_rect(layout.unit)
+		return Rect2(get_global_transform_with_canvas().affine_inverse()*(score_hud.get_global_transform_with_canvas()*rect.position),rect.size)
 	var origin=get_global_transform_with_canvas().affine_inverse()*(score_hud.get_global_transform_with_canvas()*layout.origin)
 	# Source pause183: centered80x85 sprite at(44,-63), sharing the score anchor.
 	return Rect2(origin+Vector2(4,20.5)*layout.unit,Vector2(80,85)*layout.unit)

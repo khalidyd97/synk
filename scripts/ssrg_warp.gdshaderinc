@@ -23,7 +23,9 @@ float ssrg_bend_at(float q){
 // Curved highway (test): above 0, how sharply the road flares out toward the player (the
 // power of its width curve); 0 keeps the straight road. Mirrored by width_at() in highway_3d.gd.
 global uniform float ssrg_flare;
-const float SSRG_FLARE_FAR = .068;   // the road's width at the far end, against its width at the line
+// The road's width at the far end, against its width at the line: .068 for the curved highway, about .29
+// for the SBTS skin's straight, wider road. Mirrored by road_flare_far in highway_3d.gd.
+global uniform float ssrg_flare_far;
 // Width scale of the road at canvas height q (0 far end, 1 judgment line). Lanes and notes
 // sit at x times this; sizes keep q.
 // Horizon floor: above 0, how much wider the road is (0.3 = 30%). The same factor all the way
@@ -32,8 +34,8 @@ global uniform float ssrg_spread;
 float ssrg_width(float q){
     float widen=1.0+ssrg_spread;
     if(ssrg_flare<=0.0) return q*widen;
-    if(q>=1.0) return (1.0+(q-1.0)*(1.0-SSRG_FLARE_FAR)*ssrg_flare)*widen;
-    return (SSRG_FLARE_FAR+(1.0-SSRG_FLARE_FAR)*pow(max(q,0.0),ssrg_flare))*widen;
+    if(q>=1.0) return (1.0+(q-1.0)*(1.0-ssrg_flare_far)*ssrg_flare)*widen;
+    return (ssrg_flare_far+(1.0-ssrg_flare_far)*pow(max(q,0.0),ssrg_flare))*widen;
 }
 float ssrg_progress(float z){ return max(1.0+z/ssrg_warp.w,0.0); }
 // Height on the canvas for a chart progress p.

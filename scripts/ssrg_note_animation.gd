@@ -73,14 +73,25 @@ static func art_note_set(design: String, kind: String) -> Array:
 		art_note_frames[key] = frames
 	return art_note_frames[key]
 
+# The SBTS look's gem notes (tools/make_sbts_art.py): tap1-6 blue (na), hold1-6 gold (nb), slide1-6
+# purple (ns) and tail1-6 small gold (nc), in SKD's own sprite slots (212x116, tails 132x72), loaded the first time they are drawn.
+static var sbts_frames := {}
+static func sbts_set(kind: String) -> Array:
+	if not sbts_frames.has(kind):
+		var frames: Array = []
+		for i in 6: frames.append(load("res://assets/ssrg/sbts/%s%d.png" % [kind, i + 1]))
+		sbts_frames[kind] = frames
+	return sbts_frames[kind]
+
 static func frame_index(beat01: float) -> int:
 	# Caller supplies the beat phase, shared by all visible notes.
 	return FRAME_ORDER[clampi(int(clampf(beat01, 0.0, 1.0) * BEAT_FRAME_MULTIPLIER), 0, 11)]
 
-# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "synk" for SYNK mode, "synk_<design>" for its art notes (Glass, Champagne).
+# skin: "" for the stock SSRG notes, "old" for the 2014 UI, "sbts" for SuperStar BTS's gems, "synk" for SYNK mode, "synk_<design>" for its art notes (Glass, Champagne).
 static func artwork(is_long: bool, is_long_start: bool, beat01: float, skin: String = "") -> Texture2D:
 	var frames = TAP_FRAMES if not is_long else (HOLD_HEAD_FRAMES if is_long_start else HOLD_TAIL_FRAMES)
 	if skin == "old": frames = OLD_TAP_FRAMES if not is_long else (OLD_HOLD_HEAD_FRAMES if is_long_start else OLD_HOLD_TAIL_FRAMES)
+	elif skin == "sbts": frames = sbts_set("tap" if not is_long else ("hold" if is_long_start else "tail"))
 	elif skin.begins_with("synk_"): frames = art_note_set(skin.substr(5), "tap" if not is_long else ("hold" if is_long_start else "tail"))
 	elif skin == "synk": frames = SYNK_TAP_FRAMES if not is_long else (SYNK_HOLD_HEAD_FRAMES if is_long_start else SYNK_HOLD_TAIL_FRAMES)
 	return frames[frame_index(beat01)]

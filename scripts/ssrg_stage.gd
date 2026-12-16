@@ -23,6 +23,34 @@ const HOLD_BLINK_TINT=Color(.5377358198165894,.5377358198165894,.537735819816589
 const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)  # SKD's grey (no longer used for the bar)
 # The judgment bar is gold in the old and the new SSRG UI alike (a bar colour chosen in Settings wins).
 const GOLD_BAR_COLOR=Color8(255,220,65,149)
+const SBTS_BAR_COLOR=Color(1,1,1,.9)
+const SBTS_FLOOR_OPACITY=.45
+const SBTS_GLOW_REST=.7
+const SBTS_RAILS=[preload("res://assets/ssrg/sbts/rail_l.png"),preload("res://assets/ssrg/sbts/rail_r.png")]
+const SBTS_GLOWS=[preload("res://assets/ssrg/sbts/glow_l.png"),preload("res://assets/ssrg/sbts/glow_r.png")]
+# The SBTS skin's judgment bar: press_board_1-5, one per rave level (game.sbts_rave_index), swapped
+# as the rave changes: blue-violet, blue, purple, gold and Ultra Rave's rainbow.
+var sbts_board_shown=0
+static func sbts_board(index: int) -> Texture2D:
+	return load("res://assets/ssrg/sbts/board%d.png" % clampi(index,1,5))
+# SBTS's side light pulses on the beat like SKD's side lines (side_l_eff, alpha_beat_pingpong_smooth), from a
+# steady glow up to full strength.
+func update_sbts_glow(world: Node3D) -> void:
+	if sbts_glows.is_empty() or not sbts_glows[0].visible: return
+	var game=world.game
+	var beats=(world.render_time()-game.chart_offset())*game.chart_bpm()/60.0
+	var flash=SOURCE_CURVES.side_beat_alpha(fposmod(beats,1.0)) if game.mode in ["play","paused"] else 0.0
+	for index in sbts_glows.size():
+		var mat:ShaderMaterial=sbts_glows[index].material_override
+		mat.set_shader_parameter("intensity",SBTS_GLOW_REST+(1.0-SBTS_GLOW_REST)*flash)
+		mat.set_shader_parameter("rail_entrance",rails[index].material_override.get_shader_parameter("rail_entrance"))
+func update_sbts_board(world: Node3D) -> void:
+	if sbts_board_shown==0 or not world.game.sbts_ssrg_ui(): return
+	var index:int=world.game.sbts_rave_index()
+	if index==sbts_board_shown: return
+	sbts_board_shown=index
+	press.material_override.set_shader_parameter("artwork",sbts_board(index))
+	hold_blink.material_override.set_shader_parameter("artwork",sbts_board(index))
 const TIER_GLOW_COLOR=Color(.5188679,.5188679,.5188679,.03529412)
 const TIER_EFF_COLOR=HOLD_BLINK_TINT
 # hud-2: SideBallSprNames[0] = 'Main_side light_EM' (ingame_6_eff_sa_one, additive).
@@ -43,6 +71,7 @@ const SOURCE_CURVES=preload("res://scripts/ssrg_runtime_curves.gd")
 var judgment_scan: MeshInstance3D
 var rails: Array = []
 var rail_overlays: Array = []
+var sbts_glows: Array = []
 var old_rails: Array = []
 var old_rail_glows: Array = []
 var old_rail_dots: Array = []
@@ -101,6 +130,16 @@ func _init() -> void :
 		overlay.material_override.set_shader_parameter("rail_only",true)
 		overlay.visible=false
 		add_child(overlay); rail_overlays.append(overlay)
+		# The SBTS skin's side light, added over the rail (ssrg_rail_glow.gdshader), shown only in that skin.
+		var sbts_glow=rail.duplicate() as MeshInstance3D
+		sbts_glow.name="SbtsRailGlowLeft" if side<0 else "SbtsRailGlowRight"
+		sbts_glow.position.y=.1
+		var glow_mat=ShaderMaterial.new(); glow_mat.shader=preload("res://scripts/ssrg_rail_glow.gdshader")
+		glow_mat.render_priority=-6
+		glow_mat.set_shader_parameter("artwork",SBTS_GLOWS[0 if side<0 else 1])
+		glow_mat.set_shader_parameter("rail_side",float(side))
+		sbts_glow.material_override=glow_mat; sbts_glow.visible=false
+		add_child(sbts_glow); sbts_glows.append(sbts_glow)
 		var old_rail=make_old_rail(side,UNIT)
 		add_child(old_rail);old_rails.append(old_rail)
 		var old_glow=make_old_rail_glow(side,UNIT)
@@ -270,6 +309,8 @@ const BAND_TOP = .5 + 185.0/640.0
 const BAND_BOTTOM = .5 + 315.0/640.0
 func update(world: Node3D) -> void :
 	if not visible: return
+	update_sbts_board(world)
+	update_sbts_glow(world)
 	if skd_tier_stage(world)!=tier_stage_applied: configure(world)
 	update_entrance(world)
 	update_side(world)
@@ -554,6 +595,7 @@ const SYNK_RAILS={"beam":preload("res://assets/synk_mode/rail.png"),"kerb":prelo
 func configure(world: Node3D) -> void :
 	var stock_road = true
 	var old_ui=world.game.old_ssrg_ui()
+	var sbts=world.game.sbts_ssrg_ui() and not world.game.synk_stage()
 	var synk=world.game.synk_stage()
 	# SYNK mode's Horizon floor has no rails and no judgment bar: its floor draws the lanes and
 	# a straight line of light for the judgment line.
@@ -564,20 +606,33 @@ func configure(world: Node3D) -> void :
 	press_glow.visible = stock_road
 	var judgment_art:Texture2D=preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png")
 	if old_ui: judgment_art=preload("res://assets/ssrg/old_ui/track/Main_black BG3.png")
+	elif sbts: judgment_art=sbts_board(world.game.sbts_rave_index())
 	elif synk: judgment_art=preload("res://assets/synk_mode/judgment.png")
 	press.material_override.set_shader_parameter("artwork",judgment_art)
+	# The hold blink over the bar uses the bar's own shape: SBTS's board in the SBTS skin, SKD's otherwise.
+	hold_blink.material_override.set_shader_parameter("artwork",judgment_art if sbts else preload("res://assets/ssrg/imported/judgment_Main_black_BG3.png"))
+	sbts_board_shown=world.game.sbts_rave_index() if sbts else 0
 	# SYNK mode's bar keeps the same top edge but runs on below the screen, so its gradient
 	# never ends in view.
 	var bar_depth=SYNK_BAR_DEPTH if synk else 130.0
-	(press.mesh as PlaneMesh).size=Vector2(1156,bar_depth)*BAR_UNIT
-	press.position.z=(-49.0+bar_depth*.5)*BAR_UNIT
+	# SBTS's bar (bottom0-5): 1136x136 centred at (0,-255), so its top edge is at y -187, 2 below SKD's,
+	# where the SBTS rails' inner line comes out of it.
+	if sbts: bar_depth=136.0
+	(press.mesh as PlaneMesh).size=Vector2(1136.0 if sbts else 1156.0,bar_depth)*BAR_UNIT
+	press.position.x=0.0 if sbts else -5*BAR_UNIT
+	press.position.z=((-47.0 if sbts else -49.0)+bar_depth*.5)*BAR_UNIT
+	hold_blink.position=press.position+Vector3(0,.001,0)
 	var rail_art:Texture2D=SYNK_RAILS.get(world.game.synk_rail_design,SYNK_RAILS.kerb) if synk else preload("res://assets/ssrg/imported/rail_original.png")
+	# SBTS's rails, built from its own line sprites (tools/make_sbts_art.py): two thin white lines with a
+	# glow between them, blue on the left rail and pink on the right.
+	if sbts: rail_art=SBTS_RAILS[0]
 	entrance_shadow.material_override.set_shader_parameter("rail_art",rail_art)
 	# Horizon floor: no shade where the road comes out of the distance; the glass stays clear.
 	entrance_shadow.material_override.set_shader_parameter("strength",1.0)
 	entrance_shadow.visible=not old_ui and not horizon
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
+	elif sbts: guide=preload("res://assets/ssrg/sbts/guide.png")
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
 	guide_art=guide
 	for ring in receptors:ring.material_override.set_shader_parameter("artwork",guide);ring.set_meta("guide_art",guide)
@@ -596,9 +651,11 @@ func configure(world: Node3D) -> void :
 	var band = world.custom_color("band_color")
 	# The SSRG bar stays gold under a colour theme; only a bar colour picked by hand replaces it.
 	var picked_text = str(world.game.get("band_color")) if world.game.get("band_color") != null else ""
-	var picked_band = Color.from_string(picked_text,Color.BLACK) if picked_text != "" else null
+	var picked_band = Color.from_string(picked_text,Color.BLACK) if picked_text != "" and not sbts else null
 	var band_color:Color=Color(picked_band,.82) if picked_band != null else GOLD_BAR_COLOR
 	if synk: band_color=Color(band,.95) if band != null else Color(1,1,1,.95)
+	# The SBTS bar is gold art of its own, drawn untinted (a bar colour picked by hand still wins).
+	if sbts and picked_band == null: band_color=SBTS_BAR_COLOR
 	press.material_override.set_shader_parameter("base_color",band_color)
 	press_glow.material_override.set_shader_parameter("glow_color",Color(SYNK_GLOW,150.0/255.0) if synk and band == null else Color(band_color,150.0/255.0))
 	judgment_scan.material_override.set_shader_parameter("color",SYNK_SCAN if synk else Color8(255,220,65))
@@ -612,9 +669,10 @@ func configure(world: Node3D) -> void :
 		# The old UI keeps the new rails' black road (only that) so every rave's background stays behind it.
 		rail.visible = stock_road
 		rail.material_override.set_shader_parameter("floor_only", old_ui)
-		rail.material_override.set_shader_parameter("artwork", rail_art)
+		rail.material_override.set_shader_parameter("artwork", SBTS_RAILS[rails.find(rail)] if sbts else rail_art)
 		rail.material_override.set_shader_parameter("tint", rail_tint)
-		rail.material_override.set_shader_parameter("floor_opacity",clampf(float(world.game.highway_opacity),.3,1.6))
+		# SBTS's road is see-through: the song's photo shows through it (its gameplay screenshot).
+		rail.material_override.set_shader_parameter("floor_opacity",SBTS_FLOOR_OPACITY if sbts else clampf(float(world.game.highway_opacity),.3,1.6))
 		rail.material_override.set_shader_parameter("floor_tint",world.element_color("track",SYNK_FLOOR if synk else Color.BLACK))
 	# The recorder shows SYNK mode's stage just as play does: its colours, rails and glow.
 	for piece in rails+rail_overlays: piece.material_override.set_shader_parameter("calm",0.0)
@@ -637,8 +695,13 @@ func configure(world: Node3D) -> void :
 	var skd=skd_tier_stage(world)
 	tier_stage_applied=skd
 	for piece in track_glows+side_effs+side_balls:piece.visible=skd and stock_road
+	# The SBTS skin draws its own side light (Main_side_light, the sbts_glows over its rails), so SKD's side
+	# lines stay off.
+	if world.game.sbts_ssrg_ui():
+		for line in side_effs:line.visible=false
+	for glow in sbts_glows:glow.visible=sbts and stock_road
 	if skd:
-		press.material_override.set_shader_parameter("base_color",Color(picked_band,.82) if picked_band != null else GOLD_BAR_COLOR)
+		press.material_override.set_shader_parameter("base_color",Color(picked_band,.82) if picked_band != null else (SBTS_BAR_COLOR if sbts else GOLD_BAR_COLOR))
 		press_glow.visible=false
 		entrance_shadow.visible=false
 		for glow in track_glows:glow.material_override.set_shader_parameter("tint",TIER_GLOW_COLOR)
