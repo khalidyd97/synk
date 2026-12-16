@@ -1281,7 +1281,7 @@ func build_card(slot: Control, song: Dictionary) -> void:
 	info.draw.connect(func(): info.draw_texture_rect(skd("detail_button"),Rect2(info.size*.5-Vector2(27,28)*u,Vector2(54,57)*u),false))
 	info.pressed.connect(func():
 		if carousel_dragged or touch_locked(): return
-		SkdAudio.play(self,"select"); game.open_song_details(id))
+		SkdAudio.play(self,"select"); open_song_menu(id,info))
 	# layout-8: SKD's reflection sprite (219x36 at alpha 0.47) under the card; it scales with the card.
 	sprite(card,"card_reflection",Rect2(Vector2(-2.5*u,320.0*u),Vector2(219,36)*u),Color(1,1,1,.471))
 	rows[id] = {"row":card,"trash":null,"star":heart,"slot":slot,"stars":stars,"frame":frame,"detail":info,"count":count}
@@ -1333,7 +1333,7 @@ func build_flat_card(card: Button, slot: Control, song: Dictionary, width: float
 	info.draw.connect(func(): info.draw_texture_rect(flat_tex("preview_button"),Rect2(Vector2.ZERO,info.size),false,Color(.88,.88,.88) if info.button_pressed else Color.WHITE))
 	info.pressed.connect(func():
 		if carousel_dragged or touch_locked(): return
-		SkdAudio.play(self,"select"); game.open_song_details(id))
+		SkdAudio.play(self,"select"); open_song_menu(id,info))
 	rows[id] = {"row":card,"trash":null,"star":heart,"slot":slot,"stars":stars,"frame":frame,"detail":info,"count":count}
 	style_row(card,id == selected_id)
 
@@ -2341,6 +2341,29 @@ func toggle_auto_play() -> void:
 	game.prefs.set_value("ssrg","auto_play",not auto_play_on()); game.prefs.save("user://preferences.cfg")
 	refresh_detail()
 
+# SYNK's own song list (the lobby) shows SYNK songs; an imported SSRG song joins it once added here (its saved
+# "synk_list" flag; the lobby shows flagged songs too). Its charts are already SYNK charts, so it plays like any song.
+func in_synk_list(id: String) -> bool:
+	for song in game.library.songs:
+		if str(song.id) == id: return bool(song.get("synk_list",false))
+	return false
+func set_in_synk_list(id: String, on: bool) -> void:
+	for song in game.library.songs:
+		if str(song.id) != id: continue
+		if on: song["synk_list"] = true
+		else: song.erase("synk_list")
+		if game.library.atomic_write(game.library.root_path.path_join("songs/library.json"),game.library.songs) != OK:
+			status_label.text = "Could not save the song list."; return
+		status_label.text = ("Added %s to SYNK's song list." if on else "Removed %s from SYNK's song list.") % str(song.get("title",""))
+		if game.lobby and game.lobby.has_method("refresh_tracks"): game.lobby.refresh_tracks()
+		return
+# The magnifier on the chosen card: add it to (or remove it from) SYNK's song list, then the song's options.
+func open_song_menu(id: String, anchor: Control) -> void:
+	var listed = in_synk_list(id)
+	var items: Array = [["Remove from SYNK song list" if listed else "Add to SYNK song list",func(): set_in_synk_list(id,not listed)]]
+	items.append_array(song_tools(id))
+	open_menu(anchor,items,true)
+
 # The song's options (from the ≡ menu). Delete keeps the menu open: its first tap arms it, the second deletes.
 func song_tools(id: String) -> Array:
 	var tools: Array = [["Song details",func(): game.open_song_details(id)],["Change cover",choose_cover],["Change background",choose_background]]
@@ -2364,6 +2387,9 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 	var row_height = 48.0*u; var width = maxf(240.0*u,anchor.size.x if anchor else 0.0)
 	var sheet = Panel.new(); menu_layer.add_child(sheet)
 	var plate = StyleBoxFlat.new(); plate.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.96)); plate.border_color = Color(1,1,1,.25); plate.set_border_width_all(1)
+	# The flat look: a surface panel (radius 16, 1.5 px edge) with Inter Tight rows and a coral highlight.
+	if flat():
+		plate.bg_color = Color(FLAT_SURFACE,.98); plate.border_color = Color(1,1,1,.12); plate.set_border_width_all(maxi(1,roundi(1.5*u))); plate.set_corner_radius_all(roundi(16.0*u))
 	sheet.add_theme_stylebox_override("panel",plate)
 	var corner = anchor.get_global_rect().position - menu_layer.get_global_rect().position + Vector2(0,anchor.size.y+4.0*u) if anchor else Vector2(16,80)*u
 	sheet.size = Vector2(width,items.size()*row_height+8.0*u)
@@ -2373,11 +2399,11 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 		var button = Button.new(); sheet.add_child(button); button.focus_mode = Control.FOCUS_NONE
 		button.position = Vector2(4.0*u,4.0*u+i*row_height); button.size = Vector2(width-8.0*u,row_height)
 		button.text = "   " + str(item[0]); button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_override("font",font_title()); button.add_theme_font_size_override("font_size",roundi(16.0*u))
+		button.add_theme_font_override("font",inter(600) if flat() else font_title()); button.add_theme_font_size_override("font_size",roundi((15.0 if flat() else 16.0)*u))
 		var danger = str(item[0]).begins_with("Delete")
-		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,Color("ff8a7a") if danger else Color.WHITE)
+		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,Color("ff8a7a") if danger else (FLAT_TEXT if flat() else Color.WHITE))
 		for state in ["normal","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		for state in ["hover","pressed"]: button.add_theme_stylebox_override(state,box(Color(pink(),.18),Color(0,0,0,0),0))
+		for state in ["hover","pressed"]: button.add_theme_stylebox_override(state,box(Color(FLAT_CORAL if flat() else pink(),.18),Color(0,0,0,0),roundi(10.0*u) if flat() else 0))
 		var keep_open = item.size() > 2 and bool(item[2])
 		if keep_open: delete_button = button
 		var callback: Callable = item[1]

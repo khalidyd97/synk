@@ -346,8 +346,26 @@ def build_sprites():
             img = remap(built, GOLD_RAMP)
         if img.size != size:
             img = img.resize(size, Image.LANCZOS)
+        if is_additive(built):
+            img = keep_black(img)
         out["res://assets/" + rel] = img
     return out
+
+
+def is_additive(image):
+    """SKD's additive light sprites (rail lights, side light) sit on opaque black: black adds nothing on screen."""
+    w, h = image.size
+    corners = [image.getpixel(p) for p in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]]
+    return all(c[3] == 255 and max(c[:3]) <= 4 for c in corners)
+
+
+def keep_black(image):
+    """The gold ramps start at INK; on an additive sprite INK would add a faint square round the light, so the
+    colours are lowered by INK (INK becomes black, the brightest stay)."""
+    arr = np.asarray(image.convert("RGBA")).astype(float)
+    ink = np.array(INK, float)
+    arr[..., :3] = np.clip((arr[..., :3] - ink) * 255 / (255 - ink), 0, 255)
+    return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
 DIGIT_SETS = {  # name prefix -> (style)

@@ -175,10 +175,13 @@ func artist_line(source: Dictionary) -> String:
     var album=str(source.get("album","")).strip_edges()
     if artist.is_empty(): return game.album_name(source)
     return artist+("  ·  "+album if not album.is_empty() and album.to_lower()!=artist.to_lower() else "")
+# SYNK's songs, and the imported SSRG songs added to SYNK's list (the SSRG song list's magnifier menu).
+func in_synk_list(song: Dictionary) -> bool:
+    return not song.has("ssrg") or bool(song.get("synk_list",false))
 func all_entries() -> Array:
     var entries: Array=[entry_for(game.eclipse_song(),0)]
     for i in game.library.songs.size():
-        if not game.library.songs[i].has("ssrg"): entries.append(entry_for(game.library.songs[i],i+1))
+        if in_synk_list(game.library.songs[i]): entries.append(entry_for(game.library.songs[i],i+1))
     return entries
 func set_filter(value: String) -> void:
     if value not in ["all","favorites","recent","new","daily"]: return
@@ -305,7 +308,7 @@ func home_label(parent: Control,value: String,x: float,y: float,w: float,h: floa
 # Home card details: recent covers, song and chart counts, and where you left off.
 func refresh_home() -> void:
     if play_home_card==null: return
-    var songs: Array=game.library.songs.filter(func(song): return not song.has("ssrg"))
+    var songs: Array=game.library.songs.filter(in_synk_list)
     var order: Array=songs.duplicate()
     order.sort_custom(func(a,b): return float(recent.get(str(a.id),0))>float(recent.get(str(b.id),0)))
     var covers: Array=[]

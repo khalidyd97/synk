@@ -89,6 +89,21 @@ func run() -> void:
 	SsrgGameArt.use_skin("")
 	game.change_old_ssrg_ui(false)
 	check(game.ssrg_look()=="" and game.ssrg_skin()=="","Turning the old look off returns to SKD")
+	# Current's HUD is SKD's own even under Unified UI's gold: its HUD sprites go back to SKD's pixels, the rest
+	# keep the gold.
+	var was_unified=SsrgGameArt.unified
+	game.change_unified_ui(true);SsrgGameArt.apply("SKDSKINTEST")
+	check(game.hud_skin()=="skd","Current wears SKD's own HUD")
+	var gauge_path="res://assets/ssrg/imported/hud/UI_max_combo.png"
+	SsrgGameArt.use_skin("skd")
+	var skd_hud=SsrgGameArt.prepare_skin("skd")
+	check(not skd_hud.is_empty() and skd_hud.keys().all(func(path):return SsrgGameArt.is_hud_path(path)),"Only HUD sprites go back to SKD's (%d)" % skd_hud.size())
+	check(not SsrgGameArt.is_hud_path("res://assets/ssrg/imported/hud/combo/super_0.png") and not SsrgGameArt.is_hud_path("res://assets/ssrg/imported/presentation/Fever_L_Energy.png") and SsrgGameArt.is_hud_path("res://assets/ssrg/imported/hud/text_score.png"),"Only the top HUD: not the combo numbers or rail lights")
+	if SsrgGameArt.originals.has(gauge_path) and SsrgGameArt.held.has(gauge_path):
+		var shown:Image=(load(gauge_path) as Texture2D).get_image();var original:Image=SsrgGameArt.originals[gauge_path]
+		var at=Vector2i(original.get_width()/2,original.get_height()/2)
+		check(shown.get_pixelv(at).is_equal_approx(original.get_pixelv(at)),"The score panel shows SKD's pixels under Unified UI")
+	SsrgGameArt.use_skin("");game.change_unified_ui(was_unified);SsrgGameArt.restore()
 	stage.configure(world)
 	check(str(stage.press.material_override.get_shader_parameter("artwork").resource_path).ends_with("judgment_Main_black_BG3.png"),"SKD bar returns")
 	world.ssrg_theme.update_sbts_beams(game)

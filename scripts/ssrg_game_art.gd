@@ -130,9 +130,11 @@ static func darken_fill(image: Image) -> void:
 			var pixel = image.get_pixel(x, y)
 			if pixel.a <= 0.0 or minf(pixel.r, minf(pixel.g, pixel.b)) > .75: continue
 			image.set_pixel(x, y, Color(pixel.r*OLD_PANEL_DARKNESS, pixel.g*OLD_PANEL_DARKNESS, pixel.b*OLD_PANEL_DARKNESS, pixel.a))
-## A skin's art list (BUILT_IN, FOLDER, ART), or null for a skin with none.
+## A skin's art list (BUILT_IN, FOLDER, ART), or null for a skin with none. "skd" (the Current skin's HUD) has no
+## list: its art is SKD's own HUD sprites from under Unified UI or a game pack (skd_hud_art).
 static func skin_art(name: String) -> Variant:
 	if SKIN_ART.has(name): return SKIN_ART[name]
+	if name == "skd": return {}
 	if name != "old": return null
 	if old_hud_art.is_empty():
 		var art: Array = []
@@ -150,6 +152,7 @@ static var skin_under: Dictionary = {}      # res:// path -> its pixels before t
 # name -> {res:// path: Image}. Shuffle switches skins mid-song, so a switch must only hand ready images over.
 static var prepared: Dictionary = {}
 static func prepare_skin(name: String) -> Dictionary:
+	if name == "skd": return skd_hud_art()
 	if prepared.has(name) or skin_art(name) == null: return prepared.get(name,{})
 	var list = skin_art(name); var ready: Dictionary = {}
 	for rel in list.ART:
@@ -221,6 +224,26 @@ static func use_skin(name: String, budget: int = -1) -> void:
 		RenderingServer.texture_replace(texture.get_rid(), RenderingServer.texture_2d_create(image))
 static func clear_skin() -> void:
 	use_skin("")
+
+# The Current skin's top HUD is SKD's own (its gameplay): under Unified UI's gold or a game pack's art, the top
+# HUD's sprites (is_hud_path) go back to SKD's pixels, kept in originals when the pack put its art in. Other sprites
+# keep the pack's art. Per game: "skd|<current>" -> {path: Image}.
+static func is_hud_path(path: String) -> bool:
+	var rel = path.trim_prefix("res://assets/ssrg/imported/")
+	if rel == path: return false
+	var file = rel.get_file()
+	# The top HUD only: not the combo numbers and judgement words mid-screen (hud/combo/, Text_perpect_super) or
+	# the rail lights (Fever_L_), which keep the pack's art.
+	if rel.begins_with("hud/"): return not rel.begins_with("hud/combo/") and not file.begins_with("Text_perpect")
+	return rel.begins_with("presentation/") and OLD_HUD_NAMES.any(func(prefix): return file.begins_with(prefix))
+static func skd_hud_art() -> Dictionary:
+	var key = "skd|" + current
+	if not prepared.has(key):
+		var ready: Dictionary = {}
+		for path in held:
+			if is_hud_path(path) and originals.has(path): ready[path] = originals[path]
+		prepared[key] = ready
+	return prepared[key]
 
 # Built-in art everywhere again.
 static func restore() -> void:

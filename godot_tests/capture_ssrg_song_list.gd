@@ -1,6 +1,6 @@
 extends SceneTree
 # Stills of the SSRG song list (the game list, then a game's song list) with in-memory fixture songs:
-# recordings/ssrg_compare/songlist_games.png, songlist_songs.png and songlist_groups.png (1600x720). Preferences are restored.
+# recordings/ssrg_compare/songlist_games.png, songlist_songs.png, songlist_menu.png and songlist_groups.png (1600x720). Preferences are restored.
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var prefs_path="user://preferences.cfg"
@@ -31,6 +31,13 @@ func run() -> void:
 	for i in 90: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://recordings/ssrg_compare/songlist_songs.png")
+	# The magnifier's menu on the chosen card: Add to SYNK song list, then the song's options.
+	browser.lock_until=0
+	browser.open_song_menu(browser.selected_id,browser.rows[browser.selected_id].detail)
+	for i in 3: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://recordings/ssrg_compare/songlist_menu.png")
+	browser.close_menu()
 	browser.toggle_groups()
 	for i in 90: await process_frame
 	await RenderingServer.frame_post_draw
