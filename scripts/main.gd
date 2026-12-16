@@ -119,6 +119,11 @@ var gameplay_start_lead = 0.0
 const POST_COUNTDOWN_FLASH_TIME = .9
 var post_countdown_flash = 0.0
 var audio_handoff = 0.0   # seconds after the music starts in which notes ease onto its clock
+# Imported SSRG songs run on SKD's clock (step_skd_clock): one steady frame clock for notes and touches.
+var skd_drift_frames = 0
+var skd_clock_usec = 0   # when song_time last advanced, to time a touch that lands between frames
+const SKD_DRIFT_LIMIT = .05   # SKD UpdateAudioSync: |audio - game| >= 0.05 s...
+const SKD_DRIFT_FRAMES = 21   # ...on 21 checks in a row before the music is moved
 var resume_countdown = 0.0
 # A song starts with no 3-2-1: the first frame after the stage entrance starts it (resume keeps its 3-2-1).
 var start_go_pending = false
@@ -562,7 +567,8 @@ func _ready() -> void:
 	# is not measurable, so touchscreens register taps late. Start mobile with a sane
 	# compensation (positive = treat the tap as earlier) instead of 0; the player can
 	# retune it in Settings. Desktop/pointer input stays at 0.
-	var touch_sync_default: float = 40.0 if OS.get_name() in ["Android", "iOS"] else 0.0
+	# SKD: a perfect touch lands 20 ms after the note crosses the line (Calibration 0.10 - NoteSync 0.08).
+	var touch_sync_default: float = 20.0 if OS.get_name() in ["Android", "iOS"] else 0.0
 	ssrg_touch_sync_ms=clampf(float(prefs.get_value("ssrg","touch_sync_ms",touch_sync_default)), -200, 200)
 	ssrg_health_disabled=bool(prefs.get_value("ssrg","disable_health",false))
 	bluetooth_mode=bool(prefs.get_value("audio","bluetooth_mode",false))
@@ -1721,6 +1727,30 @@ func change_bluetooth_latency(value: float) -> void:
 	bluetooth_latency_ms=value
 	apply_timing_change(previous)
 	prefs.set_value("audio","bluetooth_latency_ms",value); prefs.save("user://preferences.cfg")
+# SKD (IngameView.UpdateGame / UpdateAudioSync 0x1445190): the sequencer, advanced by frame time, is
+# the one clock that moves the notes and judges the touches, so a note moves at a constant speed and
+# a touch that looks on time is on time. The music follows it: only when it has been 0.05 s or more
+# off for 21 frames in a row is the music moved onto the clock. Imported SSRG songs play this way.
+func step_skd_clock(heard: float, delta: float) -> void:
+	skd_clock_usec=Time.get_ticks_usec()
+	if not visual_clock_ready:
+		# Music just started or resumed: hold the notes until it is heard, then run from there.
+		if heard<song_time-.001:visual_song_time=song_time;return
+		song_time=heard;visual_clock_ready=true;skd_drift_frames=0
+		return
+	song_time+=maxf(0,delta)*maxf(0,audio.pitch_scale)
+	if not audio.playing or audio.stream_paused:skd_drift_frames=0;return
+	var error=heard-song_time
+	skd_drift_frames=skd_drift_frames+1 if absf(error)>=SKD_DRIFT_LIMIT else 0
+	if skd_drift_frames>=SKD_DRIFT_FRAMES:
+		skd_drift_frames=0
+		audio.seek(maxf(0,audio.get_playback_position()-error))
+
+# The game clock at this moment: a touch that arrives between frames is timed past the last step.
+func skd_clock_now() -> float:
+	var since=float(Time.get_ticks_usec()-skd_clock_usec)/1000000.0
+	return song_time+clampf(since,0.0,.05)*maxf(0,audio.pitch_scale)
+
 func smooth_visual_time(target: float,delta: float) -> void:
 	var step=maxf(0,delta)*maxf(0,audio.pitch_scale)
 	# Detect discontinuities in the audio sample itself, not accumulated phase error.
@@ -2822,7 +2852,9 @@ func _process(delta: float) -> void:
 				audio_handoff=1.0
 		else:
 			var heard=chart_time()
-			if mode=="play" and audio_handoff>0 and heard<song_time:
+			if mode=="play" and ssrg_imported_run():
+				step_skd_clock(heard,delta)
+			elif mode=="play" and audio_handoff>0 and heard<song_time:
 				# The music has started but still reports a slightly earlier spot (device output
 				# delay). Keep the notes moving, a little slower, until it catches up, instead
 				# of freezing them in place.
@@ -2831,7 +2863,8 @@ func _process(delta: float) -> void:
 			else:
 				audio_handoff=0.0
 				song_time=maxf(song_time,heard)
-			smooth_visual_time(song_time,delta)
+			if mode=="play" and ssrg_imported_run(): visual_song_time=song_time
+			else: smooth_visual_time(song_time,delta)
 			update_section_volume()
 			if mode=="play":
 				if auto_play: update_autoplay()
@@ -3060,6 +3093,8 @@ func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,fro
 	# During a replay, real touches are ignored; the recorded ones arrive with from_replay.
 	if mode=="play" and extras and extras.replaying and not from_replay: return
 	var input_time=chart_time() if mode=="play" and audio.playing and not audio.stream_paused and not from_replay else song_time
+	# Imported SSRG songs: the touch is timed on the clock the notes are drawn with (SKD).
+	if ssrg_imported_run() and mode=="play" and audio.playing and not audio.stream_paused and not from_replay and visual_clock_ready:input_time=skd_clock_now()
 	if ssrg_playable_run:input_time=ssrg_touch_time(input_time)
 	if extras and not from_replay: extras.record_input(id,p,began,ended,canceled,input_time if ssrg_playable_run else song_time)
 	if mode=="record" and arranging:

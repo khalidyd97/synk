@@ -46,6 +46,10 @@ window/ios/hide_home_indicator=false
 
 theme/custom_font="res://assets/fonts/FiraSans-Regular.ttf"
 
+[input_devices]
+
+buffering/agile_event_flushing=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
