@@ -2241,7 +2241,7 @@ func open_ssrg_settings() -> void:
 		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
 	var look_rows: Array = [["SYNK look","Flat song list and results. Off shows each game's own art.","toggle",flat(),func(on): set_flat(on)],["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
 	if game.highway_style == "ssrg":
-		look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC) or Current.","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look()],func(): cycle_ssrg_look()])
+		look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Shuffle (changes during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
 	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
 	if game.app_login != null and game.app_login.required():
 		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])
@@ -2634,11 +2634,11 @@ func _process(delta: float) -> void:
 	if str(game.song.id) == str(pending.id): launch()
 	else: pending = {}; black_fade.visible = false; status_label.text = "Could not load this song."
 
-# SSRG skin: SuperStar BTS's gem notes, the old STAYC UI or the current SKD art, in turn.
+# SSRG skin: SuperStar BTS's gem notes, PLEDIS, the old STAYC UI, the current SKD art or Shuffle, in turn.
 func cycle_ssrg_look() -> void:
 	SkdAudio.play(self,"select")
 	var looks: Array = game.SSRG_LOOKS
-	game.change_ssrg_look(looks[(looks.find(game.ssrg_look())+1)%looks.size()])
+	game.change_ssrg_look(looks[(looks.find(game.ssrg_look_setting())+1)%looks.size()])
 
 func launch() -> void:
 	var run = pending; pending = {}

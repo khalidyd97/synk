@@ -118,26 +118,44 @@ const SKIN_ART = {"sbts": SBTS, "pledis": PLEDIS}
 static var skin: String = ""
 static var skin_textures: Dictionary = {}   # res:// path -> the texture shown under the skin
 static var skin_under: Dictionary = {}      # res:// path -> its pixels before the skin (pack or built-in)
-static func use_skin(name: String) -> void:
-	if name == skin: return
-	clear_skin()
-	if not SKIN_ART.has(name): return
-	skin = name
-	var list = SKIN_ART[name]
+# A skin's art made ready once (decoded, RGBA8, at its built-in sprite's size, with mipmaps where the built-in sprite
+# has them):
+# name -> {res:// path: Image}. Shuffle switches skins mid-song, so a switch must only hand ready images over.
+static var prepared: Dictionary = {}
+static func prepare_skin(name: String) -> Dictionary:
+	if prepared.has(name) or not SKIN_ART.has(name): return prepared.get(name,{})
+	var list = SKIN_ART[name]; var ready: Dictionary = {}
 	for rel in list.ART:
 		var path = list.BUILT_IN + rel
 		if not ResourceLoader.exists(path) or not ResourceLoader.exists(list.FOLDER + rel): continue
 		var texture = load(path) as Texture2D
 		var art = load(list.FOLDER + rel) as Texture2D
 		if texture == null or art == null: continue
-		var under = texture.get_image()
 		var image = art.get_image()
-		if under == null or image == null or image.is_empty(): continue
+		if image == null or image.is_empty(): continue
+		image = image.duplicate()
 		if image.is_compressed(): image.decompress()
 		image.convert(Image.FORMAT_RGBA8)
 		var size = Vector2i(texture.get_width(),texture.get_height())
 		if image.get_size() != size: image.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
-		if under.has_mipmaps(): image.generate_mipmaps()
+		var under = texture.get_image()
+		if under != null and under.has_mipmaps(): image.generate_mipmaps()
+		ready[path] = image
+	prepared[name] = ready
+	return ready
+static func use_skin(name: String) -> void:
+	if name == skin: return
+	clear_skin()
+	if not SKIN_ART.has(name): return
+	skin = name
+	var ready = prepare_skin(name)
+	for path in ready:
+		var texture = load(path) as Texture2D
+		if texture == null: continue
+		var under = texture.get_image()
+		if under == null: continue
+		var image: Image = ready[path]
+		if under.has_mipmaps() and not image.has_mipmaps(): image.generate_mipmaps()
 		skin_textures[path] = texture; skin_under[path] = under
 		RenderingServer.texture_replace(texture.get_rid(),RenderingServer.texture_2d_create(image))
 static func clear_skin() -> void:

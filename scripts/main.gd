@@ -213,13 +213,70 @@ func sbts_rave_index() -> int:
 	var presentation=ssrg_presentation
 	var state:int=int(presentation.visual_state) if presentation and presentation.active else 1
 	return [1,1,2,3,4,5][clampi(state,0,5)]
-# The chosen SSRG skin: "sbts", "old" (the STAYC UI) or "" (Current, the SKD art). The old look keeps its own saved switch.
-const SSRG_LOOKS = ["sbts", "pledis", "old", ""]
-const SSRG_LOOK_NAMES = {"sbts": "SBTS", "pledis": "PLEDIS", "old": "Old", "": "Current"}
-func ssrg_look() -> String:
+# The chosen SSRG skin: "sbts", "pledis", "old" (the STAYC UI), "" (Current, the SKD art) or "shuffle". The old
+# look keeps its own saved switch. Shuffle wears one of the four and changes it during the song (step_skin_shuffle).
+const SSRG_LOOKS = ["sbts", "pledis", "old", "", "shuffle"]
+const SSRG_LOOK_NAMES = {"sbts": "SBTS", "pledis": "PLEDIS", "old": "Old", "": "Current", "shuffle": "Shuffle"}
+# The skin as saved in the settings ("shuffle" included).
+func ssrg_look_setting() -> String:
 	if bool(prefs.get_value("highway","old_ssrg_ui",false)): return "old"
 	var look=str(prefs.get_value("highway","ssrg_look",""))
-	return look if look in ["sbts","pledis"] else ""
+	return look if look in ["sbts","pledis","shuffle"] else ""
+# The skin being worn now: the saved one, or Shuffle's current pick.
+func ssrg_look() -> String:
+	var look=ssrg_look_setting()
+	if look!="shuffle": return look
+	if shuffle_look=="shuffle" or not shuffle_look in SHUFFLE_LOOKS: shuffle_look=SHUFFLE_LOOKS.pick_random()
+	return shuffle_look
+
+# --- Shuffle skin ---------------------------------------------------------------------------------------------------
+# Each song starts on a random skin, then every SHUFFLE_SECONDS of song time it moves to a different one. The
+# switch happens behind a short, light dim (SHUFFLE_DIM at most) so the stage, notes and HUD never flash between
+# looks; everything reads the skin live (ssrg_skin(), the notes' look signature, the HUD's art swap).
+const SHUFFLE_LOOKS = ["sbts", "pledis", "old", ""]
+const SHUFFLE_SECONDS = 20.0
+const SHUFFLE_DIM = .4
+const SHUFFLE_FADE_IN = .12
+const SHUFFLE_FADE_OUT = .22
+var shuffle_look := ""
+var shuffle_next := -1.0
+var shuffle_layer: CanvasLayer
+var shuffle_veil: ColorRect
+var shuffle_tween: Tween
+func shuffle_active() -> bool:
+	return ssrg_look_setting()=="shuffle" and uses_ssrg_gameplay() and not synk_mode()
+# A new song: a fresh random skin, and the first change SHUFFLE_SECONDS in.
+func begin_skin_shuffle() -> void:
+	shuffle_next=-1.0
+	if ssrg_look_setting()!="shuffle": return
+	shuffle_look=SHUFFLE_LOOKS.pick_random()
+	# The SBTS and PLEDIS art is made ready now, while the song loads (once per session), so no change mid-song
+	# has to decode it.
+	for look in ["sbts","pledis"]: SsrgGameArt.prepare_skin(look)
+func step_skin_shuffle() -> void:
+	if mode!="play" or finishing or not shuffle_active(): return
+	if shuffle_next<0.0: shuffle_next=maxf(song_time,0.0)+SHUFFLE_SECONDS; return
+	if song_time<shuffle_next: return
+	shuffle_next=song_time+SHUFFLE_SECONDS
+	var others=SHUFFLE_LOOKS.filter(func(look): return look!=ssrg_look())
+	shuffle_to(others.pick_random())
+# Dims, switches at the darkest point, and clears again.
+func shuffle_to(look: String) -> void:
+	if shuffle_layer==null:
+		shuffle_layer=CanvasLayer.new(); shuffle_layer.name="SkinShuffle"; shuffle_layer.layer=60; add_child(shuffle_layer)
+		shuffle_veil=ColorRect.new(); shuffle_veil.name="Veil"; shuffle_veil.color=Color(0,0,0,0); shuffle_veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		shuffle_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); shuffle_layer.add_child(shuffle_veil)
+	if shuffle_tween: shuffle_tween.kill()
+	shuffle_tween=create_tween()
+	shuffle_tween.tween_property(shuffle_veil,"color:a",SHUFFLE_DIM,SHUFFLE_FADE_IN)
+	shuffle_tween.tween_callback(func(): apply_shuffle_look(look))
+	shuffle_tween.tween_property(shuffle_veil,"color:a",0.0,SHUFFLE_FADE_OUT)
+func apply_shuffle_look(look: String) -> void:
+	shuffle_look=look
+	if field and field.world:
+		field.world.refresh_highway_look()
+		field.world.ssrg_animation_frame=-1
+		field.world.look_signature_frame=-1
 # SYNK mode: the SSRG stage, projection, timing and rules, drawn with SYNK's own highway,
 # rails, judgment bar and notes (assets/synk_mode, made by tools/make_synk_mode_art.py).
 # The stage art (rails, judgment bar, lane markers): SYNK mode in play, and in the recorder
@@ -254,6 +311,7 @@ func change_old_ssrg_ui(on: bool) -> void:
 func change_ssrg_look(look: String) -> void:
 	prefs.set_value("highway","old_ssrg_ui",look=="old");prefs.set_value("highway","ssrg_look",look)
 	prefs.save("user://preferences.cfg")
+	if look=="shuffle": shuffle_look=SHUFFLE_LOOKS.pick_random(); shuffle_next=-1.0
 	if field and field.world:
 		field.world.refresh_highway_look()
 		field.world.ssrg_animation_frame=-1
@@ -2081,6 +2139,8 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# Test from here plays exactly like the real game, so it gets the same run.
 	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode() and not is_practice:
 		ssrg_playable_run=true; ssrg_forced_run=true; ssrg_lane_count=13; ssrg_playable_previous_style=highway_style
+	# Shuffle skin: each song starts on a random skin.
+	begin_skin_shuffle()
 	# An imported song plays with its game's own art (game pack); everything else on the built-in art.
 	if ssrg_imported_run(): SsrgGameArt.apply(preload("res://scripts/ssrg_game_catalog.gd").category(song))
 	else: SsrgGameArt.restore()
@@ -2832,6 +2892,7 @@ func _process(delta: float) -> void:
 	if mode!="paused": rank_pulse=maxf(0,rank_pulse-delta*3.5)
 	resume_grace=maxf(0,resume_grace-delta)
 	if mode=="play": variants.process()
+	step_skin_shuffle()
 	if finishing: advance_finish(delta)
 	elif mode in ["play","record"] and not arranging:
 		if mode=="play" and (stage_intro.running() or field.world.prebuilding):
