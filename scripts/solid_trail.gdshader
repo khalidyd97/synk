@@ -28,6 +28,10 @@ uniform bool synk_beam=false;
 // `line_glow` at its edges, solid all along so it reads clearly however thin it is.
 uniform bool thin_line=false;
 uniform vec3 line_glow : source_color = vec3(1.0,.76,.23);
+// The Pill note design: the beam is the gold pill hold drawn out long. Dark amber faceted glass
+// between bright gold rims, a faint facet line inside each rim and the hold's crystal bar down
+// its middle.
+uniform bool pill_beam=false;
 // SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
 // and after each point (track x and z, relative to the trail), and every segment is drawn as one
 // straight line on screen between its bend markers. While held, the segment crossing the
@@ -185,6 +189,30 @@ void fragment(){
         color=light/max(max(light.r,max(light.g,light.b)),1.0);
         // Solid across its whole width, not see-through: only the edge just outside the rims fades.
         opacity=max(inside*.95,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
+        if(pill_beam){
+            vec3 rim_gold=synk_turn(vec3(1.0,.82,.34),beam_tone);
+            vec3 amber=synk_turn(vec3(.34,.19,.03),beam_tone);
+            vec3 deep=synk_turn(vec3(.16,.08,.01),beam_tone);
+            vec3 bar_gold=synk_turn(vec3(1.0,.90,.62),beam_tone);
+            // Facets: slanted planes catching the light in turn along the beam, brighter near the rims.
+            float slant=fract(world_z*.32+across*(UV.x>.5?1.0:-1.0)*.9);
+            float facet=smoothstep(.0,.5,slant)*smoothstep(1.0,.5,slant);
+            float body_mix=.35+.45*facet*(.4+.6*across);
+            vec3 body=mix(deep,amber,body_mix);
+            float outer=exp(-pow((across-.91)/max(.035,aa*1.5),2.0));
+            float halo=exp(-pow((across-.91)/.12,2.0))*.45;
+            float inner=exp(-pow((across-.74)/max(.03,aa*1.5),2.0))*.45;
+            // The crystal bar: pale gold, a white glint along one side of its ridge.
+            float bar=1.0-smoothstep(.12,.16+aa,across);
+            float ridge=exp(-pow((UV.x*2.0-1.0-.03)/max(.035,aa*1.5),2.0));
+            float flow2=.5+.5*sin(world_z*.7+TIME*(held?9.0:3.0));
+            vec3 light=body*(held?1.9+.5*flow2:1.0);
+            light=mix(light,bar_gold*(.75+.25*facet),bar*.9)+vec3(1.0,.98,.92)*ridge*(held?1.0:.7);
+            light+=rim_gold*(outer*1.25+halo)+rim_gold*inner;
+            if(held) light+=rim_gold*pow(max(0.0,1.0-across),2.0)*.25*(.7+.3*flow2);
+            color=light/max(max(light.r,max(light.g,light.b)),1.0);
+            opacity=max(inside*.94,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
+        }
         if(thin_line){
             float hot=1.0-smoothstep(.15,.85,across);
             color=mix(min(line_glow*1.2+.1,vec3(1.0)),vec3(1.0,.98,.93),hot*(held?1.0:.85));

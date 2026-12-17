@@ -640,6 +640,7 @@ func configure(world: Node3D) -> void :
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
 	elif sbts: guide=preload("res://assets/ssrg/sbts/guide.png")
+	elif synk and world.game.synk_note_design=="pill": guide=preload("res://assets/synk_mode/pill/guide.png")
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
 	guide_art=guide
 	for ring in receptors:ring.material_override.set_shader_parameter("artwork",guide);ring.set_meta("guide_art",guide)

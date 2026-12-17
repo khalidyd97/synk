@@ -12,7 +12,7 @@ func run() -> void:
 		game.highway_style="ssrg" if key=="ssrg" else "synk";game.stage_intro_enabled=false
 		# "ssrg": the SSRG stage; "glass" / "glass_horizon": SYNK mode's Glass notes on the Classic /
 		# Horizon highway; anything else is a SYNK highway design.
-		var glass:bool=key.begins_with("glass") or key.begins_with("champagne")
+		var glass:bool=key.begins_with("glass") or key.begins_with("champagne") or key.begins_with("pill")
 		game.synk_note_design=key.split("_")[0] if glass else "disc"
 		if glass: game.synk_highway_design="horizon" if key.ends_with("_horizon") else "classic"
 		elif key!="ssrg": game.synk_highway_design=key

@@ -430,6 +430,8 @@ func blurred_cover(texture: Texture2D) -> Texture2D:
 # cover's first colour, holds and slides the second, flicks the third, and the stage (rails,
 # judgment bar, lane markers, backdrop) follows the first.
 const SYNK_ART_HUES = {"tap": .09, "hold": .05, "flick": .10, "stage": .075}
+# The Pill notes' own hues: blue taps, gold holds, orange flicks.
+const PILL_ART_HUES = {"tap": .54, "hold": .12, "flick": .09, "stage": .075}
 const SYNK_PLAIN_TONE = Vector3(0, 1, 1)
 # Where the round note sits in its sprite (centre x, centre y, radius x, radius y, in UV),
 # for the note shapes (scripts/synk_note_shape.gdshaderinc). Taps and holds span
@@ -457,9 +459,10 @@ func update_synk_tones() -> void:
 		var cool = clampf(1.0 - absf(wrapf(target.h - .68, -.5, .5)) / .16, 0.0, 1.0)
 		# The pale piece is pushed harder: the flick, or the tap for Glass and Champagne notes,
 		# whose taps are the cream ones and flicks the deep gold.
-		var pale_role = "tap" if game.synk_art_notes() else "flick"
+		var pale_role = "tap" if game.synk_note_design in ["glass","champagne"] else "flick"
 		var richness = (2.0 if role == pale_role else 1.0) * (1.0 - .28 * cool)
-		synk_tones[role] = Vector3(wrapf(target.h - SYNK_ART_HUES[role], -.5, .5), richness, 1.0)
+		var art_hue: float = PILL_ART_HUES[role] if game.synk_note_design == "pill" else SYNK_ART_HUES[role]
+		synk_tones[role] = Vector3(wrapf(target.h - art_hue, -.5, .5), richness, 1.0)
 
 # Recolors notes, rails, the judgment bar, track and sky to the cover's colors.
 func apply_palette(palette: Dictionary) -> void:
@@ -1613,6 +1616,8 @@ func connector_sides(centers: Array) -> Array:
 
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
+# With Pill notes the beam is the gold pill drawn out long: wider, so its rims and crystal bar show.
+const SYNK_PILL_BEAM_WIDTH = .44
 const SYNK_THIN_LINE_WIDTH = .08   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
@@ -1646,7 +1651,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# SYNK mode's hold is a beam of light as wide as the ring it rises from.
 	var synk_beam=source_visual and game.synk_stage()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
-	if synk_beam: half_width = 212.0*.5*SYNK_BEAM_WIDTH*SSRG_UNIT*ssrg_art_scale()
+	if synk_beam: half_width = 212.0*.5*(SYNK_PILL_BEAM_WIDTH if game.synk_note_design=="pill" else SYNK_BEAM_WIDTH)*SSRG_UNIT*ssrg_art_scale()
 	# The Glow bar note design's holds and slides are a super thin line of light instead.
 	var thin_line=synk_beam and game.synk_drawn_note_design()
 	if thin_line: half_width = 212.0*.5*SYNK_THIN_LINE_WIDTH*SSRG_UNIT*ssrg_art_scale()
@@ -1790,12 +1795,14 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var solid=game.trail_style=="solid" or source_visual or recorder_slide
 	var trail_material: ShaderMaterial
 	if solid:
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line], func():
+		var pill_beam=synk_beam and game.synk_note_design=="pill"
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
 			m.set_shader_parameter("synk_beam",synk_beam)
 			m.set_shader_parameter("thin_line",thin_line); m.set_shader_parameter("line_glow",synk_bar_glow(palette))
+			m.set_shader_parameter("pill_beam",pill_beam)
 			m.set_shader_parameter("straight_segments",straight)
 			if synk_beam: m.set_shader_parameter("beam_profile",preload("res://assets/synk_mode/trail_profile.png")); m.set_shader_parameter("beam_tone",synk_tone("hold"))
 			m.set_shader_parameter("old_ssrg_art",old_source)
@@ -1873,15 +1880,18 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
 # a little wider than its thin beam.
 const SYNK_CONNECTOR_SCALE=1.6
+const SYNK_PILL_CONNECTOR_SCALE=1.0   # the pill tail is already as wide as the pill beam
 const SYNK_GLOW_BAR_CONNECTOR_SCALE=.75   # with Glow bar notes: a small bead on the thin line
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
-	cap.material_override=shared("synk_connector|%s" % tone, func():
+	# With Pill notes the marker is the small gold pill (the hold's own tail).
+	var pill:bool=game.synk_note_design=="pill"
+	cap.material_override=shared("synk_connector|%s|%s" % [tone,pill], func():
 		var m=ShaderMaterial.new(); m.shader=preload("res://scripts/reference_note.gdshader")
-		m.set_shader_parameter("artwork",preload("res://assets/synk_mode/connector.png")); m.set_shader_parameter("approach_glow",false)
+		m.set_shader_parameter("artwork",preload("res://assets/synk_mode/pill/tail1.png") if pill else preload("res://assets/synk_mode/connector.png")); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else SYNK_CONNECTOR_SCALE)
+	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else (SYNK_PILL_CONNECTOR_SCALE if pill else SYNK_CONNECTOR_SCALE))
 func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,recording: bool,half_width: float) -> void:
 	var offsets=solid_trail_offsets(note)
 	var material=shared("joint|%s" % trail_color(palette), func():
