@@ -19,6 +19,9 @@ var lane_speed = 0.0      # the slide's speed across lanes, smoothed so zigzags 
 # Each successful hit: 1 at the hit, fading out (the stage pieces flare with it), and where it
 # landed on screen.
 var hit_glow = 0.0
+# Background previews (godot_tests/capture_synk_backdrops.gd): the stage drawn across the whole
+# screen, with no cut-out for the road and no song picture.
+var full_stage = false
 var hit_x = 0.5
 var seen_judged = -1
 
@@ -90,6 +93,9 @@ func update(on: bool, delta: float) -> void:
 		var far: Vector2 = world.camera.unproject_position(Vector3(side * 27.0 * world.SSRG_UNIT, 0, -492.0 * world.SSRG_UNIT)) / view
 		var near: Vector2 = world.camera.unproject_position(Vector3(side * 607.5 * world.SSRG_UNIT * (1.0 + world.road_spread), 0, 86.0 * world.SSRG_UNIT)) / view
 		material.set_shader_parameter("road_left" if side < 0 else "road_right", Vector4(far.x, far.y, near.x, near.y))
+	if full_stage:
+		# The road's top below the screen: nothing on screen counts as under it.
+		for name in ["road_left", "road_right"]: material.set_shader_parameter(name, Vector4(0.5, 5.0, 0.5, 6.0))
 	material.set_shader_parameter("aspect", view.x / view.y)
 	material.set_shader_parameter("beat", fposmod(beats, 1.0))
 	material.set_shader_parameter("energy", energy)
@@ -107,7 +113,7 @@ func update(on: bool, delta: float) -> void:
 	# blended in under the stage; none in the recorder, which turns the song's artwork off.
 	var cover_mat: ShaderMaterial = world.cover_material
 	var photo: Texture2D = cover_mat.get_shader_parameter("cover_blurred") if cover_mat else null
-	var photo_on: bool = photo != null and not bool(cover_mat.get_shader_parameter("plain")) and not game.uses_recorder_colors()
+	var photo_on: bool = photo != null and not bool(cover_mat.get_shader_parameter("plain")) and not game.uses_recorder_colors() and not full_stage
 	material.set_shader_parameter("photo_on", photo_on)
 	if photo_on:
 		material.set_shader_parameter("photo", photo)

@@ -423,7 +423,13 @@ const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
 const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass","champagne":"Champagne","pill":"Pill"}
-var synk_note_design = "disc"
+# Archived designs: their code and art stay, but they are not offered and a saved choice of one
+# becomes the default. The note selector (Settings > Visuals > Notes) shows the rest as cards.
+const SYNK_ARCHIVED_NOTE_DESIGNS = ["disc","glow_bar","lens","brackets","shard","glow_disc","glass","champagne"]
+const SYNK_DEFAULT_NOTE_DESIGN = "pill"
+var synk_note_design = SYNK_DEFAULT_NOTE_DESIGN
+func synk_note_design_choices() -> Array:
+	return SYNK_NOTE_DESIGNS.keys().filter(func(key): return not key in SYNK_ARCHIVED_NOTE_DESIGNS)
 # The shader's design number. The art notes are painted like the disc, so they draw as design 0.
 func synk_note_design_index() -> int: return 0 if synk_art_notes() else maxi(0, SYNK_NOTE_DESIGNS.keys().find(synk_note_design))
 # Art notes: Glass (deep glass with a metal rim) and Champagne (pale domed glass). Like the disc they
@@ -722,8 +728,8 @@ func _ready() -> void:
 	if not SYNK_HIGHWAY_DESIGNS.has(synk_highway_design): synk_highway_design="classic"
 	synk_backdrop_style=str(prefs.get_value("gameplay","synk_backdrop_style","dust_only"))
 	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="dust_only"
-	synk_note_design=str(prefs.get_value("gameplay","synk_note_design","disc"))
-	if not SYNK_NOTE_DESIGNS.has(synk_note_design): synk_note_design="disc"
+	synk_note_design=str(prefs.get_value("gameplay","synk_note_design",SYNK_DEFAULT_NOTE_DESIGN))
+	if not synk_note_design in synk_note_design_choices(): synk_note_design=SYNK_DEFAULT_NOTE_DESIGN
 	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	lane_rings=bool(prefs.get_value("gameplay","lane_rings",true))
 	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
@@ -1608,7 +1614,7 @@ func change_synk_highway_design(kind: String) -> void:
 	if settings_panel: settings_panel.refresh()
 
 func change_synk_note_design(kind: String) -> void:
-	synk_note_design=kind if SYNK_NOTE_DESIGNS.has(kind) else "disc"
+	synk_note_design=kind if kind in synk_note_design_choices() else SYNK_DEFAULT_NOTE_DESIGN
 	prefs.set_value("gameplay","synk_note_design",synk_note_design); prefs.save("user://preferences.cfg")
 	field.world.clear_notes(); field.world.refresh_highway_look()
 	if settings_panel: settings_panel.refresh()

@@ -32,7 +32,7 @@ uniform sampler2D photo : source_color, filter_linear_mipmap, repeat_disable;
 uniform float photo_aspect = 1.7778;
 const float PHOTO_LEVEL = 0.42;     // its brightness behind the stage
 const float PHOTO_SATURATION = 0.8;
-const float PHOTO_UNDER_ROAD = 0.7;  // its strength under the see-through road
+const float PHOTO_UNDER_ROAD = 0.35; // its strength under the see-through road
 vec3 backdrop_photo(vec2 at) {
 	// Fill the screen without stretching, cropping whatever sticks out.
 	vec2 fit = photo_aspect > aspect ? vec2(aspect / photo_aspect, 1.0) : vec2(1.0, photo_aspect / aspect);

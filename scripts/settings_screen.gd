@@ -240,7 +240,7 @@ var highway_design_row: Control
 var backdrop_cards: Dictionary = {}
 var backdrop_row: Control
 var note_thickness_input: OptionButton
-var note_design_input: OptionButton
+var note_design_cards: Dictionary = {}
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
 const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit size, colour and brightness.","stage":"Choose your stage atmosphere.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
@@ -269,6 +269,47 @@ func connect_switch(control: Switch,callback: Callable) -> void:
     control.toggled.connect(func(on):
         if Action.was_dragged(control): control.set_pressed_no_signal(not on)
         else: callback.call(on))
+# The note selector: one card per design that is offered (main.gd synk_note_design_choices), each
+# showing that design's own tap, hold and flick; tap a card to use it. The chosen one is outlined.
+func build_note_design_selector(items: VBoxContainer) -> void:
+    note_design_cards.clear()
+    var panel=row(items,"Note design","SYNK mode: the look of every note. Tap a design to use it.",300)
+    var captions: VBoxContainer=(panel.get_meta("control_line") as HBoxContainer).get_child(0)
+    var scroll=ScrollContainer.new(); scroll.custom_minimum_size=Vector2(0,196)
+    scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; captions.add_child(scroll)
+    var strip=HBoxContainer.new(); strip.add_theme_constant_override("separation",14); scroll.add_child(strip)
+    for key in game.synk_note_design_choices():
+        var id: String=key
+        var card=Button.new(); card.custom_minimum_size=Vector2(360,186); card.focus_mode=Control.FOCUS_NONE
+        card.mouse_filter=Control.MOUSE_FILTER_PASS
+        var box=VBoxContainer.new(); box.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.position=Vector2(12,10); box.size=Vector2(336,166)
+        box.add_theme_constant_override("separation",8); card.add_child(box)
+        var notes=HBoxContainer.new(); notes.mouse_filter=Control.MOUSE_FILTER_IGNORE; notes.custom_minimum_size=Vector2(336,124)
+        notes.add_theme_constant_override("separation",8); notes.alignment=BoxContainer.ALIGNMENT_CENTER; box.add_child(notes)
+        for texture in note_design_samples(id):
+            var face=TextureRect.new(); face.mouse_filter=Control.MOUSE_FILTER_IGNORE; face.texture=texture
+            face.custom_minimum_size=Vector2(106,124); face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+            face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; notes.add_child(face)
+        var name_label=label(box,game.SYNK_NOTE_DESIGNS[id],16); name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        card.pressed.connect(func():
+            if Action.was_dragged(card): return
+            game.change_synk_note_design(id); refresh_note_design_cards())
+        strip.add_child(card); note_design_cards[id]=card
+    refresh_note_design_cards()
+# A design's tap, hold and flick for its card: the painted designs' first frames, the flick cut to
+# its pill and the arrow above it.
+func note_design_samples(design: String) -> Array:
+    if not design in game.SYNK_ART_NOTE_DESIGNS: return []
+    var Notes=preload("res://scripts/ssrg_note_animation.gd")
+    var flick=AtlasTexture.new(); flick.atlas=Notes.art_note_set(design,"flick")[0]; flick.region=Rect2(40,250,688,430)
+    return [Notes.art_note_set(design,"tap")[0],Notes.art_note_set(design,"hold")[0],flick]
+func refresh_note_design_cards() -> void:
+    for key in note_design_cards:
+        var chosen: bool=key==game.synk_note_design
+        var box=style(Color(1,1,1,.10) if chosen else Color(1,1,1,.04),ACCENT if chosen else Color("373c55"),14)
+        box.border_color=ACCENT if chosen else Color("373c55")
+        box.set_border_width_all(3 if chosen else 1)
+        for state in ["normal","hover","pressed","focus"]: note_design_cards[key].add_theme_stylebox_override(state,box)
 # The Background picker's cards: the chosen one outlined in the accent colour.
 func refresh_backdrop_cards() -> void:
     for key in backdrop_cards:
@@ -605,6 +646,7 @@ class ColorChip extends Button:
 
 func build_notes(items: VBoxContainer) -> void:
     var preview=preload("res://scripts/note_appearance_preview.gd").new(); preview.game=game; items.add_child(preview)
+    build_note_design_selector(items)
     sizing_row(items,"note_size","Note size","Adjust the visual size of note heads.",60,125,game.note_size)
     var trail=row(items,"Trail style","A filled band with round connectors at the points you add in the recorder.")
     trail_style_input=OptionButton.new(); trail_style_input.add_item("Neon trail"); trail_style_input.add_item("Solid ribbon")
@@ -618,16 +660,6 @@ func build_notes(items: VBoxContainer) -> void:
     add_control(trail,trail_style_input)
     preload("res://scripts/modal_input.gd").register(trail_style_input.get_popup())
     trail_style_input.item_selected.connect(func(index): game.change_trail_style("solid" if index==1 else "neon"))
-    var design=row(items,"Note design","SYNK mode: the painted disc, or a drawn note with a warm glow: Bar, Lens (pointed ends), Brackets (close as they reach the line), Shard (a faceted diamond) or Glow disc (the disc as a glowing oval). Glass, Champagne and Pill are painted notes; Pill's holds are a wide gold band.")
-    note_design_input=OptionButton.new()
-    for key in game.SYNK_NOTE_DESIGNS: note_design_input.add_item(game.SYNK_NOTE_DESIGNS[key])
-    note_design_input.add_theme_font_size_override("font_size",21); note_design_input.get_popup().add_theme_font_size_override("font_size",21)
-    note_design_input.get_popup().add_theme_constant_override("v_separation",16)
-    note_design_input.add_theme_stylebox_override("normal",picker_style)
-    for state in ["focus","hover","pressed"]: note_design_input.add_theme_stylebox_override(state,focus)
-    add_control(design,note_design_input)
-    preload("res://scripts/modal_input.gd").register(note_design_input.get_popup())
-    note_design_input.item_selected.connect(func(index): game.change_synk_note_design(game.SYNK_NOTE_DESIGNS.keys()[index]))
     var thickness=row(items,"Note thickness","SYNK mode: give the note discs a solid edge. Applies from the next song.")
     note_thickness_input=OptionButton.new()
     for name in ["Flat","Slim","Medium","Chunky"]: note_thickness_input.add_item(name)
@@ -697,7 +729,7 @@ func refresh() -> void:
     # The Horizon floor has no rails.
     if rail_design_row: rail_design_row.visible=game.highway_style=="synk" and game.synk_highway_design!="horizon"
     if note_thickness_input: note_thickness_input.select(game.note_thickness)
-    if note_design_input: note_design_input.select(maxi(0,game.SYNK_NOTE_DESIGNS.keys().find(game.synk_note_design)))
+    refresh_note_design_cards()
     if hit_size_input: hit_size_input.sync_value(game.hit_size*100)
     for value in render_scale_buttons: render_scale_buttons[value].set_selected(is_equal_approx(value,game.render_scale()))
     for kind in style_tiles: style_tiles[kind].selected=kind==game.highway_style

@@ -600,9 +600,9 @@ func warmup(world: Node3D) -> void :
 
 # SYNK mode's palette (the SYNK logo's coral and amber on near-black, cream highlights).
 const SYNK_FLOOR = Color("000000")   # the guide's road is pure black
-# SYNK mode's road is see-through: 70% of its colour, at the player's Highway opacity, so the
-# stage and the song's background show through it a little.
-const SYNK_ROAD_OPACITY = .7
+# SYNK mode's road is see-through: 85% of its colour, at the player's Highway opacity, so the
+# stage and the song's background show through it faintly.
+const SYNK_ROAD_OPACITY = .85
 const SYNK_GLOW = Color("3a3a44")   # a dim cool grey under the dark base bar
 const SYNK_SCAN = Color("ffd9a8")
 # SYNK mode's rail designs (tools/make_synk_mode_art.py), by the game's synk_rail_design.

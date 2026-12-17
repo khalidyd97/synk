@@ -40,11 +40,13 @@ func run() -> void:
 	var s=g.settings_panel
 	g.open_lobby_settings(); s.show_page("visuals",false); s.show_section("notes",false); await process_frame
 
-	# Note design: Pill is offered and picking it applies at once.
-	var pill_index:int=g.SYNK_NOTE_DESIGNS.keys().find("pill")
-	check(pill_index>=0 and s.note_design_input.get_item_text(pill_index)=="Pill","Note design lists Pill")
-	s.note_design_input.select(pill_index); s.note_design_input.item_selected.emit(pill_index)
-	check(g.synk_note_design=="pill" and g.synk_art_notes(),"Picking Pill applies it")
+	# Note type: only Pill is offered (the rest are archived), as a card; tapping it applies at once.
+	check(g.synk_note_design_choices()==["pill"],"Only Pill is offered")
+	check(s.note_design_cards.keys()==["pill"],"The note selector shows one card, Pill")
+	g.change_synk_note_design("glass")
+	check(g.synk_note_design=="pill","An archived design falls back to Pill")
+	s.note_design_cards.pill.pressed.emit()
+	check(g.synk_note_design=="pill" and g.synk_art_notes(),"Tapping the Pill card applies it")
 	await process_frame
 	var preview=null
 	for child in s.pages.visuals.sections.notes.list.get_children():

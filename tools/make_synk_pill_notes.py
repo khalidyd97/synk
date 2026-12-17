@@ -114,31 +114,114 @@ def draw_guide() -> Image.Image:
     return image.resize((212, 116), Image.LANCZOS)
 
 
-def main() -> None:
+# The HD set (assets/synk_mode/source/pill_hd/): one 768x320 image per frame, on black, at about
+# three times the sheet's detail. Used in place of the sheet when it is there, and written at HD
+# times the slot sizes: the frames keep SKD's layout (so the notes are drawn the same size), with
+# three times the pixels.
+HD_DIR = ROOT / "assets/synk_mode/source/pill_hd"
+HD_FILES = {"tap": "tap_{:02d}.png", "hold": "hold_head_{:02d}.png", "tail": "hold_tail_{:02d}.png",
+            "flick": "flick_{:02d}.png"}
+HD = 3
+HD_PAD = 12
+
+
+def hd_crop(path: Path) -> np.ndarray:
+    """One HD frame cut to its pill and glow (stray single-pixel glints ignored)."""
+    rgb = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    lit = rgb.max(2) > THRESHOLD
+    cols = np.where(lit.sum(0) >= 3)[0]
+    rows = np.where(lit.sum(1) >= 3)[0]
+    y0, y1 = max(0, rows[0] - HD_PAD), min(rgb.shape[0], rows[-1] + 1 + HD_PAD)
+    x0, x1 = max(0, cols[0] - HD_PAD), min(rgb.shape[1], cols[-1] + 1 + HD_PAD)
+    return rgb[y0:y1, x0:x1]
+
+
+# The flick from two pieces: six plain orange bases (flick_base_01-06.png, dimmest first) and one
+# crystal arrow (flick_arrow.png) floating above each, like the disc flick's chevron over its disc:
+# ARROW_WIDTH of the pill's width, centred, its bottom ARROW_GAP px above the pill's glow, drawn as
+# painted. Both are RGBA; the bases are put on black first, which also drops any nearly clear specks.
+FLICK_BASES = HD_DIR / "flick_base_{:02d}.png"
+FLICK_ARROW = HD_DIR / "flick_arrow.png"
+ARROW_WIDTH = .62
+ARROW_GAP = 6
+
+
+def on_black(path: Path) -> np.ndarray:
+    image = Image.open(path).convert("RGBA")
+    ground = Image.new("RGBA", image.size, (0, 0, 0, 255))
+    ground.alpha_composite(image)
+    return np.asarray(ground.convert("RGB")).astype(float)
+
+
+def crop_lit(rgb: np.ndarray) -> np.ndarray:
+    lit = rgb.max(2) > THRESHOLD
+    cols = np.where(lit.sum(0) >= 3)[0]
+    rows = np.where(lit.sum(1) >= 3)[0]
+    y0, y1 = max(0, rows[0] - HD_PAD), min(rgb.shape[0], rows[-1] + 1 + HD_PAD)
+    x0, x1 = max(0, cols[0] - HD_PAD), min(rgb.shape[1], cols[-1] + 1 + HD_PAD)
+    return rgb[y0:y1, x0:x1]
+
+
+def flick_bases() -> list[np.ndarray]:
+    return [crop_lit(on_black(Path(str(FLICK_BASES).format(i + 1)))) for i in range(6)]
+
+
+def has_flick_pieces() -> bool:
+    return FLICK_ARROW.exists() and Path(str(FLICK_BASES).format(1)).exists()
+
+
+def add_arrow(frame: Image.Image) -> Image.Image:
+    """The crystal arrow floating above the pill in a finished 768 px flick frame."""
+    arrow = Image.open(FLICK_ARROW).convert("RGBA")
+    arrow = arrow.crop(arrow.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox())
+    scale = ARROW_WIDTH * 623 / arrow.width
+    arrow = arrow.resize((round(arrow.width * scale), round(arrow.height * scale)), Image.LANCZOS)
+    pill_top = frame.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()[1]
+    frame.alpha_composite(arrow, ((frame.width - arrow.width) // 2, pill_top - ARROW_GAP - arrow.height))
+    return frame
+
+
+def sources() -> dict[str, list[np.ndarray]]:
+    """Each kind's six frames, from the HD set if present, else cut from the sheet."""
+    if HD_DIR.is_dir():
+        crops = {kind: [hd_crop(HD_DIR / name.format(i + 1)) for i in range(6)] for kind, name in HD_FILES.items()}
+        if has_flick_pieces():
+            crops["flick"] = flick_bases()
+        return crops
     sheet = np.asarray(Image.open(SHEET).convert("RGB")).astype(float)
-    OUT.mkdir(parents=True, exist_ok=True)
+    crops = {}
     for kind, rows in ROWS.items():
         boxes = cells(sheet, rows)
-        expected = 1 if kind == "guide" else 6
-        assert len(boxes) == expected, f"{kind}: found {len(boxes)} sprites, expected {expected}"
-        crops = [sheet[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes]
+        assert len(boxes) == 6, f"{kind}: found {len(boxes)} sprites, expected 6"
+        crops[kind] = [sheet[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes]
+    return crops
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    hd = HD_DIR.is_dir()
+    k = HD if hd else 1
+    pad = HD_PAD if hd else PAD
+    for kind, crops in sources().items():
         level = [c.max(2)[c.max(2) > THRESHOLD].mean() for c in crops]
         for index, crop in enumerate(crops):
             top, low = max(level), min(level)
             target = top * GAIN * (1 - PULSE * (top - level[index]) / max(top - low, 1e-6))
             crop = np.clip(crop * target / level[index], 0, 255)
             crop = 255 * (crop / 255) ** LIFT
-            sprite = Image.fromarray(to_rgba(crop, kind != "guide"), "RGBA")
+            sprite = Image.fromarray(to_rgba(crop), "RGBA")
             if kind == "tail":
-                frame = place(sprite, (132, 72), 130, 36)
+                frame = place(sprite, (132 * k, 72 * k), 130 * k, 36 * k)
             elif kind == "flick":
-                frame = place(sprite, (768, 768), 623 * sprite.width / (sprite.width - 2 * PAD), 553)
+                # The flick keeps its 768 px square (the disc flick's layout); it is already HD.
+                frame = place(sprite, (768, 768), 623 * sprite.width / (sprite.width - 2 * pad), 553)
+                if hd and has_flick_pieces():
+                    frame = add_arrow(frame)
             else:
-                frame = place(sprite, (212, 116), 210, 58)
-            name = "guide.png" if kind == "guide" else f"{kind}{index + 1}.png"
-            frame.save(OUT / name)
+                frame = place(sprite, (212 * k, 116 * k), 210 * k, 58 * k)
+            frame.save(OUT / f"{kind}{index + 1}.png")
     draw_guide().save(OUT / "guide.png")
-    print("wrote", OUT)
+    print("wrote", OUT, "(HD)" if hd else "")
 
 
 if __name__ == "__main__":
