@@ -223,7 +223,8 @@ void fragment(){
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
         // It rises out of its note ring and sinks under its end marker: faded over the short
         // piece at each end.
-        opacity*=smoothstep(0.0,1.0,beam_lead);
+        // The Pill beam runs solid right into its note, so the note sits on it with no gap.
+        if(!pill_beam) opacity*=smoothstep(0.0,1.0,beam_lead);
     }
     // SKD's l1/l2/l3 chips are fully opaque, uniform 6x6 texels. Their source
     // alpha is supplied by the batch color (.2 per overlapping quad), without

@@ -1,6 +1,6 @@
 """SYNK mode's Pill notes: cut from the painted sheet assets/synk_mode/source/pill_sheet.png
 (on black) into assets/synk_mode/pill/: tap1-6 (blue), hold1-6 (gold), tail1-6 (small gold),
-flick1-6 (orange with a chevron) and guide.png (the clear lane ring).
+flick1-6 (orange with a chevron); guide.png (the lane mark) is drawn to the same outline.
 
 Taps, holds and the guide go in SKD's 212x116 slots, tails in 132x72, flicks in a 768 px square
 with the pill centred at y 553 and 623 px wide (where the disc flick sits). Each pill keeps its
@@ -19,10 +19,17 @@ SHEET = ROOT / "assets/synk_mode/source/pill_sheet.png"
 OUT = ROOT / "assets/synk_mode/pill"
 
 # Rows of the sheet (y ranges) and how many frames each holds.
-ROWS = {"tap": (40, 166), "hold": (176, 306), "tail": (314, 408), "flick": (414, 546), "guide": (554, 690)}
+ROWS = {"tap": (40, 166), "hold": (176, 306), "tail": (314, 408), "flick": (414, 546)}
 THRESHOLD = 14      # brighter than this counts as part of a sprite
 PAD = 4             # glow kept around each sprite's bounding box
 BODY_ALPHA = .8     # least opacity inside the pill's outline
+# The sheet's frames change brightness a lot across the beat, and the dim ones looked dim in play.
+# Every frame is lifted to GAIN times the brightest frame, keeping a gentle PULSE: the sheet's
+# dimmest frame ends up PULSE darker than its brightest.
+GAIN = 1.15
+PULSE = .08
+# Lifts the dark glass inside each pill (applied after GAIN; below 1 brightens the darks most).
+LIFT = .9
 
 
 def cells(sheet: np.ndarray, rows: tuple[int, int]) -> list[tuple[int, int, int, int]]:
@@ -80,6 +87,33 @@ def place(sprite: Image.Image, size: tuple[int, int], width: float, centre_y: fl
     return frame
 
 
+def draw_guide() -> Image.Image:
+    """The lane mark on the judgment line, drawn rather than cut (the sheet's ring was rough): the
+    pill's outline as a fine bright crystal line, a fainter line just inside it, a soft glow out
+    and a barely-there glass fill, lit more along its top edge. Same size as the notes'
+    outline (x 6-205, 66 px tall), centred like SKD's guide ring."""
+    scale = 4
+    w, h = 212 * scale, 116 * scale
+    y, x = (np.mgrid[0:h, 0:w] + .5) / scale
+    radius = 33.0
+    # Centred at y 67, where SKD's guide frames put the ring's middle (the game places it there).
+    cx0, cx1, cy = 6 + radius, 205 - radius, 67.0
+    d = np.hypot(x - np.clip(x, cx0, cx1), y - cy) - radius      # signed distance to the outline
+    top = np.clip((cy - y) / radius, -1, 1)                        # 1 at the top edge, -1 at the bottom
+    light = 1 + .45 * top
+    rim = np.exp(-(d / .9) ** 2)
+    inner = np.exp(-((d + 4.5) / .6) ** 2) * .45
+    glow = np.exp(-(np.maximum(d, 0) / 3.5) ** 2) * (d > 0) * .4
+    fill = (d < 0) * (.08 + .10 * np.exp(d / 6))
+    alpha = np.clip((rim + inner) * light + glow + fill, 0, 1)
+    colour = np.array([.90, .96, 1.0]) * 255
+    # The lines are near white; the glow and fill keep a cool tint.
+    white = np.clip(rim * light, 0, 1)[..., None]
+    rgb = colour * (1 - white) + 255 * white
+    image = Image.fromarray(np.dstack([rgb, alpha[..., None] * 255]).round().astype(np.uint8), "RGBA")
+    return image.resize((212, 116), Image.LANCZOS)
+
+
 def main() -> None:
     sheet = np.asarray(Image.open(SHEET).convert("RGB")).astype(float)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -87,8 +121,14 @@ def main() -> None:
         boxes = cells(sheet, rows)
         expected = 1 if kind == "guide" else 6
         assert len(boxes) == expected, f"{kind}: found {len(boxes)} sprites, expected {expected}"
-        for index, (x0, y0, x1, y1) in enumerate(boxes):
-            sprite = Image.fromarray(to_rgba(sheet[y0:y1, x0:x1], kind != "guide"), "RGBA")
+        crops = [sheet[y0:y1, x0:x1] for x0, y0, x1, y1 in boxes]
+        level = [c.max(2)[c.max(2) > THRESHOLD].mean() for c in crops]
+        for index, crop in enumerate(crops):
+            top, low = max(level), min(level)
+            target = top * GAIN * (1 - PULSE * (top - level[index]) / max(top - low, 1e-6))
+            crop = np.clip(crop * target / level[index], 0, 255)
+            crop = 255 * (crop / 255) ** LIFT
+            sprite = Image.fromarray(to_rgba(crop, kind != "guide"), "RGBA")
             if kind == "tail":
                 frame = place(sprite, (132, 72), 130, 36)
             elif kind == "flick":
@@ -97,6 +137,7 @@ def main() -> None:
                 frame = place(sprite, (212, 116), 210, 58)
             name = "guide.png" if kind == "guide" else f"{kind}{index + 1}.png"
             frame.save(OUT / name)
+    draw_guide().save(OUT / "guide.png")
     print("wrote", OUT)
 
 
