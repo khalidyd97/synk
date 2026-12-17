@@ -163,11 +163,6 @@ func special_art(type:int,item:int,beat:float) -> Texture2D:
 	else:group=("s3" if type==3 else "s4")+str(clampi(item,0,5)+1)
 	return preload("res://scripts/ssrg_presentation_art.gd").TEXTURES.get("n"+group,null)
 
-func current_card() -> Dictionary:
-	if cards.is_empty():return {}
-	var value=cards[card_index]
-	return value if value is Dictionary else {}
-
 static func apply_events(notes:Array,config:Dictionary) -> void:
 	# Event schedules belong to the supplied metadata, not guessed SEQ flag meanings.
 	var events:Dictionary={}

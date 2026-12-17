@@ -2,7 +2,6 @@ extends Control
 const ScreenStyle = preload("res://scripts/screen_style.gd")
 const Action = preload("res://scripts/settings_action.gd")
 const Levels = preload("res://scripts/chart_levels.gd")
-const SsrgImport = preload("res://scripts/ssrg_import.gd")
 const SkdAudio = preload("res://scripts/ssrg_skd_audio.gd")
 const SkdResult = preload("res://scripts/ssrg_skd_result.gd")
 const UiIcons = preload("res://scripts/ui_icons.gd")
@@ -57,8 +56,6 @@ var image_picker: FileDialog
 var image_target = "background"
 var staged_audio = ""
 var staged_charts: Dictionary = {}
-var staged_label: Label
-var import_status: Label
 var import_button: Button
 var import_panel: Control
 var import_wizard:Control
@@ -131,7 +128,6 @@ var empty_state: Control
 # SKD's Left and Right containers (they slide in on entry) and the per-selection pieces.
 var left_side: Control
 var right_side: Control
-var shadow_layer: Control
 var detail: Control
 var touch_lock: Control
 var options_panel: Control
@@ -2521,20 +2517,9 @@ func import_game_pack(path:String,details:String) -> void:
 	if not details.is_empty():import_wizard.set_csv(details)
 	import_wizard.add_sources(PackedStringArray([path]))
 
-func clear_staged() -> void:
-	staged_audio="";staged_charts.clear();import_wizard.clear()
-
 func refresh_staged() -> void:
 	# Kept for older callers; the review wizard owns its current selection.
 	if import_wizard:import_wizard.update_controls()
-
-func staged_title() -> String:
-	for keys in staged_charts:
-		if not str(staged_charts[keys].title).is_empty(): return str(staged_charts[keys].title)
-	return ""
-
-func import_staged() -> void:
-	import_wizard.start_import()
 
 func store_song(audio_path:String,charts:Dictionary,meta:Dictionary) -> Dictionary:
 	# Compatibility entry point; interactive imports prepare on the worker instead.

@@ -63,21 +63,6 @@ func _draw() -> void:
 	var width = BOLD.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	draw_string(BOLD, Vector2((size.x - width) * .5, tile.end.y + font_size * 1.45), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f5f3ff").lerp(Color.WHITE, hover_amount))
 
-# Rounded tile with a smooth top-to-bottom gradient: every outline point is coloured by its
-# height, so the triangle fan interpolates the gradient exactly.
-func draw_gradient_tile(tile: Rect2, radius: float) -> void:
-	var outline = PackedVector2Array()
-	var corners = [[tile.position + Vector2(radius, radius), PI], [tile.position + Vector2(tile.size.x - radius, radius), PI * 1.5],
-		[tile.end - Vector2(radius, radius), 0.0], [tile.position + Vector2(radius, tile.size.y - radius), PI * .5]]
-	for corner in corners:
-		for step in 9: outline.append(corner[0] + Vector2.from_angle(corner[1] + step * PI * .5 / 8) * radius)
-	var points = PackedVector2Array([tile.get_center()]); var tints = PackedColorArray([colors[0].lerp(colors[1], .5)])
-	for i in outline.size() + 1:
-		var point = outline[i % outline.size()]
-		points.append(point); tints.append(colors[0].lerp(colors[1], (point.y - tile.position.y) / tile.size.y))
-	for i in range(1, points.size() - 1):
-		draw_polygon(PackedVector2Array([points[0], points[i], points[i + 1]]), PackedColorArray([tints[0], tints[i], tints[i + 1]]))
-
 func draw_icon(center: Vector2, r: float) -> void:
 	if icon_kind == "play":
 		var tri = PackedVector2Array([center + Vector2(-r * .7, -r), center + Vector2(r * 1.05, 0), center + Vector2(-r * .7, r)])

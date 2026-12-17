@@ -20,7 +20,6 @@ const HOLD_BLINK_TINT=Color(.5377358198165894,.5377358198165894,.537735819816589
 # (f593d0), TrackGlowL/R CardTierColorsGlow (f59408/f59430) and SideEffs the Eff RGB under their animated
 # alpha. Sides (CardTierColorsDark, f59494) are not built: see build_tier_pieces. CardBottomGold (bottom_gold) is only on for index 4 (f5959c-f595a8),
 # so it is never built here.
-const TIER_BAR_COLOR=Color(.31132078,.31132078,.31132078,.5882353)  # SKD's grey (no longer used for the bar)
 # The judgment bar is gold in the old and the new SSRG UI alike (a bar colour chosen in Settings wins).
 const GOLD_BAR_COLOR=Color8(255,220,65,149)
 const SBTS_BAR_COLOR=Color(1,1,1,.9)

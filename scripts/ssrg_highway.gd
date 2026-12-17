@@ -17,16 +17,7 @@ const SPARK_LIFE = 10.0/SPARK_FPS
 # The sparks are drawn live by this shader, so they glide every frame (tools/make_synk_mode_art.py
 # keeps the same sparks in its hit_* preview frames).
 const SPARK_SHADER = preload("res://scripts/synk_hit_sparks.gdshader")
-const LOOKAHEAD = .55
 var world: Node3D
-var floor_node: MeshInstance3D
-var band: MeshInstance3D
-# Lanes the current chart uses (rings show only there); rebuilt when a new run starts.
-var used_lanes: Dictionary = {}
-var used_for_size = -1
-var rings: Array = []
-var ring_materials: Array = []
-var press_lines: Array = []
 var hit_pool: Array = []
 var hits: Array = []
 # A flick's hit is the ordinary Effect_A flash, kept on the judgment bar like a tap, plus a
@@ -110,37 +101,7 @@ func _ready() -> void:
 	background_bank.append(source_background)
 	for profile in range(1,4):
 		var background=preload("res://scripts/ssrg_background.gd").new();add_child(background);background.configure(profile);background.hide();background_bank.append(background)
-	var w = world
-	var half = w.FRAME_HALF_WIDTH
-	floor_node = shaded_plane(Vector2(half * 2.0, 62.0), preload("res://scripts/ssrg_floor.gdshader"), Vector3(0, .026, -30.5), -7)
-	floor_node.material_override.set_shader_parameter("opacity", .32)
-	for side in [-1, 1]:
-		var rail = shaded_plane(Vector2(.95, 64.0), preload("res://scripts/ssrg_rail.gdshader"), Vector3(side * (half + .35), .08, -31.0), 2)
-		if side > 0: rail.rotation_degrees.y = 180
-	var band_mesh = QuadMesh.new(); band_mesh.size = Vector2(half * 2.0 + 1.2, w.JUDGMENT_DEPTH * 1.25)
-	var band_mat = ShaderMaterial.new(); band_mat.shader = preload("res://scripts/reference_note.gdshader")
-	band_mat.set_shader_parameter("note_brightness_applies", false)
-	band_mat.set_shader_parameter("artwork", preload("res://assets/ssrg/judgment.png")); band_mat.render_priority = -5
-	band = w.mesh_node(band_mesh, self, band_mat); band.position = Vector3(0, .04, 0); band.rotation_degrees.x = -90
-	band.visible = false   # the reference stage has no band; the rings mark the line
-	for lane in SynkChart.LANES:
-		var ring_mesh = QuadMesh.new(); ring_mesh.size = Vector2(w.LANE_WIDTH * 1.6, w.LANE_WIDTH * 1.6)
-		var ring_mat = ShaderMaterial.new(); ring_mat.shader = preload("res://scripts/ssrg_ring.gdshader"); ring_mat.render_priority = 3
-		var ring = w.mesh_node(ring_mesh, self, ring_mat)
-		ring.position = Vector3(w.lane_x(lane), .06, 0); ring.rotation_degrees.x = -90
-		ring.scale = Vector3(1, .55, 1)   # flattened onto the floor
-		rings.append(ring); ring_materials.append(ring_mat)
-	for i in 10:
-		var line = shaded_plane(Vector2(.5, 60.0), preload("res://scripts/ssrg_line.gdshader"), Vector3(0, .055, -30.0), 2)
-		line.material_override.set_shader_parameter("tint", Color(.75, .9, 1.0)); line.material_override.set_shader_parameter("strength", .5)
-		line.visible = false; press_lines.append(line)
 	refresh()
-
-func shaded_plane(size: Vector2, shader: Shader, at: Vector3, priority: int) -> MeshInstance3D:
-	var mesh = PlaneMesh.new(); mesh.size = size
-	var mat = ShaderMaterial.new(); mat.shader = shader; mat.render_priority = priority
-	var node = world.mesh_node(mesh, self, mat); node.position = at
-	return node
 
 func refresh() -> void:
 	active = world.game.uses_skd_stage()
@@ -1046,28 +1007,3 @@ func advance_hits(delta: float, playing: bool) -> void:
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 	if exact: drive_held_channels(playing)
-	return
-	if game.live.size() != used_for_size:
-		used_for_size = game.live.size(); used_lanes.clear()
-		for entry in game.live: used_lanes[clampi(roundi(float(entry.note.lane)), 0, SynkChart.MAX_LANE)] = true
-	# Target rings: brighten on a lane as its next note approaches the line.
-	var strengths: Array = []; strengths.resize(SynkChart.LANES); strengths.fill(0.0)
-	if game.mode in ["play", "paused"]:
-		var now = world.render_time()
-		for index in range(game.first_live_index(), game.live.size()):
-			var entry: Dictionary = game.live[index]
-			var t = float(entry.note.time) - now
-			if t > LOOKAHEAD: break
-			if entry.done or entry.started or t < -.1: continue
-			var lane = clampi(roundi(float(entry.note.lane)), 0, SynkChart.MAX_LANE)
-			strengths[lane] = maxf(strengths[lane], clampf(1.0 - t / LOOKAHEAD, 0.0, 1.0))
-	for lane in SynkChart.LANES:
-		ring_materials[lane].set_shader_parameter("strength", float(strengths[lane]))
-		rings[lane].visible = used_lanes.has(lane) or strengths[lane] > 0.0
-		rings[lane].position.x = world.note_x(lane)*world.width_at(1.0)
-	# Press lines: one thin light up the lane under each finger.
-	var touches: Array = game.pointers.values() if playing else []
-	for i in press_lines.size():
-		var line: MeshInstance3D = press_lines[i]
-		line.visible = i < touches.size()
-		if line.visible: line.position.x = world.lane_x(roundi(SynkCapture.lane(touches[i].position.x)))

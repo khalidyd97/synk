@@ -11,7 +11,6 @@ var result_cover:TextureRect
 var result_context:Label
 var result_artist:Label
 var result_combo:Label
-var result_rank:Label
 var result_accuracy:Label
 var result_gauge:Control
 var result_content:Control

@@ -28,10 +28,6 @@ func add(grade:String,fever_state:int) -> int:
 func settle() -> int:
 	awarded_bonus=pending_bonus;score+=pending_bonus;pending_bonus=0
 	return round_half_up(score)
-func current_score() -> int:
-	return round_half_up(score)
-func current_plain_score() -> int:
-	return round_half_up(plain_score)
 func current_pending_bonus() -> int:
 	return round_half_up(pending_bonus)
 func result_snapshot() -> Dictionary:

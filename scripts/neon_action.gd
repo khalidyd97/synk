@@ -180,16 +180,6 @@ func fit_caption() -> void:
 	caption.anchor_top=0; caption.anchor_bottom=1
 	caption.offset_top=0; caption.offset_bottom=0
 
-func set_content_icon(texture_value: Texture2D) -> void:
-	if content_icon==null:
-		content_icon=TextureRect.new(); add_child(content_icon)
-		content_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		content_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		content_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	content_icon.texture=texture_value
-	fitted_for=""
-	fit_caption()
-
 func update_aspect() -> void:
 	if art_material and size.y>0: art_material.set_shader_parameter("aspect",size.x/size.y)
 

@@ -65,10 +65,6 @@ func begin(from_rect: Rect2, current_combo: int, best_combo: int, title: String,
 func stop() -> void:
 	running = false; visible = false
 
-# Where the digits land: the MAX COMBO figure on the results screen.
-func set_target(rect: Rect2) -> void:
-	target_rect = rect
-
 func ease_out(t: float) -> float:
 	t = clampf(t,0,1); return 1.0-pow(1.0-t,3.0)
 func ease_in_out(t: float) -> float:

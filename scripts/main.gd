@@ -593,7 +593,6 @@ var record_help: Label
 var arrange_button: Button
 var kind_buttons: Array[Button] = []
 var record_types: Array=["tap","hold","slide"]
-var studio_kind_buttons: Dictionary = {}
 var arrange_selection: Dictionary = {}
 var arranging = false
 var arrange_touches: Dictionary = {}

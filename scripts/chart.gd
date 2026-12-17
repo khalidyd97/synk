@@ -5,7 +5,6 @@ const TYPES = ["tap", "hold", "slide", "flick"]
 # Gameplay, recording and the studio share thirteen positions, numbered 0..12.
 const LANES = 13
 const MAX_LANE = LANES - 1
-const LEGACY_MAX_LANE = 12
 const FORMAT_VERSION = 3
 var notes: Array = []
 var settings: Dictionary = {}

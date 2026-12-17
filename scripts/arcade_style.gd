@@ -37,7 +37,6 @@ const MONO_FILE = SANS_FILE
 static var _sans: FontVariation
 static var _sans_semi: FontVariation
 static var _sans_bold: FontVariation
-static var _head_semi: FontVariation
 # One font per weight, shared: controls that draw text every frame ask for it each time.
 static var _sans_cache: Dictionary = {}
 static func sans(weight: int = 500) -> Font:

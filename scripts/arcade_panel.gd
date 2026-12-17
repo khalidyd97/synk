@@ -4,7 +4,6 @@ extends Panel
 const Arcade = preload("res://scripts/arcade_style.gd")
 var accent := Arcade.CYAN
 var fill := Color(1, 1, 1, .05)
-var bracket := 18.0   # kept for callers; unused
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -203,13 +203,6 @@ func _draw() -> void:
 func guide_text(text: String, position: Vector2, width: float, font_size: int) -> void:
 	draw_string(ThemeDB.fallback_font,position,text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,Color("eee9ff"))
 
-func guide_bar(center: Vector2, width: float, color: Color) -> void:
-	for spread in [12,8,4,0]:
-		var style=StyleBoxFlat.new(); style.bg_color=Color(color,.055) if spread else color
-		style.set_corner_radius_all(5+spread)
-		if spread==0: style.border_color=Color("fff0ff"); style.set_border_width_all(2)
-		draw_style_box(style,Rect2(center-Vector2(width*.5,9),Vector2(width,18)).grow(spread))
-
 func draw_guide() -> void:
 	draw_rect(Rect2(Vector2(0,size.y*.18),Vector2(size.x,size.y*.69)),Color("030713"))
 	guide_text(str(SynkChart.LANES)+" LANES  /  FOLLOW THE LIGHT",Vector2(size.x*.1,size.y*.25),size.x*.8,28)

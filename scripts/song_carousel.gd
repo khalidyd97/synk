@@ -19,36 +19,6 @@ func _ready() -> void:
     resized.connect(layout_cards)
     visibility_changed.connect(func():
         if not is_visible_in_tree(): dragging=false; pointer_id=-2; drag_velocity=0)
-func set_songs(value: Array,selected_id: String,game: Control) -> void:
-    var previous_ids=entries.map(func(e): return str(e.id))
-    var next_ids=value.map(func(e): return str(e.id))
-    var same=previous_ids==next_ids
-    var existing: Dictionary={}
-    for card in cards: existing[str(card.get_meta("song_id"))]=card
-    entries=value.duplicate(true); cards=[]
-    var selected=0
-    for i in entries.size():
-        var entry=entries[i]; var id=str(entry.id)
-        if id==selected_id: selected=i
-        var tinted=id!="eclipse" and not game.has_custom_cover(id)
-        var tint=game.cover_tint_for_id(id) if tinted else Color.WHITE
-        var card=existing.get(id)
-        if card==null:
-            card=Tile.new(str(entry.title),str(entry.badge),game.cover_texture_for_id(id),tint)
-            card.compact=true; add_child(card); card.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            card.set_meta("song_id",id)
-        else:
-            existing.erase(id); card.title_label.text=entry.title; card.badge_label.text=entry.badge
-            card.cover_rect.texture=game.cover_texture_for_id(id); card.cover_rect.self_modulate=tint
-        cards.append(card)
-    for card in existing.values(): remove_child(card); card.queue_free()
-    current=selected
-    if not same:
-        dragging=false; pointer_id=-2; drag_velocity=0; shown=float(current)
-    layout_cards()
-func select_id(id: String) -> void:
-    for i in entries.size():
-        if str(entries[i].id)==id: current=i; return
 func choose(index: int) -> void:
     if entries.is_empty(): return
     var next=clampi(index,0,entries.size()-1)

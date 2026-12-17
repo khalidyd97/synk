@@ -212,7 +212,6 @@ func draw_play_icon(c: Vector2, on_light := false) -> void:
 # down to the judgement line (circle notes, a blue tap and a hold with its trail), over the
 # faint beat-grid lines of the chart editor.
 const CIRCLE_NOTE = preload("res://assets/neon/Circle_Note_Reference.png")
-const TAP_NOTE = preload("res://assets/neon/Tap_Note_Blue_Preview.png")
 func track_point(c: Vector2, s: float, lane: float, depth: float) -> Vector2:
 	# depth 0 = far end (top), 1 = judgement line (bottom); lane -1..1 across the track.
 	var y = c.y - s * 1.0 + depth * s * 1.75

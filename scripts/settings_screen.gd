@@ -25,7 +25,6 @@ var curved_road_switch: Switch
 # The SSRG highway is a fixed flat view: its style hides the angle row.
 var color_pickers: Dictionary = {}
 var color_reset_buttons: Dictionary = {}
-var rail_glow_input: Stepper
 var color_mode_tiles: Dictionary = {}
 
 # A − value + control. Setting `value` (in code or with the buttons) emits value_changed.
