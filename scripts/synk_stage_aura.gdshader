@@ -336,8 +336,7 @@ void fragment() {
 	}
 	// Nothing is drawn under the highway.
 	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
-	// Horizon floor: no shadow under the glass road; the stage shows through it.
-	mask = max(mask, horizon);
+	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
 	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone);
 	if (photo_on) {
 		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a

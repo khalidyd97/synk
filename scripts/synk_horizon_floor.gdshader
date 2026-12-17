@@ -53,9 +53,8 @@ void fragment() {
 	float far = clamp(1.0 - q, 0.0, 1.0);
 
 	vec3 col = vec3(0.0);
-	// The sunset's reflection on the floor: a faint warm glow down the middle, far away.
-	float reflect = exp(-pow(lane / (2.2 + 3.0 * far), 2.0)) * (0.02 + 0.12 * pow(far, 2.0));
-	col += CORAL * reflect;
+	// No glow of its own on the road (no sunset reflection): nothing but the road, its edge lines
+	// and the judgment bar.
 
 	// The road: solid black (ALPHA below), with no glints across it. No rails: nothing marks
 	// its edges but where the black and its lane lines end.
