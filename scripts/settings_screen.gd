@@ -618,7 +618,7 @@ func build_notes(items: VBoxContainer) -> void:
     add_control(trail,trail_style_input)
     preload("res://scripts/modal_input.gd").register(trail_style_input.get_popup())
     trail_style_input.item_selected.connect(func(index): game.change_trail_style("solid" if index==1 else "neon"))
-    var design=row(items,"Note design","SYNK mode: the painted disc, or a drawn note with a warm glow: Bar, Lens (pointed ends), Brackets (close as they reach the line), Shard (a faceted diamond) or Glow disc (the disc as a glowing oval).")
+    var design=row(items,"Note design","SYNK mode: the painted disc, or a drawn note with a warm glow: Bar, Lens (pointed ends), Brackets (close as they reach the line), Shard (a faceted diamond) or Glow disc (the disc as a glowing oval). Glass, Champagne and Pill are painted notes; Pill's holds are a wide gold band.")
     note_design_input=OptionButton.new()
     for key in game.SYNK_NOTE_DESIGNS: note_design_input.add_item(game.SYNK_NOTE_DESIGNS[key])
     note_design_input.add_theme_font_size_override("font_size",21); note_design_input.get_popup().add_theme_font_size_override("font_size",21)

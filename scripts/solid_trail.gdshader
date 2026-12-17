@@ -112,6 +112,9 @@ void vertex(){
         vec2 cut_normal=trail_end?first:second;
         if(synk_beam && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
+        // The Pill beam is level across everywhere, its own width at every point: it meets its
+        // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
+        if(pill_beam) point=center+vec2(UV2.y*width,0.0);
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && ssrg_warp.x>0.5 && length(CUSTOM0)>0.0){
@@ -190,28 +193,18 @@ void fragment(){
         // Solid across its whole width, not see-through: only the edge just outside the rims fades.
         opacity=max(inside*.95,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
         if(pill_beam){
-            vec3 rim_gold=synk_turn(vec3(1.0,.82,.34),beam_tone);
-            vec3 amber=synk_turn(vec3(.34,.19,.03),beam_tone);
-            vec3 deep=synk_turn(vec3(.16,.08,.01),beam_tone);
-            vec3 bar_gold=synk_turn(vec3(1.0,.90,.62),beam_tone);
-            // Facets: slanted planes catching the light in turn along the beam, brighter near the rims.
-            float slant=fract(world_z*.32+across*(UV.x>.5?1.0:-1.0)*.9);
-            float facet=smoothstep(.0,.5,slant)*smoothstep(1.0,.5,slant);
-            float body_mix=.35+.45*facet*(.4+.6*across);
-            vec3 body=mix(deep,amber,body_mix);
-            float outer=exp(-pow((across-.91)/max(.035,aa*1.5),2.0));
-            float halo=exp(-pow((across-.91)/.12,2.0))*.45;
-            float inner=exp(-pow((across-.74)/max(.03,aa*1.5),2.0))*.45;
-            // The crystal bar: pale gold, a white glint along one side of its ridge.
-            float bar=1.0-smoothstep(.12,.16+aa,across);
-            float ridge=exp(-pow((UV.x*2.0-1.0-.03)/max(.035,aa*1.5),2.0));
-            float flow2=.5+.5*sin(world_z*.7+TIME*(held?9.0:3.0));
-            vec3 light=body*(held?1.9+.5*flow2:1.0);
-            light=mix(light,bar_gold*(.75+.25*facet),bar*.9)+vec3(1.0,.98,.92)*ridge*(held?1.0:.7);
-            light+=rim_gold*(outer*1.25+halo)+rim_gold*inner;
-            if(held) light+=rim_gold*pow(max(0.0,1.0-across),2.0)*.25*(.7+.3*flow2);
+            // Clean gold glass, as bright as the pill holds: a luminous gold body, lighter toward
+            // its middle, one crisp bright rim each side with a soft glow. No facets or inner bar.
+            vec3 gold=synk_turn(vec3(1.0,.70,.16),beam_tone);
+            vec3 cream=synk_turn(vec3(1.0,.92,.62),beam_tone);
+            float centre=pow(max(0.0,1.0-across),1.6);
+            float flow2=.5+.5*sin(world_z*.5-TIME*(held?8.0:2.0));
+            vec3 body=mix(gold*.62,cream*.85,centre*.55)*(held?1.25+.15*flow2:1.0);
+            float rim2=exp(-pow((across-.93)/max(.035,aa*1.5),2.0));
+            float halo=exp(-pow((across-.93)/.10,2.0))*.35;
+            vec3 light=body*inside+mix(gold,vec3(1.0,.97,.85),.55)*(rim2*1.3+halo);
             color=light/max(max(light.r,max(light.g,light.b)),1.0);
-            opacity=max(inside*.94,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
+            opacity=max(inside*(held?.88:.78),clamp(rim2+halo,0.0,1.0));
         }
         if(thin_line){
             float hot=1.0-smoothstep(.15,.85,across);
@@ -223,7 +216,8 @@ void fragment(){
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
         // It rises out of its note ring and sinks under its end marker: faded over the short
         // piece at each end.
-        // The Pill beam runs solid right into its note, so the note sits on it with no gap.
+        // The Pill beam runs solid right up to its note and end note (level-cut through their
+        // centres, so nothing pokes out), with no fade that would leave a gap.
         if(!pill_beam) opacity*=smoothstep(0.0,1.0,beam_lead);
     }
     // SKD's l1/l2/l3 chips are fully opaque, uniform 6x6 texels. Their source

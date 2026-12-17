@@ -2217,8 +2217,8 @@ func build_bar_controls() -> void:
 	refresh_speed()
 
 # --- SSRG settings: everything that only changes SSRG games, kept here instead of the global Settings ---
-# Two columns. Play: note speed, note size, X judge, touch sync, disable health. Look & songs: Unified UI,
-# SSRG look (SSRG highway only), add songs and log out. All settings opens the global Settings.
+# Two columns. Play: note speed, note size, X judge, touch sync, disable health. Look & songs: SYNK look,
+# Unified UI, Skin, add songs and log out. All settings opens the global Settings.
 var ssrg_settings: Control
 func open_ssrg_settings() -> void:
 	close_ssrg_settings()
@@ -2236,8 +2236,8 @@ func open_ssrg_settings() -> void:
 		["Touch sync","Positive makes up for touches that arrive late.","stepper",func(): return ("%+d ms" % int(game.ssrg_touch_sync_ms)) if int(game.ssrg_touch_sync_ms) != 0 else "0 ms",func(d): game.change_ssrg_touch_sync(game.ssrg_touch_sync_ms+5.0*d)],
 		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
 	var look_rows: Array = [["SYNK look","Flat song list and results. Off shows each game's own art.","toggle",flat(),func(on): set_flat(on)],["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
-	if game.highway_style == "ssrg":
-		look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
+	# Always offered: SSRG songs play on the SSRG highway whatever the main highway style is.
+	look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
 	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
 	if game.app_login != null and game.app_login.required():
 		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])
