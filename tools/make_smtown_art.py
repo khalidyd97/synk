@@ -40,6 +40,10 @@ RENAMED = {
     "rail_original": "Main_Floor_2",
     "guide_original": "note_guide 01",
     "beam_original": "press line_6",
+    # SMTOWN's own judgement words (white; SYNK tints them). The super PERFECT keeps SMTOWN's Text_perpect_super.
+    "Text_perpect": "img_result_text_pf",
+    "Text_good": "img_result_text_gd",
+    "Text_miss": "img_result_text_ms",
 }
 
 # Slots left as the built-in SKD art even though SMTOWN has them: the judgment bar stays SKD's gold bar.
@@ -60,6 +64,42 @@ def darken_panel(src, dst):
     mask = (arr[:, :, 3] > 0) & (rgb.min(axis=2) <= 0.75 * 255)
     rgb[mask] *= PANEL_DARKNESS
     Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA").save(dst)
+
+
+# SMTOWN's rave gauge is purple with a blue leading section (its screenshot), where PLEDIS's borrowed plasma is
+# pink. Recolour each plasma frame to a target hue, keeping every pixel's brightness and saturation so the white
+# electric streaks and the soft edges stay white: the lower phases and the back fill go purple, the top phase and
+# the fill-head tails go blue.
+import colorsys  # noqa: E402
+
+# SMTOWN's exact rave-gauge tier hues, sampled from ingame_5_hud's fill bands (#ac53ed / #248fdb).
+GAUGE_PURPLE = colorsys.hsv_to_rgb(275 / 360.0, 1.0, 1.0)
+GAUGE_BLUE = colorsys.hsv_to_rgb(205 / 360.0, 1.0, 1.0)
+
+
+def gauge_hue_rgb(rel):
+    if not rel.startswith("presentation/"):
+        return None
+    name = rel.split("/")[-1]
+    if name.startswith("Fever_G_Fever_4") or name.startswith("Fever_L_"):
+        return GAUGE_BLUE
+    if name.startswith("Fever_G_Fever_") or name in ("Fever_G_Energy.png",):
+        return GAUGE_PURPLE
+    return None
+
+
+def recolor(src, dst, hue_rgb):
+    img = Image.open(src).convert("RGBA")
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    rgb = arr[:, :, :3]
+    v = rgb.max(axis=2)
+    mn = rgb.min(axis=2)
+    s = np.where(v > 0, (v - mn) / np.where(v > 0, v, 1.0), 0.0)
+    base = np.array(hue_rgb, dtype=np.float32)
+    # HSV->RGB at the target hue, keeping this pixel's own s and v: white (s~0) stays white.
+    out = (v[:, :, None] * ((1.0 - s[:, :, None]) + s[:, :, None] * base[None, None, :]))
+    arr[:, :, :3] = out
+    Image.fromarray((arr * 255.0).clip(0, 255).astype(np.uint8), "RGBA").save(dst)
 
 
 def key(name):
@@ -131,8 +171,11 @@ def main():
             continue
         target = OUT / "art" / rel
         target.parent.mkdir(parents=True, exist_ok=True)
+        gauge_rgb = gauge_hue_rgb(rel)
         if rel in DARK_PANELS:
             darken_panel(path, target)
+        elif gauge_rgb is not None:
+            recolor(path, target, gauge_rgb)
         else:
             shutil.copyfile(path, target)
         listed.append(rel)

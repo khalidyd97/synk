@@ -458,8 +458,10 @@ func newer_hud() -> bool:
 	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui() or game.smtown_ssrg_ui() or game.old_ssrg_ui()) and not game.synk_mode()
 func draw_sbts_hud(unit:float,alpha:float) -> void:
 	var color=Color(1,1,1,alpha)
-	var right=size.x
-	var sprites:bool=game.pledis_ssrg_ui() or game.smtown_ssrg_ui() or game.old_ssrg_ui()
+	var smtown:bool=game.smtown_ssrg_ui()
+	# SMTOWN pulls the whole right-side rave panel (label, gauge and bonus) in from the screen edge a touch.
+	var right=size.x-(22.0*unit if smtown else 0.0)
+	var sprites:bool=game.pledis_ssrg_ui() or smtown or game.old_ssrg_ui()
 	# The old UI (its gameplay screenshot) slants its rave words and writes the bonus in cyan, without a box.
 	var old_look:bool=game.old_ssrg_ui()
 	# score_back (-110,317) scale (-452,85): x 6..458 from the left, 3..88 from the top, mirrored; its twin
@@ -475,13 +477,12 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 	if sprites:
 		# PLEDIS: its "S SCORE" sprite (text_score, 92x24) and its upright 30x38 score digits in SKD's slots
 		# (UINumber right edges 249,229,... and commas at 169 / 99), moved so the last digit ends 381 from the left.
-		# SMTOWN centres the number in its panel and nudges it toward the chevron (its screenshot); PLEDIS keeps
+		# SMTOWN centres the number in its panel, a touch toward the chevron (its screenshot); PLEDIS keeps
 		# its own baseline and right edge.
-		var smtown:bool=game.smtown_ssrg_ui()
 		var caption_y:float=12.0 if smtown else 10.0
 		var digit_y:float=24.0 if smtown else 36.0
 		var comma_y:float=45.0 if smtown else 57.0
-		var digit_x:float=35.0 if smtown else 0.0
+		var digit_x:float=16.0 if smtown else 0.0
 		# SMTOWN's score reads bright white (its screenshot); PLEDIS keeps its silver digits.
 		var num_color:Color=Color(1.35,1.35,1.35,alpha) if smtown else color
 		draw_texture_rect(caption,Rect2(Vector2(92,caption_y)*unit,Vector2(92,24)*unit),false,color)
@@ -502,7 +503,9 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 	var skd=presentation.skd_hud
 	# fever_gauge: every fill 382x29 at x 12..394 from the right, centred 60 from the top; its label (228x42,
 	# the level's Fever_T sprite) at 4..232 from the right, 8 from the top.
-	var gauge_rect=Rect2(Vector2(right-394*unit,45.5*unit),Vector2(382,29)*unit)
+	# SMTOWN insets the gauge's right end so the bar does not touch the panel border.
+	var gauge_w:float=382.0-(26.0 if smtown else 0.0)
+	var gauge_rect=Rect2(Vector2(right-394*unit,45.5*unit),Vector2(gauge_w,29)*unit)
 	draw_texture_rect(gauge,gauge_rect,false,color)
 	draw_texture_rect_region(artwork.get("Fever_G_Fever_5",gauge),Rect2(gauge_rect.position,Vector2(gauge_rect.size.x*clampf(float(skd.back.value),0,1),gauge_rect.size.y)),Rect2(0,0,382*clampf(float(skd.back.value),0,1),29),color)
 	for index in int(skd.level)+1:
