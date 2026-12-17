@@ -24,6 +24,28 @@ uniform float slide = 0.0;    // 0..1, how fast the held slide is moving
 uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbons along
 uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow where the road ends
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
+// The song's gameplay background (or its blurred album art) under the stage, blended in: dimmed
+// and faded toward the road and the screen's edges so the notes stay clear, a touch less
+// saturated, with the stage's light (ribbons, dust, glows) added on top. Off: plain black.
+uniform bool photo_on = false;
+uniform sampler2D photo : source_color, filter_linear_mipmap, repeat_disable;
+uniform float photo_aspect = 1.7778;
+const float PHOTO_LEVEL = 0.42;     // its brightness behind the stage
+const float PHOTO_SATURATION = 0.8;
+const float PHOTO_UNDER_ROAD = 0.7;  // its strength under the see-through road
+vec3 backdrop_photo(vec2 at) {
+	// Fill the screen without stretching, cropping whatever sticks out.
+	vec2 fit = photo_aspect > aspect ? vec2(aspect / photo_aspect, 1.0) : vec2(1.0, photo_aspect / aspect);
+	vec3 c = texture(photo, (at - 0.5) * fit + 0.5).rgb;
+	float grey = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(vec3(grey), c, PHOTO_SATURATION);
+	// Darker toward the screen's edges, its top (the score and life) and its bottom (the judgment
+	// line and the hands).
+	vec2 v = (at - vec2(0.5, 0.42)) * vec2(aspect / 1.7778, 1.0);
+	float vignette = smoothstep(0.95, 0.25, length(v));
+	float floor_fade = mix(1.0, 0.55, smoothstep(0.55, 1.0, at.y)) * mix(0.6, 1.0, smoothstep(0.0, 0.3, at.y));
+	return c * PHOTO_LEVEL * mix(0.45, 1.0, vignette) * floor_fade;
+}
 // Which animation (main.gd SYNK_BACKDROPS): 0 waves (the arc ribbons), 1 sun rings,
 // 2 light dust, 3 aurora, 4 ember skyline, 5 sun rings and light dust together.
 uniform int style = 0;
@@ -316,6 +338,13 @@ void fragment() {
 	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
 	// Horizon floor: no shadow under the glass road; the stage shows through it.
 	mask = max(mask, horizon);
-	ALBEDO = synk_turn(mix(vec3(0.0), col, mask), tone) * brightness;
+	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone);
+	if (photo_on) {
+		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a
+		// little dimmer there so the notes stay clear, and the stage's light is added over it.
+		float clear = road_mask_soft(at, 0.12);
+		stage += backdrop_photo(at) * mix(PHOTO_UNDER_ROAD, 1.0, clear);
+	}
+	ALBEDO = stage * brightness;
 	ALPHA = 1.0;
 }

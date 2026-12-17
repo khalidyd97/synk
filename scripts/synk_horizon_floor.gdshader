@@ -16,9 +16,9 @@ uniform float lane_step = 1.0;          // world units between lane centres (hig
 uniform float travel_seconds = 1.0;     // how long a note takes from the far end to the line
 uniform float beat_now = 0.0;           // the song's beat at the judgment line
 uniform float beats_per_second = 2.0;
-uniform float edge = 7.3;              // the road's two edge lines, in lanes from the middle: past
-                                        // the outer lanes' centres (6) by more than half a lane, so
-                                        // lane 1 and 13 notes sit inside the road
+uniform float edge = 7.8;              // the road's two edge lines, in lanes from the middle: just
+                                        // outside the outer lanes' notes and hit marks at the chosen
+                                        // Note size (ssrg_stage.gd horizon_edge)
 uniform float bar_center = 0.23;       // the bar's middle, toward the player from the judged line: the
                                         // centre of the lane's hit ring as it is drawn on the floor
 uniform float bar_half = 0.88;         // half the judgment bar's depth on the floor, in world units: a
@@ -26,6 +26,8 @@ uniform float bar_half = 0.88;         // half the judgment bar's depth on the f
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
+uniform float road_opacity = 1.0;       // the road's own darkness (ssrg_stage.gd SYNK_ROAD_OPACITY); its
+                                        // lines, bar and rails stay as bright
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 
 const vec3 CORAL = vec3(1.0, 0.42, 0.24);
@@ -102,7 +104,9 @@ void fragment() {
 	col += rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
 
 	ALBEDO = synk_turn(col, tone) * reveal;
-	// A little see-through far away: the stage behind shows faintly through the road; the glow
-	// toward the player and the bar are opaque.
-	ALPHA = glass * mix(0.8, 1.0, max(inside_bar, rise)) * reveal;
+	// See-through: the stage and the song's background show through the road (road_opacity);
+	// its light (the bar, the edge lines, the glow toward the player) keeps its full strength.
+	float road = glass * mix(0.8, 1.0, max(inside_bar, rise)) * road_opacity;
+	float light = clamp(max(col.r, max(col.g, col.b)) * 2.5 - 0.25, 0.0, 1.0);
+	ALPHA = max(road, light * glass) * reveal;
 }

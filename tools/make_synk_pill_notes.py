@@ -1,5 +1,5 @@
 """SYNK mode's Pill notes: cut from the painted sheet assets/synk_mode/source/pill_sheet.png
-(on black) into assets/synk_mode/pill/: tap1-6 (blue), hold1-6 (gold), tail1-6 (small gold),
+(on black) into assets/synk_mode/pill/: tap1-6 (white), hold1-6 (gold), tail1-6 (small gold),
 flick1-6 (orange with a chevron); guide.png (the lane mark) is drawn to the same outline.
 
 Taps, holds and the guide go in SKD's 212x116 slots, tails in 132x72, flicks in a 768 px square
@@ -19,7 +19,7 @@ SHEET = ROOT / "assets/synk_mode/source/pill_sheet.png"
 OUT = ROOT / "assets/synk_mode/pill"
 
 # Rows of the sheet (y ranges) and how many frames each holds.
-ROWS = {"tap": (40, 166), "hold": (176, 306), "tail": (314, 408), "flick": (414, 546)}
+ROWS = {"tap": (38, 170), "hold": (174, 311), "tail": (312, 411), "flick": (411, 547)}
 THRESHOLD = 14      # brighter than this counts as part of a sprite
 PAD = 4             # glow kept around each sprite's bounding box
 BODY_ALPHA = .8     # least opacity inside the pill's outline
@@ -90,7 +90,7 @@ def place(sprite: Image.Image, size: tuple[int, int], width: float, centre_y: fl
 def draw_guide() -> Image.Image:
     """The lane mark on the judgment line, drawn rather than cut (the sheet's ring was rough): the
     pill's outline as a fine bright crystal line, a fainter line just inside it, a soft glow out
-    and a barely-there glass fill, lit more along its top edge. Same size as the notes'
+    and a frosted glass fill (more solid than see-through), lit more along its top edge. Same size as the notes'
     outline (x 6-205, 66 px tall), centred like SKD's guide ring."""
     scale = 4
     w, h = 212 * scale, 116 * scale
@@ -101,10 +101,10 @@ def draw_guide() -> Image.Image:
     d = np.hypot(x - np.clip(x, cx0, cx1), y - cy) - radius      # signed distance to the outline
     top = np.clip((cy - y) / radius, -1, 1)                        # 1 at the top edge, -1 at the bottom
     light = 1 + .45 * top
-    rim = np.exp(-(d / .9) ** 2)
-    inner = np.exp(-((d + 4.5) / .6) ** 2) * .45
-    glow = np.exp(-(np.maximum(d, 0) / 3.5) ** 2) * (d > 0) * .4
-    fill = (d < 0) * (.08 + .10 * np.exp(d / 6))
+    rim = np.exp(-(d / 1.3) ** 2)
+    inner = np.exp(-((d + 4.5) / .8) ** 2) * .75
+    glow = np.exp(-(np.maximum(d, 0) / 3.5) ** 2) * (d > 0) * .6
+    fill = (d < 0) * (.24 + .14 * np.exp(d / 6))
     alpha = np.clip((rim + inner) * light + glow + fill, 0, 1)
     colour = np.array([.90, .96, 1.0]) * 255
     # The lines are near white; the glow and fill keep a cool tint.

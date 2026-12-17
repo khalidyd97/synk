@@ -103,6 +103,15 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("brightness", brightness)
 	material.set_shader_parameter("horizon", 1.0 if game.synk_highway_design == "horizon" else 0.0)
 	material.set_shader_parameter("style", int(game.SYNK_BACKDROP_STYLES.get(game.synk_backdrop_style, 6)))
+	# The song's background (set_cover keeps it, or the blurred album art, on the cover material),
+	# blended in under the stage; none in the recorder, which turns the song's artwork off.
+	var cover_mat: ShaderMaterial = world.cover_material
+	var photo: Texture2D = cover_mat.get_shader_parameter("cover_blurred") if cover_mat else null
+	var photo_on: bool = photo != null and not bool(cover_mat.get_shader_parameter("plain")) and not game.uses_recorder_colors()
+	material.set_shader_parameter("photo_on", photo_on)
+	if photo_on:
+		material.set_shader_parameter("photo", photo)
+		material.set_shader_parameter("photo_aspect", float(photo.get_width()) / maxf(1.0, photo.get_height()))
 	follow_held(delta, view)
 	material.set_shader_parameter("beats_total", beats)
 	if game.judged != seen_judged:

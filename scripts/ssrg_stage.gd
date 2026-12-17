@@ -85,6 +85,13 @@ var entrance_shadow: MeshInstance3D
 # SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
 # into a sunset glow, drawn in place of the rails and the judgment bar.
 var horizon_floor: MeshInstance3D
+# The Horizon floor's edge lines, in lanes from the middle: just outside the outer lanes' notes
+# and their hit marks (half a 212-unit note face past lane 6, at the chosen Note size), so the
+# lane 1 and 13 marks never cross the edge line.
+const HORIZON_EDGE_MARGIN = .2
+func horizon_edge(world: Node3D) -> float:
+	var half_note: float=106.0*world.ssrg_art_scale()/(62.71392*(1.0+world.road_spread))
+	return 6.0+half_note+HORIZON_EDGE_MARGIN
 # The Horizon judgment bar's half depth at 100% note size, per note design: measured on screen so
 # the bar is a little taller than the note (glow included) sitting on the line. (The Bar keeps
 # its roomier .55.) The whole bar scales with Note size, like the notes and their markers.
@@ -458,6 +465,7 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
 		# The judgment bar covers the notes: as tall as the chosen design, at the chosen Note size.
 		floor_mat.set_shader_parameter("bar_half",judgment_bar_half(world))
+		floor_mat.set_shader_parameter("edge",horizon_edge(world))
 		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
@@ -592,6 +600,9 @@ func warmup(world: Node3D) -> void :
 
 # SYNK mode's palette (the SYNK logo's coral and amber on near-black, cream highlights).
 const SYNK_FLOOR = Color("000000")   # the guide's road is pure black
+# SYNK mode's road is see-through: 70% of its colour, at the player's Highway opacity, so the
+# stage and the song's background show through it a little.
+const SYNK_ROAD_OPACITY = .7
 const SYNK_GLOW = Color("3a3a44")   # a dim cool grey under the dark base bar
 const SYNK_SCAN = Color("ffd9a8")
 # SYNK mode's rail designs (tools/make_synk_mode_art.py), by the game's synk_rail_design.
@@ -651,6 +662,10 @@ func configure(world: Node3D) -> void :
 		piece.material_override.set_shader_parameter("note_shape",shape); piece.material_override.set_shader_parameter("shape_box",world.SYNK_GUIDE_BOX)
 		# The Glow bar note design draws the markers as bar outlines.
 		piece.material_override.set_shader_parameter("note_design",world.game.synk_note_design_index() if synk else 0)
+		# SYNK mode's markers lie on the road in its perspective, like the floor they sit on.
+		piece.material_override.set_shader_parameter("on_road",synk)
+		# Pill marks are drawn by the shader, so their ends stay round on the road.
+		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design=="pill")
 	# SYNK mode adaptive colours: the stage's gold art turned to the cover's main colour.
 	var tone:Vector3=world.synk_tone("stage") if synk else world.SYNK_PLAIN_TONE
 	for piece in receptors+feedback_marks+rails+rail_overlays+[press]:piece.material_override.set_shader_parameter("tone",tone)
@@ -681,7 +696,8 @@ func configure(world: Node3D) -> void :
 		rail.material_override.set_shader_parameter("artwork", SBTS_RAILS[rails.find(rail)] if sbts else rail_art)
 		rail.material_override.set_shader_parameter("tint", rail_tint)
 		# SBTS's road is see-through: the song's photo shows through it (its gameplay screenshot).
-		rail.material_override.set_shader_parameter("floor_opacity",SBTS_FLOOR_OPACITY if sbts else clampf(float(world.game.highway_opacity),.3,1.6))
+		var opacity:float=clampf(float(world.game.highway_opacity),.3,1.6)
+		rail.material_override.set_shader_parameter("floor_opacity",SBTS_FLOOR_OPACITY if sbts else opacity*(SYNK_ROAD_OPACITY if synk else 1.0))
 		rail.material_override.set_shader_parameter("floor_tint",world.element_color("track",SYNK_FLOOR if synk else Color.BLACK))
 	# The recorder shows SYNK mode's stage just as play does: its colours, rails and glow.
 	for piece in rails+rail_overlays: piece.material_override.set_shader_parameter("calm",0.0)
@@ -691,6 +707,7 @@ func configure(world: Node3D) -> void :
 		overlay.material_override.set_shader_parameter("tint", rail_tint)
 	if horizon:
 		var floor_mat: ShaderMaterial=horizon_floor.material_override
+		floor_mat.set_shader_parameter("road_opacity",clampf(float(world.game.highway_opacity),.3,1.6)*SYNK_ROAD_OPACITY)
 		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
 	for rail in old_rails:

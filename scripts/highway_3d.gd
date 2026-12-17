@@ -430,7 +430,8 @@ func blurred_cover(texture: Texture2D) -> Texture2D:
 # cover's first colour, holds and slides the second, flicks the third, and the stage (rails,
 # judgment bar, lane markers, backdrop) follows the first.
 const SYNK_ART_HUES = {"tap": .09, "hold": .05, "flick": .10, "stage": .075}
-# The Pill notes' own hues: blue taps, gold holds, orange flicks.
+# The Pill notes' own hues: gold holds, orange flicks. Taps are painted white: adaptive colours
+# turn their hue but white has almost no colour to turn, so they stay white.
 const PILL_ART_HUES = {"tap": .54, "hold": .12, "flick": .09, "stage": .075}
 const SYNK_PLAIN_TONE = Vector3(0, 1, 1)
 # Where the round note sits in its sprite (centre x, centre y, radius x, radius y, in UV),
@@ -1880,15 +1881,17 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
 # a little wider than its thin beam.
 const SYNK_CONNECTOR_SCALE=1.6
-const SYNK_PILL_CONNECTOR_SCALE=1.5   # the small pill widened to cover the end of the wide pill beam
+const SYNK_PILL_CONNECTOR_SCALE=1.5   # the collar frame is the tail's, so its band spans the pill beam exactly
 const SYNK_GLOW_BAR_CONNECTOR_SCALE=.75   # with Glow bar notes: a small bead on the thin line
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
-	# With Pill notes the marker is the small gold pill (the hold's own tail).
+	# With Pill notes the marker is a flush collar: a thin cream band lying across the beam,
+	# exactly as wide as it (tools/make_synk_pill_connectors.py), so it reads as part of the trail.
 	var pill:bool=game.synk_note_design=="pill"
+	var art:Texture2D=preload("res://assets/synk_mode/pill/collar.png") if pill else preload("res://assets/synk_mode/connector.png")
 	cap.material_override=shared("synk_connector|%s|%s" % [tone,pill], func():
 		var m=ShaderMaterial.new(); m.shader=preload("res://scripts/reference_note.gdshader")
-		m.set_shader_parameter("artwork",preload("res://assets/synk_mode/pill/tail1.png") if pill else preload("res://assets/synk_mode/connector.png")); m.set_shader_parameter("approach_glow",false)
+		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
 	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else (SYNK_PILL_CONNECTOR_SCALE if pill else SYNK_CONNECTOR_SCALE))
