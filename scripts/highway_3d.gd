@@ -1736,6 +1736,27 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			var pieces=clampi(ceili(absf(to.z-from.z)/BEND_PIECE),1,64)
 			for step in range(1,pieces+1): dense.append(from.lerp(to,float(step)/pieces))
 		centers=dense; count=centers.size()-1; sides=connector_sides(centers)
+	# The gem beam (Pill, Circle) is thickened on sideways stretches (solid_trail.gdshader
+	# PILL_MIN_THICKNESS), but not where a note or connector sits on it: there it stays level and
+	# exactly their width, so the note covers it and each collar joins its two pieces cleanly.
+	# Each point carries how much it may thicken: 0 under its note and end marker (up to just
+	# inside their half-width) and right at a bend's collar, 1 once clear of them. Distances are
+	# measured on screen at the judgment line's scale.
+	var beam_thicken: Array=[]
+	if synk_beam and game.synk_gem_notes():
+		var ends: Array=[centers[0],centers[centers.size()-1]]
+		var bends: Array=[]
+		if note.kind=="slide":
+			for point in note.path.slice(1,note.path.size()-1):
+				bends.append(Vector3(note_x(float(point.lane)),0,float(point.offset)*travel_speed()*(1.0 if recording else -1.0)))
+		var depth_scale: float=SSRG_STAGE_DISTANCE*approach_power()/TRACK_LENGTH if uses_projected_highway() else 1.0
+		var reach: float=106.0*SSRG_UNIT*ssrg_art_scale()
+		var screen=func(c: Vector3, n: Vector3) -> float: return Vector2(c.x-n.x,(c.z-n.z)*depth_scale).length()
+		for c in centers:
+			var at_end=INF; var at_bend=INF
+			for n in ends: at_end=minf(at_end,screen.call(c,n))
+			for n in bends: at_bend=minf(at_bend,screen.call(c,n))
+			beam_thicken.append(minf(smoothstep(reach*.45,reach*.95,at_end),smoothstep(reach*.05,reach*.5,at_bend)))
 	# SYNK mode slides that change lanes in straight lines: every point carries the two bend points
 	# around it (CUSTOM3), so the trail shader draws each segment as one straight line on screen,
 	# bend marker to bend marker, instead of bowing with the highway's speed curve.
@@ -1784,6 +1805,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
 				st.set_custom(3,bend_around[anchor] if straight else Color(0,0,0,0))
+				st.set_color(Color(beam_thicken[anchor] if anchor<beam_thicken.size() else 1.0,0,0,1))
 				st.add_vertex([a-sa*half_width,b-sb*half_width,b+sb*half_width,a+sa*half_width][index])
 		for side in [-1,1]:
 			var lift = Vector3(0,.01,0)

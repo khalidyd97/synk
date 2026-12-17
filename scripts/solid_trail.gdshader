@@ -32,6 +32,8 @@ uniform vec3 line_glow : source_color = vec3(1.0,.76,.23);
 // between bright gold rims, a faint facet line inside each rim and the hold's crystal bar down
 // its middle.
 uniform bool pill_beam=false;
+// The gem beam's least half-thickness square to the trail, as a share of its half-width.
+const float PILL_MIN_THICKNESS=.62;
 // SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
 // and after each point (track x and z, relative to the trail), and every segment is drawn as one
 // straight line on screen between its bend markers. While held, the segment crossing the
@@ -114,7 +116,17 @@ void vertex(){
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
         // The Pill beam is level across everywhere, its own width at every point: it meets its
         // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
-        if(pill_beam) point=center+vec2(UV2.y*width,0.0);
+        // But level across, a sideways slide would be a sliver: its thickness square to the trail
+        // never drops below PILL_MIN_THICKNESS of its width, away from its two level-cut ends.
+        if(pill_beam){
+            vec2 level=vec2(width,0.0);
+            float side=dot(level,miter);
+            // COLOR.r (make_ribbon): 0 under a note or connector, where it stays level and their
+            // width, rising to 1 a note's width away.
+            float thin=(PILL_MIN_THICKNESS*width-abs(side))*COLOR.r;
+            if(thin>0.0 && !trail_start && !trail_end) level+=miter*(side<0.0?-1.0:1.0)*thin;
+            point=center+level*UV2.y;
+        }
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && ssrg_warp.x>0.5 && length(CUSTOM0)>0.0){
@@ -195,16 +207,18 @@ void fragment(){
         if(pill_beam){
             // Clean gold glass, as bright as the pill holds: a luminous gold body, lighter toward
             // its middle, one crisp bright rim each side with a soft glow. No facets or inner bar.
-            vec3 gold=synk_turn(vec3(1.0,.70,.16),beam_tone);
-            vec3 cream=synk_turn(vec3(1.0,.92,.62),beam_tone);
+            // Bright, close to the gem holds' own yellow, nearly opaque, with a crisp bright rim
+            // along each edge so its shape reads on any road or background.
+            vec3 gold=synk_turn(vec3(1.0,.78,.22),beam_tone);
+            vec3 cream=synk_turn(vec3(1.0,.94,.68),beam_tone);
             float centre=pow(max(0.0,1.0-across),1.6);
             float flow2=.5+.5*sin(world_z*.5-TIME*(held?8.0:2.0));
-            vec3 body=mix(gold*.62,cream*.85,centre*.55)*(held?1.25+.15*flow2:1.0);
-            float rim2=exp(-pow((across-.93)/max(.035,aa*1.5),2.0));
-            float halo=exp(-pow((across-.93)/.10,2.0))*.35;
-            vec3 light=body*inside+mix(gold,vec3(1.0,.97,.85),.55)*(rim2*1.3+halo);
+            vec3 body=mix(gold*.86,cream,centre*.55)*(held?1.2+.15*flow2:1.0);
+            float rim2=exp(-pow((across-.92)/max(.04,aa*1.5),2.0));
+            float halo=exp(-pow((across-.92)/.10,2.0))*.4;
+            vec3 light=body*inside+vec3(1.0,.97,.86)*(rim2*1.8+halo);
             color=light/max(max(light.r,max(light.g,light.b)),1.0);
-            opacity=max(inside*(held?.88:.78),clamp(rim2+halo,0.0,1.0));
+            opacity=max(inside*(held?.97:.94),clamp(rim2+halo,0.0,1.0));
         }
         if(thin_line){
             float hot=1.0-smoothstep(.15,.85,across);
