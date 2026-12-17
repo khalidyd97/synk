@@ -32,8 +32,9 @@ uniform vec3 line_glow : source_color = vec3(1.0,.76,.23);
 // between bright gold rims, a faint facet line inside each rim and the hold's crystal bar down
 // its middle.
 uniform bool pill_beam=false;
-// The gem beam's least half-thickness square to the trail, as a share of its half-width.
-const float PILL_MIN_THICKNESS=.62;
+// The gem beam's least half-thickness square to the trail, as a share of its half-width. Kept modest so a
+// steep ("extreme") sideways slide stays a slim ribbon instead of ballooning into a fat wedge.
+const float PILL_MIN_THICKNESS=.42;
 // SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
 // and after each point (track x and z, relative to the trail), and every segment is drawn as one
 // straight line on screen between its bend markers. While held, the segment crossing the
@@ -118,14 +119,20 @@ void vertex(){
         // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
         // But level across, a sideways slide would be a sliver: its thickness square to the trail
         // never drops below PILL_MIN_THICKNESS of its width, away from its two level-cut ends.
-        if(pill_beam){
+        if(pill_beam && !trail_start && !trail_end){
             vec2 level=vec2(width,0.0);
             float side=dot(level,miter);
             // COLOR.r (make_ribbon): 0 under a note or connector, where it stays level and their
             // width, rising to 1 a note's width away.
             float thin=(PILL_MIN_THICKNESS*width-abs(side))*COLOR.r;
-            if(thin>0.0 && !trail_start && !trail_end) level+=miter*(side<0.0?-1.0:1.0)*thin;
-            point=center+level*UV2.y;
+            if(thin>0.0) level+=miter*(side<0.0?-1.0:1.0)*thin;
+            vec2 level_point=center+level*UV2.y;
+            // Level-across meets notes edge to edge where the slide runs straight down, but it steps
+            // and notches at connectors on steep/sideways stretches. Blend toward the perpendicular
+            // mitered ribbon (already in `point`) as the segment turns sideways, so steep and zigzag
+            // slides flow smoothly through their connectors. levelness = |miter.x|: 1 straight down, 0 sideways.
+            float levelness=abs(miter.x);
+            point=mix(point,level_point,levelness);
         }
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
