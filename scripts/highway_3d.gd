@@ -462,7 +462,7 @@ func update_synk_tones() -> void:
 		# whose taps are the cream ones and flicks the deep gold.
 		var pale_role = "tap" if game.synk_note_design in ["glass","champagne"] else "flick"
 		var richness = (2.0 if role == pale_role else 1.0) * (1.0 - .28 * cool)
-		var art_hue: float = PILL_ART_HUES[role] if game.synk_note_design == "pill" else SYNK_ART_HUES[role]
+		var art_hue: float = PILL_ART_HUES[role] if game.synk_gem_notes() else SYNK_ART_HUES[role]
 		synk_tones[role] = Vector3(wrapf(target.h - art_hue, -.5, .5), richness, 1.0)
 
 # Recolors notes, rails, the judgment bar, track and sky to the cover's colors.
@@ -1652,7 +1652,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# SYNK mode's hold is a beam of light as wide as the ring it rises from.
 	var synk_beam=source_visual and game.synk_stage()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
-	if synk_beam: half_width = 212.0*.5*(SYNK_PILL_BEAM_WIDTH if game.synk_note_design=="pill" else SYNK_BEAM_WIDTH)*SSRG_UNIT*ssrg_art_scale()
+	if synk_beam: half_width = 212.0*.5*(SYNK_PILL_BEAM_WIDTH if game.synk_gem_notes() else SYNK_BEAM_WIDTH)*SSRG_UNIT*ssrg_art_scale()
 	# The Glow bar note design's holds and slides are a super thin line of light instead.
 	var thin_line=synk_beam and game.synk_drawn_note_design()
 	if thin_line: half_width = 212.0*.5*SYNK_THIN_LINE_WIDTH*SSRG_UNIT*ssrg_art_scale()
@@ -1796,7 +1796,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var solid=game.trail_style=="solid" or source_visual or recorder_slide
 	var trail_material: ShaderMaterial
 	if solid:
-		var pill_beam=synk_beam and game.synk_note_design=="pill"
+		var pill_beam=synk_beam and game.synk_gem_notes()
 		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
@@ -1887,7 +1887,7 @@ func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
 	# With Pill notes the marker is a flush collar: a thin cream band lying across the beam,
 	# exactly as wide as it (tools/make_synk_pill_connectors.py), so it reads as part of the trail.
-	var pill:bool=game.synk_note_design=="pill"
+	var pill:bool=game.synk_gem_notes()
 	var art:Texture2D=preload("res://assets/synk_mode/pill/collar.png") if pill else preload("res://assets/synk_mode/connector.png")
 	cap.material_override=shared("synk_connector|%s|%s" % [tone,pill], func():
 		var m=ShaderMaterial.new(); m.shader=preload("res://scripts/reference_note.gdshader")

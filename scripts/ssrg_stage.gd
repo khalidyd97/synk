@@ -663,9 +663,11 @@ func configure(world: Node3D) -> void :
 		# The Glow bar note design draws the markers as bar outlines.
 		piece.material_override.set_shader_parameter("note_design",world.game.synk_note_design_index() if synk else 0)
 		# SYNK mode's markers lie on the road in its perspective, like the floor they sit on.
-		piece.material_override.set_shader_parameter("on_road",synk)
+		# Circle's mark faces the camera like its notes, so it is exactly the note's oval.
+		piece.material_override.set_shader_parameter("on_road",synk and world.game.synk_note_design!="circle")
 		# Pill marks are drawn by the shader, so their ends stay round on the road.
 		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design=="pill")
+		piece.material_override.set_shader_parameter("oval_mark",synk and world.game.synk_note_design=="circle")
 	# SYNK mode adaptive colours: the stage's gold art turned to the cover's main colour.
 	var tone:Vector3=world.synk_tone("stage") if synk else world.SYNK_PLAIN_TONE
 	for piece in receptors+feedback_marks+rails+rail_overlays+[press]:piece.material_override.set_shader_parameter("tone",tone)

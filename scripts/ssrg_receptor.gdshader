@@ -42,6 +42,13 @@ vec4 glow_bar_mark(vec2 uv){
 // art (tools/make_synk_pill_notes.py draw_guide): a fine bright rim, a fainter line inside it,
 // a soft glow out and a frosted fill, lit more along the top.
 uniform bool pill_mark = false;
+// Circle's mark: the same look drawn as the Circle note's own oval, the exact size of its body
+// (OVAL_RADII around the guide centre, which lines up with the note's centre), facing the camera
+// like the note so a note lands exactly in it.
+uniform bool oval_mark = false;
+const vec2 OVAL_CENTRE = vec2(106.0, 67.0);
+const vec2 OVAL_RADII = vec2(92.5, 51.25);  // Circle's note body, frame px (assets/synk_mode/circle/tap1.png)
+varying vec3 laid_world;                 // this point in the world, lying on the road
 const float FRAME_PX = 9.75 / 512.0;      // model units per frame pixel (the quad is 212x116 px)
 const float PILL_ROUND = 28.0;            // the ends' radius, px (the outline is 33 px half-tall)
 const float PILL_OPACITY = 0.5;
@@ -50,6 +57,17 @@ varying vec4 corner_a;                    // the rounded shape's inner quad: top
 varying vec4 corner_b;                    // bottom-right, bottom-left
 vec3 frame_to_model(vec2 px){ return vec3((px.x-106.0)*FRAME_PX,(58.0-px.y)*FRAME_PX,0.0); }
 vec2 model_to_frame(vec3 v){ return vec2(v.x/FRAME_PX+106.0,58.0-v.y/FRAME_PX); }
+// Where a point lying on the road was on the flat frame: lying on the road narrows each row about
+// the road's middle by its own width (ssrg_lie_on_road), so undo that for this point's row.
+vec2 flat_frame_px(mat4 model){
+    vec3 p=laid_world;
+    if(on_road&&ssrg_warp.x>=0.5&&ssrg_warp.z>0.0){
+        float qc=max(1.0+model[3].z/ssrg_warp.z,.05);
+        float qp=max(1.0+p.z/ssrg_warp.z,.05);
+        p.x=(p.x-ssrg_bend_at(qp))*ssrg_width(qc)/max(ssrg_width(qp),.001)+ssrg_bend_at(qc);
+    }
+    return model_to_frame((inverse(model)*vec4(p,1.0)).xyz);
+}
 vec2 lay(vec2 px, mat4 model){
     vec3 v=frame_to_model(px);
     if(on_road) v=ssrg_lie_on_road(v,model,vec3(0.0));
@@ -68,9 +86,15 @@ float quad_sd(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d){
     }
     return sgn*sqrt(dist);
 }
-vec4 pill_mark_art(){
-    float d=quad_sd(frame_px,corner_a.xy,corner_a.zw,corner_b.xy,corner_b.zw)-PILL_ROUND;
-    float top=clamp((67.0-frame_px.y)/33.0,-1.0,1.0);
+// Distance to an oval's outline, in px (exact on it, close nearby).
+float oval_sd(vec2 p, vec2 r){
+    float k0=length(p/r); float k1=length(p/(r*r));
+    return k0*(k0-1.0)/max(k1,1e-4);
+}
+vec4 pill_mark_art(vec2 flat_px){
+    float d=oval_mark?oval_sd(flat_px-OVAL_CENTRE,OVAL_RADII):quad_sd(frame_px,corner_a.xy,corner_a.zw,corner_b.xy,corner_b.zw)-PILL_ROUND;
+    float half_h=oval_mark?OVAL_RADII.y:33.0;
+    float top=clamp(((oval_mark?OVAL_CENTRE.y-flat_px.y:67.0-frame_px.y))/half_h,-1.0,1.0);
     float light=1.0+0.45*top;
     float rim=exp(-pow(d/1.3,2.0));
     float inner=exp(-pow((d+4.5)/0.8,2.0))*0.75;
@@ -89,9 +113,10 @@ void vertex(){
     }
     if(on_road) VERTEX=ssrg_lie_on_road(VERTEX,MODEL_MATRIX,vec3(0.0));
     frame_px=model_to_frame(VERTEX);
+    laid_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 void fragment(){
-    vec4 art=pill_mark?pill_mark_art():note_design>=1?glow_bar_mark(UV):textureGrad(artwork,synk_shape_uv(UV),dFdx(UV),dFdy(UV));
+    vec4 art=(pill_mark||oval_mark)?pill_mark_art(oval_mark?flat_frame_px(MODEL_MATRIX):vec2(0.0)):note_design>=1?glow_bar_mark(UV):textureGrad(artwork,synk_shape_uv(UV),dFdx(UV),dFdy(UV));
     // The bar marks stay white/gray: no adaptive colour and no tint.
     ALBEDO=note_design>=1?art.rgb:synk_turn(art.rgb,tone)*tint.rgb;
     ALPHA=art.a*progress*tint.a;

@@ -7,7 +7,8 @@ with the pill centred at y 553 and 623 px wide (where the disc flick sits). Each
 shape and is centred in its slot. The black ground becomes transparency; the pill's dark glassy
 middle stays mostly opaque so the road doesn't show through it.
 
-python tools/make_synk_pill_notes.py
+python tools/make_synk_pill_notes.py            (Pill)
+python tools/make_synk_pill_notes.py circle     (Circle: the oval gem set, same pieces, DESIGNS below)
 """
 from pathlib import Path
 
@@ -79,8 +80,9 @@ def to_rgba(rgb: np.ndarray, solid: bool = True) -> np.ndarray:
 
 
 def place(sprite: Image.Image, size: tuple[int, int], width: float, centre_y: float) -> Image.Image:
-    """The sprite scaled to `width` (keeping its shape), centred at x mid and `centre_y`."""
-    scale = width / sprite.width
+    """The sprite scaled to `width` (keeping its shape, and no taller than its slot), centred at x
+    mid and `centre_y`."""
+    scale = min(width / sprite.width, (size[1] - 2) / sprite.height)
     scaled = sprite.resize((round(sprite.width * scale), round(sprite.height * scale)), Image.LANCZOS)
     frame = Image.new("RGBA", size, (0, 0, 0, 0))
     frame.alpha_composite(scaled, (round((size[0] - scaled.width) / 2), round(centre_y - scaled.height / 2)))
@@ -172,7 +174,10 @@ def has_flick_pieces() -> bool:
 
 def add_arrow(frame: Image.Image) -> Image.Image:
     """The crystal arrow floating above the pill in a finished 768 px flick frame."""
-    arrow = Image.open(FLICK_ARROW).convert("RGBA")
+    arrow = Image.open(FLICK_ARROW)
+    # An arrow painted on black (no transparency of its own): its light becomes its opacity.
+    arrow = arrow.convert("RGBA") if arrow.mode == "RGBA" else Image.fromarray(
+        to_rgba(np.asarray(arrow.convert("RGB")).astype(float), False), "RGBA")
     arrow = arrow.crop(arrow.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox())
     scale = ARROW_WIDTH * 623 / arrow.width
     arrow = arrow.resize((round(arrow.width * scale), round(arrow.height * scale)), Image.LANCZOS)
@@ -184,8 +189,10 @@ def add_arrow(frame: Image.Image) -> Image.Image:
 def sources() -> dict[str, list[np.ndarray]]:
     """Each kind's six frames, from the HD set if present, else cut from the sheet."""
     if HD_DIR.is_dir():
-        crops = {kind: [hd_crop(HD_DIR / name.format(i + 1)) for i in range(6)] for kind, name in HD_FILES.items()}
-        if has_flick_pieces():
+        pieces = has_flick_pieces()
+        crops = {kind: [hd_crop(HD_DIR / name.format(i + 1)) for i in range(6)]
+                 for kind, name in HD_FILES.items() if not (kind == "flick" and pieces)}
+        if pieces:
             crops["flick"] = flick_bases()
         return crops
     sheet = np.asarray(Image.open(SHEET).convert("RGB")).astype(float)
@@ -197,7 +204,38 @@ def sources() -> dict[str, list[np.ndarray]]:
     return crops
 
 
+# Each gem design's own set: its HD folder (frames on black, the same file names), how many times
+# the slot sizes its frames are written at, the glow kept around each, its arrow's width and its
+# lane mark (a painted ring file, or None: the game draws Pill's and Circle's marks itself).
+DESIGNS = {
+    "pill": {"dir": "pill_hd", "out": "pill", "k": 3, "pad": 12, "arrow": .62, "guide": None},
+    "circle": {"dir": "circle_hd", "out": "circle", "k": 2, "pad": 6, "arrow": .5, "guide": None},
+}
+
+
+def use_design(name: str) -> dict:
+    global OUT, HD_DIR, HD, HD_PAD, FLICK_BASES, FLICK_ARROW, ARROW_WIDTH
+    design = DESIGNS[name]
+    OUT = ROOT / "assets/synk_mode" / design["out"]
+    HD_DIR = ROOT / "assets/synk_mode/source" / design["dir"]
+    HD, HD_PAD, ARROW_WIDTH = design["k"], design["pad"], design["arrow"]
+    FLICK_BASES = HD_DIR / "flick_base_{:02d}.png"
+    FLICK_ARROW = HD_DIR / "flick_arrow.png"
+    return design
+
+
+def painted_guide(path: Path, k: int) -> Image.Image:
+    """A painted lane ring on black: clear in the middle, its light as opacity, in the guide slot."""
+    sprite = Image.fromarray(to_rgba(crop_lit(on_black(path)), False), "RGBA")
+    # Lane marks sit lower in their frame than notes (SKD's guide rings centre at y 67 of 116), so
+    # the ring fits the 49 px below that centre.
+    sprite = sprite.resize((round(sprite.width * 96 * k / sprite.height), 96 * k), Image.LANCZOS)
+    return place(sprite, (212 * k, 116 * k), min(210 * k, sprite.width), 67 * k)
+
+
 def main() -> None:
+    import sys
+    design = use_design(sys.argv[1] if len(sys.argv) > 1 else "pill")
     OUT.mkdir(parents=True, exist_ok=True)
     hd = HD_DIR.is_dir()
     k = HD if hd else 1
@@ -220,7 +258,10 @@ def main() -> None:
             else:
                 frame = place(sprite, (212 * k, 116 * k), 210 * k, 58 * k)
             frame.save(OUT / f"{kind}{index + 1}.png")
-    draw_guide().save(OUT / "guide.png")
+    if design["guide"]:
+        painted_guide(HD_DIR / design["guide"], k).save(OUT / "guide.png")
+    else:
+        draw_guide().save(OUT / "guide.png")
     print("wrote", OUT, "(HD)" if hd else "")
 
 

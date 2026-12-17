@@ -69,7 +69,7 @@ func _draw() -> void:
     var trail=14.0
     var solid=game!=null and game.trail_style=="solid"
     # Pill: its wide gold glass band, level across, meeting each note edge to edge.
-    if game!=null and game.synk_note_design=="pill":
+    if game!=null and game.synk_gem_notes():
         var band=NOTE_WIDTH*game.note_size*.70*.5
         var gold=Color("e8a83a"); var rim=Color("ffe7a6")
         draw_rect(Rect2(Vector2(note_positions[1]-band,20),Vector2(band*2,line-20)),Color(gold,.8))

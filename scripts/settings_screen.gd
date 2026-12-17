@@ -301,7 +301,11 @@ func build_note_design_selector(items: VBoxContainer) -> void:
 func note_design_samples(design: String) -> Array:
     if not design in game.SYNK_ART_NOTE_DESIGNS: return []
     var Notes=preload("res://scripts/ssrg_note_animation.gd")
-    var flick=AtlasTexture.new(); flick.atlas=Notes.art_note_set(design,"flick")[0]; flick.region=Rect2(40,250,688,430)
+    var flick=AtlasTexture.new(); flick.atlas=Notes.art_note_set(design,"flick")[0]
+    # The flick's frame is a tall square: cut it to the note and its arrow.
+    var image: Image=flick.atlas.get_image()
+    if image.is_compressed(): image.decompress()
+    flick.region=Rect2(image.get_used_rect())
     return [Notes.art_note_set(design,"tap")[0],Notes.art_note_set(design,"hold")[0],flick]
 func refresh_note_design_cards() -> void:
     for key in note_design_cards:

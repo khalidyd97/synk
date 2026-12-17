@@ -30,7 +30,7 @@ uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 uniform bool photo_on = false;
 uniform sampler2D photo : source_color, filter_linear_mipmap, repeat_disable;
 uniform float photo_aspect = 1.7778;
-const float PHOTO_LEVEL = 0.42;     // its brightness behind the stage
+const float PHOTO_LEVEL = 0.3;      // its brightness behind the stage
 const float PHOTO_SATURATION = 0.8;
 const float PHOTO_UNDER_ROAD = 0.35; // its strength under the see-through road
 vec3 backdrop_photo(vec2 at) {
