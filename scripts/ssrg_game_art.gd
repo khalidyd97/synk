@@ -114,7 +114,10 @@ static func font(built_in_name: String) -> Font:
 const SBTS = preload("res://scripts/ssrg_sbts_art.gd")
 # The PLEDIS skin: SuperStar PLEDIS's same-named version of every SKD sprite (tools/make_pledis_art.py).
 const PLEDIS = preload("res://scripts/ssrg_pledis_art.gd")
-const SKIN_ART = {"sbts": SBTS, "pledis": PLEDIS}
+# The SMTOWN skin: SuperStar SMTOWN's same-named version of SKD's stage/note sprites (tools/make_smtown_art.py).
+# It has no HUD art (SMTOWN draws its HUD with fonts), so its top HUD stays SKD's, like the Old skin.
+const SMTOWN = preload("res://scripts/ssrg_smtown_art.gd")
+const SKIN_ART = {"sbts": SBTS, "pledis": PLEDIS, "smtown": SMTOWN}
 # The Old skin (the STAYC UI) has no HUD art of its own here, so its top HUD wears PLEDIS's: the score panel and
 # digits (hud/, not the combo numbers), the rave gauge and its label (Fever_G_ / Fever_T_), the rave bonus
 # (ui_rave_), the pause button and max combo. Its notes, track and lights stay STAYC's.

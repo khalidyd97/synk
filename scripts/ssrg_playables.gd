@@ -2237,7 +2237,7 @@ func open_ssrg_settings() -> void:
 		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
 	var look_rows: Array = [["SYNK look","Flat song list and results. Off shows each game's own art.","toggle",flat(),func(on): set_flat(on)],["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
 	# Always offered: SSRG songs play on the SSRG highway whatever the main highway style is.
-	look_rows.append(["Skin","Tap to cycle: SBTS, PLEDIS, Old (STAYC), Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
+	look_rows.append(["Skin","Tap to cycle: SMTOWN, PLEDIS, SBTS, Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
 	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
 	if game.app_login != null and game.app_login.required():
 		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])

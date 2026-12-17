@@ -455,11 +455,11 @@ func sbts_pause_rect(unit:float) -> Rect2:
 # its words and numbers in its font; PLEDIS has upright sprites for them, drawn here in the same places. The Old skin
 # (STAYC) wears PLEDIS's.
 func newer_hud() -> bool:
-	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui() or game.old_ssrg_ui()) and not game.synk_mode()
+	return (game.sbts_ssrg_ui() or game.pledis_ssrg_ui() or game.smtown_ssrg_ui() or game.old_ssrg_ui()) and not game.synk_mode()
 func draw_sbts_hud(unit:float,alpha:float) -> void:
 	var color=Color(1,1,1,alpha)
 	var right=size.x
-	var sprites:bool=game.pledis_ssrg_ui() or game.old_ssrg_ui()
+	var sprites:bool=game.pledis_ssrg_ui() or game.smtown_ssrg_ui() or game.old_ssrg_ui()
 	# The old UI (its gameplay screenshot) slants its rave words and writes the bonus in cyan, without a box.
 	var old_look:bool=game.old_ssrg_ui()
 	# score_back (-110,317) scale (-452,85): x 6..458 from the left, 3..88 from the top, mirrored; its twin
@@ -475,13 +475,22 @@ func draw_sbts_hud(unit:float,alpha:float) -> void:
 	if sprites:
 		# PLEDIS: its "S SCORE" sprite (text_score, 92x24) and its upright 30x38 score digits in SKD's slots
 		# (UINumber right edges 249,229,... and commas at 169 / 99), moved so the last digit ends 381 from the left.
-		draw_texture_rect(caption,Rect2(Vector2(92,10)*unit,Vector2(92,24)*unit),false,color)
+		# SMTOWN centres the number in its panel and nudges it toward the chevron (its screenshot); PLEDIS keeps
+		# its own baseline and right edge.
+		var smtown:bool=game.smtown_ssrg_ui()
+		var caption_y:float=12.0 if smtown else 10.0
+		var digit_y:float=24.0 if smtown else 36.0
+		var comma_y:float=45.0 if smtown else 57.0
+		var digit_x:float=35.0 if smtown else 0.0
+		# SMTOWN's score reads bright white (its screenshot); PLEDIS keeps its silver digits.
+		var num_color:Color=Color(1.35,1.35,1.35,alpha) if smtown else color
+		draw_texture_rect(caption,Rect2(Vector2(92,caption_y)*unit,Vector2(92,24)*unit),false,color)
 		var value=str(shown)
 		for i in value.length():
 			var edge=SOURCE.SCORE_RIGHT_EDGES[i] if i<SOURCE.SCORE_RIGHT_EDGES.size() else 249.0-20*i-10*floori(i/3.0)
-			draw_texture_rect(digits[int(value[value.length()-1-i])],Rect2(Vector2(edge-249+381-30,36)*unit,Vector2(30,38)*unit),false,color)
+			draw_texture_rect(digits[int(value[value.length()-1-i])],Rect2(Vector2(edge-249+381-30+digit_x,digit_y)*unit,Vector2(30,38)*unit),false,num_color)
 		for comma in [[3,169.0],[6,99.0]]:
-			if value.length()>int(comma[0]):draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(Vector2(float(comma[1])-249+381,57)*unit,Vector2(16,19)*unit),false,color)
+			if value.length()>int(comma[0]):draw_texture_rect(SOURCE.SCORE_COMMA,Rect2(Vector2(float(comma[1])-249+381+digit_x,comma_y)*unit,Vector2(16,19)*unit),false,num_color)
 	else:
 		draw_texture_rect(SBTS_DIVIDER,Rect2(Vector2(72,3)*unit,Vector2(2,72)*unit),false,color)
 		# "SCORE" in the font (15-unit capitals from 23 down) after its round S icon (22 units, from x 81).

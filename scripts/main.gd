@@ -204,9 +204,14 @@ func sbts_ssrg_ui() -> bool:
 # (SsrgGameArt.use_skin("pledis"), tools/make_pledis_art.py).
 func pledis_ssrg_ui() -> bool:
 	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="pledis"
-# A skin that draws only its own game's art and ignores the colour theme (SBTS, PLEDIS).
+# The SMTOWN skin (SuperStar SMTOWN): SKD's stage, notes and effects drawn with SMTOWN's same-named sprites
+# (SsrgGameArt.use_skin("smtown"), tools/make_smtown_art.py). Its gameplay HUD stays SKD's: SMTOWN 3.33.1 draws
+# its own HUD with fonts, so there are no HUD sprites to swap, as the Old skin borrows a HUD.
+func smtown_ssrg_ui() -> bool:
+	return uses_ssrg_gameplay() and not synk_mode() and ssrg_look()=="smtown"
+# A skin that draws only its own game's art and ignores the colour theme (SBTS, PLEDIS, SMTOWN).
 func own_art_skin() -> bool:
-	return sbts_ssrg_ui() or pledis_ssrg_ui()
+	return sbts_ssrg_ui() or pledis_ssrg_ui() or smtown_ssrg_ui()
 # The skin whose sprites the HUD wears (SsrgGameArt.use_skin): SBTS's and PLEDIS's own, Old's PLEDIS-style top HUD,
 # and for Current SKD's own HUD sprites even under Unified UI's gold or a game pack ("skd"); "" in SYNK mode.
 func hud_skin() -> String:
@@ -221,14 +226,14 @@ func sbts_rave_index() -> int:
 	return [1,1,2,3,4,5][clampi(state,0,5)]
 # The chosen SSRG skin: "sbts", "pledis", "old" (the STAYC UI), "" (Current, the SKD art) or "loop". The old look
 # keeps its own saved switch. Loop wears each of the four in turn during the song (step_skin_loop).
-const SSRG_LOOKS = ["sbts", "pledis", "old", "", "loop"]
-const SSRG_LOOK_NAMES = {"sbts": "SBTS", "pledis": "PLEDIS", "old": "Old", "": "Current", "loop": "Loop"}
+const SSRG_LOOKS = ["smtown", "pledis", "sbts", "", "loop"]
+const SSRG_LOOK_NAMES = {"sbts": "SBTS", "pledis": "PLEDIS", "smtown": "SMTOWN", "old": "Old", "": "Current", "loop": "Loop"}
 # The skin as saved in the settings ("loop" included; the earlier "shuffle" reads as Loop).
 func ssrg_look_setting() -> String:
 	if bool(prefs.get_value("highway","old_ssrg_ui",false)): return "old"
 	var look=str(prefs.get_value("highway","ssrg_look",""))
 	if look=="shuffle": return "loop"
-	return look if look in ["sbts","pledis","loop"] else ""
+	return look if look in ["sbts","pledis","smtown","loop"] else ""
 # The skin being worn now: the saved one, or Loop's current one.
 func ssrg_look() -> String:
 	var look=ssrg_look_setting()
@@ -239,7 +244,7 @@ func ssrg_look() -> String:
 # round. A change happens behind a short dim (LOOP_DIM at most): the stage, notes and HUD read the skin live
 # (ssrg_skin(), the notes' look signature), and the HUD's sprites change a few a frame (skin_swap_budget) with the
 # originals kept from the song's start (SsrgGameArt.prepare_under), so a phone never stalls on a change.
-const LOOP_LOOKS = ["sbts", "pledis", "old", ""]
+const LOOP_LOOKS = ["sbts", "pledis", "smtown", ""]
 const LOOP_SECONDS = 20.0
 const LOOP_DIM = .5
 const LOOP_FADE_IN = .15
@@ -261,7 +266,7 @@ func begin_skin_loop() -> void:
 	if ssrg_look_setting()!="loop": return
 	# The SBTS, PLEDIS and Old HUD art, and what it covers, made ready while the song loads (art once per session, the
 	# covered pixels once per game), so no change mid-song decodes art or reads the GPU back.
-	for look in ["sbts","pledis","old","skd"]: SsrgGameArt.prepare_skin(look); SsrgGameArt.prepare_under(look)
+	for look in ["sbts","pledis","smtown","skd"]: SsrgGameArt.prepare_skin(look); SsrgGameArt.prepare_under(look)
 func step_skin_loop() -> void:
 	if mode!="play" or finishing or not loop_active(): return
 	if loop_next<0.0: loop_next=maxf(song_time,0.0)+LOOP_SECONDS; return
@@ -304,6 +309,7 @@ func ssrg_skin() -> String:
 	if synk_mode(): return "synk"
 	if old_ssrg_ui(): return "old"
 	if sbts_ssrg_ui(): return "sbts"
+	if smtown_ssrg_ui(): return "smtown"
 	return "pledis" if pledis_ssrg_ui() else ""
 # The note art itself: the recorder's "Realistic notes" wear SYNK mode's notes too when
 # SYNK mode is the chosen highway style.
