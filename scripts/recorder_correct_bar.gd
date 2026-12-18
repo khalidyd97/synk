@@ -26,9 +26,17 @@ const RIGHT_X = [.885, .988]
 const GROUP_GAP = .012
 # Which column a button lives in, top to bottom; "|" marks a gap between groups.
 # Two keys in one entry share a row.
-const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["section", "paste_section"], "|", ["earlier", "later"], ["lane_left", "lane_right"], ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
-const RIGHT_ORDER = ["mode", "undo", "redo", "aids", "|", "move", "shape", "draw", "points", "more", "letter", "|", "overlaps"]
+const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["section", "paste_section"], "|", ["earlier", "later"], ["lane_left", "lane_right"], "wild", ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
+# The right column holds only what the selection can use (its edit modes and tools) and the
+# overlaps chip; it is hidden when there is none.
+const RIGHT_ORDER = ["move", "shape", "draw", "points", "more", "letter", "|", "overlaps"]
+# Record / Correct, Undo, Redo and Aids always sit in the top bar, between Snap and the status,
+# in the same places in Record and Correct mode (x ranges, as shares of the screen).
+const TOP_ORDER = ["mode", "undo", "redo", "aids"]
+const TOP_X = [[.462, .527], [.531, .581], [.585, .635], [.639, .689]]
+const TOP_Y = [.03, .1]
 var right_plate: Panel
+var top_plate: Panel
 var sections: Control   # named sections: save one from a first and last note, paste it at a note
 
 func _ready() -> void:
@@ -40,6 +48,8 @@ func _ready() -> void:
 	plate.add_theme_stylebox_override("panel", style)
 	right_plate = Panel.new(); add_child(right_plate); right_plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	right_plate.add_theme_stylebox_override("panel", style)
+	top_plate = Panel.new(); add_child(top_plate); top_plate.mouse_filter = Control.MOUSE_FILTER_STOP
+	top_plate.add_theme_stylebox_override("panel", style)
 	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game; add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
 	add("all", "All", game.select_all_record_types)
@@ -61,6 +71,9 @@ func _ready() -> void:
 	add("lane_left", "◂ Lane", func(): game.nudge_arrange_note(0, -1))
 	add("lane_right", "Lane ▸", func(): game.nudge_arrange_note(0, 1))
 	for key in ["earlier", "later", "lane_left", "lane_right"]: buttons[key].caption_size = 14
+	# Stage FX: any note can be marked to set off a light show when it is hit (as in the editor).
+	add("wild", "Stage FX", game.toggle_arrange_wild)
+	buttons.wild.tooltip_text = "Stage FX: the light show this note sets off when it is hit. Tap to step through Glow, Pulse, Prism, Ripple, Gold dust and Spotlights"
 	buttons.earlier.tooltip_text = "Move the note one grid step earlier"
 	buttons.later.tooltip_text = "Move the note one grid step later"
 	add("copy", "Copy part", begin_copy)
@@ -135,7 +148,7 @@ func wanted() -> Array:
 		if not clipboard.is_empty(): keys.append("paste")
 		if game.step_entry: keys.append_array(["back", "rest"])
 		return keys
-	keys.append_array(["earlier", "later", "lane_left", "lane_right"])
+	keys.append_array(["earlier", "later", "lane_left", "lane_right", "wild"])
 	if note.kind in ["hold", "slide"]:
 		if game.uses_skd_recorder_surface():
 			# SKD authors an ordered chain of discrete channel nodes. Freehand curves and
@@ -159,6 +172,15 @@ func arrange(keys: Array) -> void:
 	for b in buttons.values(): b.visible = false
 	column(keys, LEFT_ORDER, LEFT_X, plate)
 	column(keys, RIGHT_ORDER, RIGHT_X, right_plate)
+	top_plate.anchor_left = TOP_X[0][0] - .006; top_plate.anchor_right = TOP_X[-1][1] + .006
+	top_plate.anchor_top = TOP_Y[0] - .006; top_plate.anchor_bottom = TOP_Y[1] + .006
+	top_plate.offset_left = 0; top_plate.offset_right = 0; top_plate.offset_top = 0; top_plate.offset_bottom = 0
+	for i in TOP_ORDER.size():
+		var key: String = TOP_ORDER[i]
+		if key not in keys: continue
+		var b: Control = buttons[key]; b.visible = true
+		b.anchor_left = TOP_X[i][0]; b.anchor_right = TOP_X[i][1]; b.anchor_top = TOP_Y[0]; b.anchor_bottom = TOP_Y[1]
+		b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
 
 # Stacks the wanted buttons of one column and fits its plate around them.
 func column(keys: Array, order: Array, x: Array, panel: Panel) -> void:
@@ -354,3 +376,6 @@ func refresh() -> void:
 	buttons.more.set_selected(arranger.expanded)
 	buttons.letter.disabled = "slide" in locks or note.kind in locks
 	buttons.delete.disabled = note.kind in locks
+	var wild = SynkWildScenes.of(note)
+	buttons.wild.set_selected(wild != ""); buttons.wild.text = "✦ " + SynkWildScenes.NAMES[wild] if wild != "" else "Stage FX"
+	buttons.wild.disabled = note.kind in locks

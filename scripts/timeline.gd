@@ -361,7 +361,8 @@ func _draw() -> void:
             if selected: draw_rect(Rect2(head-Vector2(width*.5+4,10),Vector2(width+8,20)),Color.WHITE,false,2)
             draw_rect(Rect2(head-Vector2(width*.5,6),Vector2(width,12)),color)
             # A "go wild" note: a gold star beside its head.
-            if n.get("wild",false): draw_wild_star(head+Vector2(width*.5+13,0),9.0)
+            var wild_mark=SynkWildScenes.of(n)
+            if wild_mark!="": draw_wild_star(head+Vector2(width*.5+13,0),9.0,SynkWildScenes.TINTS[wild_mark])
             if n.kind=="flick":
                 var direction=[Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT][int(n.direction)]
                 var center=head+Vector2(0,-18)
@@ -388,11 +389,11 @@ func _draw() -> void:
         draw_line(Vector2(area.position.x,playhead),Vector2(area.end.x,playhead),Color("ffe699"),2,true)
         draw_colored_polygon(PackedVector2Array([Vector2(area.position.x-8,playhead-6),Vector2(area.position.x,playhead),Vector2(area.position.x-8,playhead+6)]),Color("ffe699"))
 
-func draw_wild_star(at: Vector2, radius: float) -> void:
+func draw_wild_star(at: Vector2, radius: float, tint: Color = Color("ffd257")) -> void:
     var points=PackedVector2Array()
     for i in 10:
         var r=radius if i%2==0 else radius*.45
         var a=-PI*.5+i*PI/5.0
         points.append(at+Vector2(cos(a),sin(a))*r)
-    draw_circle(at,radius*1.5,Color(1,.82,.34,.18))
-    draw_colored_polygon(points,Color("ffd257"))
+    draw_circle(at,radius*1.5,Color(tint,.22))
+    draw_colored_polygon(points,tint)

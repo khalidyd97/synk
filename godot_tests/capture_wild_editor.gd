@@ -12,7 +12,7 @@ func run():
 	var notes=[]
 	for k in 10: notes.append(SynkChart.note(2.0+k*.5,[2,5,8,11,6][k%5]))
 	var h=SynkChart.note(4.2,9,"hold"); h.duration=1.0; notes.append(h)
-	notes[3].wild=true; h.wild=true
+	notes[1].wild="glow"; notes[3].wild="pulse"; notes[6].wild="dust"; h.wild="spotlights"
 	game.document.notes=notes; game.document.selected=notes.size()-1
 	game.timeline.view_start=1.5; game.zoom_seconds=5.0
 	game.refresh_editor()

@@ -29,6 +29,53 @@ uniform float road_build = 1.0;
 // "Go wild" (highway_3d.gd go_wild): wild 0..1 through the moment, wild_t seconds since it began.
 uniform float wild = 0.0;
 uniform float wild_t = 0.0;
+// Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights.
+uniform int wild_scene = 2;
+// Ripple: the lane its rings spread from (road lane units, 0 down the middle).
+uniform float wild_origin = 0.0;
+// Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
+uniform vec2 bar_screen = vec2(0.5, 0.85);
+float wild_hash(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
+// Gold dust: three layers of specks falling and drifting down the screen, each twinkling.
+float wild_dust(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 3; layer++) {
+		float fl = float(layer);
+		float scale = 9.0 + fl * 7.0;
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * scale;
+		p.y -= t * (1.4 + fl * 0.8);
+		p.x += sin(p.y * 0.35 + fl * 2.0 + t * 0.8) * 0.3;
+		vec2 cell = floor(p);
+		vec2 f = fract(p);
+		float h = wild_hash(cell.x * 7.13 + cell.y * 31.7 + fl * 101.0);
+		if (h < 0.5) continue;
+		vec2 spot = vec2(0.2 + 0.6 * wild_hash(h * 13.0), 0.2 + 0.6 * wild_hash(h * 29.0));
+		float size = 0.05 + 0.06 * wild_hash(h * 41.0);
+		float twinkle = 0.45 + 0.55 * sin(t * (5.0 + 8.0 * h) + h * 40.0);
+		float d = length(f - spot);
+		total += (smoothstep(size, 0.0, d) + exp(-d * d / (size * size * 9.0)) * 0.25) * twinkle * (1.0 - fl * 0.2);
+	}
+	return total;
+}
+// Spotlights: two beams from above the top corners, swinging across and crossing over the bar on
+// every beat; how lit a point is (aspect-corrected screen position), and the pools where they land.
+vec2 wild_spots(vec2 uv, float aspect_ratio, float beats) {
+	vec2 p = vec2(uv.x * aspect_ratio, uv.y);
+	float swing = sin(3.14159265 * beats);
+	float beam = 0.0; float pool = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float side = i == 0 ? -1.0 : 1.0;
+		vec2 source = vec2((0.5 + side * 0.62) * aspect_ratio, -0.18);
+		vec2 target = vec2((bar_screen.x - side * 0.30 * swing) * aspect_ratio, bar_screen.y);
+		vec2 to_p = p - source; vec2 to_t = target - source;
+		float along = dot(to_p, normalize(to_t)) / length(to_t);
+		float cosang = dot(normalize(to_p), normalize(to_t));
+		float cone = smoothstep(cos(0.085), cos(0.035), cosang) * smoothstep(1.25, 0.95, along);
+		beam += cone * (0.55 + 0.45 * along);
+		pool += exp(-pow(length((p - target) * vec2(1.0, 3.2)) / 0.16, 2.0));
+	}
+	return vec2(beam, pool);
+}
 // A vivid colour at hue h, a little short of fully saturated so it stays luminous.
 vec3 wild_hue(float h) {
 	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
@@ -350,17 +397,45 @@ void fragment() {
 		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge
 		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + EMBER * sky * 0.18);
 	}
-	// Go wild: searchlight beams from the road's far end sweeping the sky in the running colours,
-	// the whole stage pumping on the beat, and a flash as it begins (on every style, bare too).
+	// Go wild (wild_scene): the sky's part of each scene, on every style (bare too). (post: light
+	// added after the song's colours, none at present.)
+	vec3 post = vec3(0.0);
 	if (wild > 0.0) {
 		vec2 hv = (at - vanish) * vec2(aspect, 1.0);
 		float ang = atan(hv.x, -hv.y);
-		float swing = sin(wild_t * 2.2) * 0.9;
-		float rays = pow(max(0.0, cos((ang - swing) * 4.0)), 28.0) + pow(max(0.0, cos((ang + swing) * 4.0)), 28.0);
 		float fall = exp(-length(hv) * 1.1) * smoothstep(0.0, 0.06, -hv.y + 0.05);
-		col += wild * wild_hue(wild_t * 0.5 + ang * 0.15) * rays * fall * 0.85;
-		col *= 1.0 + wild * 0.7 * pow(1.0 - beat, 3.0);
-		col += wild * vec3(1.0, 0.9, 0.75) * exp(-wild_t * 7.0) * 0.25;
+		float pump = pow(1.0 - beat, 3.0);
+		if (wild_scene == 0) {
+			// Glow: the stage breathes brighter on the beat, a warm haze rising from the road's far end.
+			col *= 1.0 + wild * 0.45 * pump;
+			col += wild * vec3(1.0, 0.85, 0.6) * exp(-length(hv) * 1.6) * 0.3 * (0.5 + 0.5 * pump);
+		} else if (wild_scene == 1) {
+			// Pulse: two slow beams crossing in the song's colour, the stage pumping on the beat.
+			float swing = sin(wild_t * 0.9) * 0.6;
+			float rays = pow(max(0.0, cos((ang - swing) * 3.0)), 30.0) + pow(max(0.0, cos((ang + swing) * 3.0)), 30.0);
+			col += wild * vec3(1.0, 0.75, 0.4) * rays * fall * 0.6;
+			col *= 1.0 + wild * 0.5 * pump;
+			col += wild * vec3(1.0, 0.9, 0.75) * exp(-wild_t * 7.0) * 0.15;
+		} else if (wild_scene == 2) {
+			// Prism: rainbow searchlights sweeping from the road's far end.
+			float swing = sin(wild_t * 2.2) * 0.9;
+			float rays = pow(max(0.0, cos((ang - swing) * 4.0)), 28.0) + pow(max(0.0, cos((ang + swing) * 4.0)), 28.0);
+			col += wild * wild_hue(wild_t * 0.5 + ang * 0.15) * rays * fall * 0.85;
+			col *= 1.0 + wild * 0.7 * pump;
+			col += wild * vec3(1.0, 0.9, 0.75) * exp(-wild_t * 7.0) * 0.25;
+		} else if (wild_scene == 3) {
+			// Ripple: the stage breathes gently with the rings.
+			col *= 1.0 + wild * 0.3 * pump;
+		} else if (wild_scene == 4) {
+			// Gold dust: the same shower falling over the backdrop.
+			col += wild * vec3(1.0, 0.8, 0.45) * wild_dust(at, aspect, wild_t) * 0.9 * smoothstep(0.0, 0.4, wild_t);
+			col *= 1.0 + wild * 0.2 * pump;
+		} else {
+			// Spotlights: the beams through the air above the stage, which dims a little around them.
+			vec2 spot = wild_spots(at, aspect, beats_total);
+			col *= 1.0 - wild * 0.25;
+			col += wild * vec3(1.0, 0.95, 0.85) * spot.x * 0.45;
+		}
 	}
 	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
 	// road (no rails there), without darkening the stage beside it.
@@ -368,7 +443,7 @@ void fragment() {
 	float unbuilt = horizon > 0.0 ? 1.0 - smoothstep(road_front(road_build) - 0.04, road_front(road_build) + 0.04, road_t(at)) : 0.0;
 	mask = max(mask, unbuilt);
 	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
-	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone);
+	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone) + post * mask;
 	if (photo_on) {
 		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a
 		// little dimmer there so the notes stay clear, and the stage's light is added over it.

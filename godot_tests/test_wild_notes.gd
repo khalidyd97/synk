@@ -1,6 +1,7 @@
 extends SceneTree
-# "Go wild" notes: the editor's GO WILD marks any note type (and unmarks it), the mark survives a
-# chart file round trip, and in play a marked note sets the stage off once when hit, never on a miss.
+# "Go wild" notes (wild_scenes.gd): the editor marks any note type with any of the five scenes (and
+# unmarks it), Correct mode steps through them, the mark survives a chart file round trip (an older
+# `true` mark is Prism), and in play a marked note sets its scene off once when hit, never on a miss.
 var failures=0
 func check(ok:bool,label:String):
 	if not ok:failures+=1;push_error(label)
@@ -19,21 +20,48 @@ func run():
 		var n=SynkChart.note(5.0,6,kind)
 		if kind in ["hold","slide"]: n.duration=.6
 		game.document.notes=[n]; game.document.selected=0; game.refresh_editor()
-		game.studio.toggle_wild()
-		check(bool(game.document.notes[0].get("wild",false)),"GO WILD marks a %s note" % kind)
-		check(game.studio.wild_button.text.begins_with("WILD"),"The button shows a %s note is marked" % kind)
-		game.studio.toggle_wild()
-		check(not game.document.notes[0].has("wild"),"GO WILD again unmarks a %s note" % kind)
+		for scene in SynkWildScenes.ORDER:
+			game.studio.set_wild(scene)
+			if SynkWildScenes.of(game.document.notes[0])!=scene: check(false,"The editor marks a %s note %s" % [kind,scene])
+		check(SynkWildScenes.of(game.document.notes[0])==SynkWildScenes.ORDER[-1],"The editor marks a %s note with each scene" % kind)
+		check(game.studio.wild_input.selected==SynkWildScenes.ORDER.size(),"The picker shows a %s note's scene" % kind)
+		game.studio.set_wild("")
+		check(not game.document.notes[0].has("wild"),"The editor unmarks a %s note" % kind)
+
+	# The recorder's Correct mode: the same toggle for a note of the take and a note of the chart.
+	game.document.notes=[SynkChart.note(4.0,3)]
+	game.record_here(); game.countdown=0
+	game.capture.notes=[SynkChart.note(4.5,8)]
+	game.commit_take_history()   # as a captured note does
+	game.arranging=true
+	game.arrange_selection={"note":game.capture.notes[0],"document":false,"index":0}
+	game.toggle_arrange_wild()
+	check(SynkWildScenes.of(game.capture.notes[0])=="glow","Correct mode marks a note of the take (Glow first)")
+	for i in SynkWildScenes.ORDER.size()-1: game.toggle_arrange_wild()
+	check(SynkWildScenes.of(game.capture.notes[0])==SynkWildScenes.ORDER[-1],"Correct mode steps through every scene in turn")
+	game.toggle_arrange_wild()
+	check(not game.capture.notes[0].has("wild"),"After the last scene, the next press unmarks it")
+	game.toggle_arrange_wild()
+	game.undo_record_note()
+	check(not game.capture.notes.is_empty() and not game.capture.notes[0].has("wild"),"Undo takes the mark off again")
+	game.arrange_selection={"note":game.document.notes[0],"document":true,"index":0}
+	game.toggle_arrange_wild()
+	check(SynkWildScenes.of(game.document.notes[0])!="" and game.document.dirty,"Correct mode marks a note of the chart")
+	for i in SynkWildScenes.ORDER.size()-1: game.toggle_arrange_wild()
+	game.toggle_arrange_wild()
+	check(not game.document.notes[0].has("wild"),"And unmarks it")
+	game.arranging=false; game.set_mode("editor")
 
 	# The mark survives saving and loading a chart file.
-	var marked=SynkChart.note(5.0,6,"tap"); marked.wild=true
+	var marked=SynkChart.note(5.0,6,"tap"); marked.wild="dust"
 	var saved=JSON.parse_string(JSON.stringify({"version":3,"notes":[marked]}))
 	var loaded=SynkChart.notes_from_file(saved)
-	check(loaded!=null and bool(loaded[0].get("wild",false)),"The mark survives a chart file round trip")
+	check(loaded!=null and SynkWildScenes.of(loaded[0])=="dust","The scene survives a chart file round trip")
+	check(SynkWildScenes.of({"wild":true})=="prism","An older true mark plays as Prism")
 
 	# In play: hit -> the stage goes wild, once; a miss does not.
 	var notes=[SynkChart.note(10.0,6),SynkChart.note(11.0,4)]
-	notes[0].wild=true; notes[1].wild=true
+	notes[0].wild="ripple"; notes[1].wild="glow"
 	game.start_game(notes,false,"full")
 	var world=game.field.world
 	check(world.wild_age<0.0,"Nothing goes wild before a marked note is hit")
@@ -42,12 +70,17 @@ func run():
 	game.judge(miss_entry,-1)
 	check(world.wild_age<0.0,"A missed marked note does not set the stage off")
 	game.judge(hit_entry,0.0)
-	check(world.wild_age>=0.0 and world.wild_level()>0.99,"Hitting a marked note sets the stage off")
+	check(world.wild_age>=0.0 and world.wild_level()>0.99 and world.wild_scene=="ripple","Hitting a marked note sets its scene off")
+	check(is_equal_approx(world.wild_lane,6.0),"Ripple spreads from the hit note's lane")
 	world.wild_age=1.0
 	game.judge(hit_entry,0.0)
 	check(is_equal_approx(world.wild_age,1.0),"A marked note sets it off only once")
-	world.update_wild(world.WILD_TIME)
-	check(world.wild_age<0.0 and is_zero_approx(world.wild_level()),"It ends after WILD_TIME")
+	world.update_wild(world.wild_time)
+	check(world.wild_age<0.0 and is_zero_approx(world.wild_level()),"It ends after its scene's time")
+	for scene in SynkWildScenes.ORDER:
+		world.go_wild(scene)
+		check(is_equal_approx(world.wild_time,float(SynkWildScenes.TIMES[scene])) and world.wild_scene==scene,"%s runs for its own time" % SynkWildScenes.NAMES[scene])
+	world.wild_age=-1.0
 
 	game.set_mode("editor"); game.document.notes=original
 	print("Wild notes: ","PASS" if failures==0 else str(failures)+" FAILED")

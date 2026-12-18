@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
         if record_summary.text!=summary: record_summary.text=summary
 var overview: Control
 var group_move_button: Button
-var wild_button: Button
+var wild_input: OptionButton
 
 func place(node: Control,parent: Node,l: float,t: float,r: float,b: float) -> void: game.rect(node,safe_content if parent==self else parent,l,t,r,b)
 func caption(parent: Node,value: String,l: float,t: float,r: float,b: float,fs: int=17) -> Label: return game.label(safe_content if parent==self else parent,value,l,t,r,b,fs)
@@ -162,9 +162,16 @@ func _ready() -> void:
     action(game.slide_tools,"SMOOTH",0,0,.47,1,func(): game.reshape_slide("smooth"))
     action(game.slide_tools,"RESET",.53,0,1,1,func(): game.reshape_slide("reset"))
     action(selected_actions,"DUPLICATE",.06,.94,.48,1.05,game.duplicate_note)
-    # Any note can be marked to set the stage off when it is hit (highway_3d.gd go_wild).
-    wild_button=action(selected_actions,"GO WILD",.52,.94,.94,1.05,toggle_wild)
-    wild_button.tooltip_text="When this note is hit, the stage goes wild with effects."
+    # Stage FX: any note can be marked to set off a light show when it is hit, one of the scenes
+    # (wild_scenes.gd: Glow, Pulse, Prism, Supernova, Storm).
+    wild_input=OptionButton.new(); place(wild_input,selected_actions,.52,.94,.94,1.05); field_style(wild_input)
+    # Its own half of the row, whatever the longest scene's name.
+    wild_input.fit_to_longest_item=false; wild_input.clip_text=true
+    wild_input.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; wild_input.custom_minimum_size=Vector2.ZERO
+    wild_input.add_item("Stage FX: off")
+    for scene in SynkWildScenes.ORDER: wild_input.add_item(SynkWildScenes.label(scene))
+    wild_input.tooltip_text="Stage FX: the light show this note sets off when it is hit."
+    wild_input.item_selected.connect(func(index): if not updating: set_wild(SynkWildScenes.ORDER[index-1] if index>0 else ""))
     range_panel=Control.new(); place(range_panel,inspector,0,.11,1,.88)
     range_info=caption(range_panel,"",.06,0,.94,.19,17)
     range_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -226,17 +233,14 @@ func refresh_inspector() -> void:
         direction_group.visible=false  # flicks are up-only; no left/right/up picker
         game.slide_tools.visible=n.kind=="slide"
         for key in direction_buttons: direction_buttons[key].set_selected(int(n.direction)==key)
-        if wild_button:
-            var wild=bool(n.get("wild",false))
-            wild_button.set_selected(wild); wild_button.text="WILD ✦ ON" if wild else "GO WILD"
+        if wild_input: wild_input.select(SynkWildScenes.ORDER.find(SynkWildScenes.of(n))+1)
     updating=false
-# Marks or unmarks the selected note (any type) as a "go wild" note.
-func toggle_wild() -> void:
+# Marks the selected note (any type) with a go-wild scene, or "" to unmark it.
+func set_wild(scene: String) -> void:
     var n: Dictionary=game.document.selection()
-    if n.is_empty(): return
+    if n.is_empty() or SynkWildScenes.of(n)==scene: return
     game.document.checkpoint()
-    if bool(n.get("wild",false)): n.erase("wild")
-    else: n.wild=true
+    SynkWildScenes.apply(n,scene)
     game.document.dirty=true
     game.refresh_editor()
 

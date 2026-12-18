@@ -1,10 +1,11 @@
 extends SceneTree
-# A video of "go wild" notes (highway_3d.gd go_wild) on the Horizon road with a real song: an autoplay
-# chart where a tap and, later, a hold are marked wild. Record with Movie Maker:
+# A video of the five "go wild" scenes (wild_scenes.gd) on the Horizon road with a real song: an autoplay
+# chart where five taps, about 4.5 s apart, are marked Glow, Pulse, Prism, Supernova and Storm, with a
+# caption naming each as it plays. Record with Movie Maker:
 #   Godot --path . --write-movie out.ogv --fixed-fps 60 -s godot_tests/record_wild_notes.gd
 # Pick the song with SONG_TITLE (a library title); falls back to the built-in demo track.
 const SONG_TITLE = "FANTASTIC BABY"
-const SECONDS = 13.0
+const SECONDS = 31.0
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	# Window size: pass --resolution 1280x590 (the phone's ~2.17:1); Movie Maker takes it at launch.
@@ -46,17 +47,25 @@ func run() -> void:
 		else:
 			notes.append(SynkChart.note(t, lanes[n % lanes.size()])); t += beat
 		n += 1
-	# Mark the wild notes: the first tap after 3 s, and the first hold after 8 s.
-	var marked = {"tap": false, "hold": false}
+	# Mark one tap per scene, about 4.5 s apart from 3 s on.
+	var scene_index = 0
 	for note in notes:
-		if note.kind == "tap" and not marked.tap and float(note.time) >= 3.0: note.wild = true; marked.tap = true
-		if note.kind == "hold" and not marked.hold and float(note.time) >= 8.0: note.wild = true; marked.hold = true
+		if scene_index >= SynkWildScenes.ORDER.size(): break
+		if note.kind == "tap" and float(note.time) >= 3.0 + scene_index * 4.5:
+			note.wild = SynkWildScenes.ORDER[scene_index]; scene_index += 1
+	var layer = CanvasLayer.new(); layer.layer = 200; root.add_child(layer)
+	var caption = Label.new(); layer.add_child(caption); caption.position = Vector2(40, 120)
+	caption.add_theme_font_size_override("font_size", 34); caption.add_theme_color_override("font_outline_color", Color.BLACK)
+	caption.add_theme_constant_override("outline_size", 8)
 	game.highway_style = "synk"; game.stage_intro_enabled = false
 	game.synk_note_design = "pill"; game.synk_highway_design = "horizon"; game.synk_backdrop_style = "aurora"
 	game.start_game(notes, true)
 	game.features.set_effect("Hit flashes", 1.0)   # this PC's saved settings have them off
 	game.field.world.refresh_highway_look()
 	var begin = Time.get_ticks_msec()
-	while game.song_time < SECONDS and Time.get_ticks_msec() - begin < 180000: await process_frame
+	while game.song_time < SECONDS and Time.get_ticks_msec() - begin < 300000:
+		var world = game.field.world
+		caption.text = SynkWildScenes.label(world.wild_scene).to_upper() if world.wild_age >= 0.0 else ""
+		await process_frame
 	var f = FileAccess.open(prefs_path, FileAccess.WRITE); f.store_buffer(saved); f.close()
 	quit(0)

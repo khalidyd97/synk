@@ -66,6 +66,53 @@ uniform float bar_hold = 0.0;
 // "Go wild" (highway_3d.gd go_wild): wild 0..1 through the moment, wild_t seconds since it began.
 uniform float wild = 0.0;
 uniform float wild_t = 0.0;
+// Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights.
+uniform int wild_scene = 2;
+// Ripple: the lane its rings spread from (road lane units, 0 down the middle).
+uniform float wild_origin = 0.0;
+// Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
+uniform vec2 bar_screen = vec2(0.5, 0.85);
+float wild_hash(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
+// Gold dust: three layers of specks falling and drifting down the screen, each twinkling.
+float wild_dust(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 3; layer++) {
+		float fl = float(layer);
+		float scale = 9.0 + fl * 7.0;
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * scale;
+		p.y -= t * (1.4 + fl * 0.8);
+		p.x += sin(p.y * 0.35 + fl * 2.0 + t * 0.8) * 0.3;
+		vec2 cell = floor(p);
+		vec2 f = fract(p);
+		float h = wild_hash(cell.x * 7.13 + cell.y * 31.7 + fl * 101.0);
+		if (h < 0.5) continue;
+		vec2 spot = vec2(0.2 + 0.6 * wild_hash(h * 13.0), 0.2 + 0.6 * wild_hash(h * 29.0));
+		float size = 0.05 + 0.06 * wild_hash(h * 41.0);
+		float twinkle = 0.45 + 0.55 * sin(t * (5.0 + 8.0 * h) + h * 40.0);
+		float d = length(f - spot);
+		total += (smoothstep(size, 0.0, d) + exp(-d * d / (size * size * 9.0)) * 0.25) * twinkle * (1.0 - fl * 0.2);
+	}
+	return total;
+}
+// Spotlights: two beams from above the top corners, swinging across and crossing over the bar on
+// every beat; how lit a point is (aspect-corrected screen position), and the pools where they land.
+vec2 wild_spots(vec2 uv, float aspect_ratio, float beats) {
+	vec2 p = vec2(uv.x * aspect_ratio, uv.y);
+	float swing = sin(3.14159265 * beats);
+	float beam = 0.0; float pool = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float side = i == 0 ? -1.0 : 1.0;
+		vec2 source = vec2((0.5 + side * 0.62) * aspect_ratio, -0.18);
+		vec2 target = vec2((bar_screen.x - side * 0.30 * swing) * aspect_ratio, bar_screen.y);
+		vec2 to_p = p - source; vec2 to_t = target - source;
+		float along = dot(to_p, normalize(to_t)) / length(to_t);
+		float cosang = dot(normalize(to_p), normalize(to_t));
+		float cone = smoothstep(cos(0.085), cos(0.035), cosang) * smoothstep(1.25, 0.95, along);
+		beam += cone * (0.55 + 0.45 * along);
+		pool += exp(-pow(length((p - target) * vec2(1.0, 3.2)) / 0.16, 2.0));
+	}
+	return vec2(beam, pool);
+}
 // A vivid colour at hue h, a little short of fully saturated so it stays luminous.
 vec3 wild_hue(float h) {
 	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
@@ -188,23 +235,68 @@ void fragment() {
 	vec3 rail_col = mix(GOLD, CREAM, rise);
 	vec3 rail_light = rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
 	rail_light *= 1.0 + 1.6 * lock;
-	// Go wild: on every beat the rails strobe, colours running up them (the two sides apart),
-	// a light wave races up the road from the bar, and pairs of lanes flash in a checkerboard;
-	// a flash over the whole road as it begins.
-	float wild_beat = pow(1.0 - fract(beat_now), 3.0);
+	// Go wild (wild_scene): the road's part of each scene. Light added to col takes the song's
+	// colours with the road (post: light added after them, none at present).
+	float wild_beat = pow(1.0 - fract(beat_now), 3.0);          // on every beat
+	float wild_eighth = pow(1.0 - fract(beat_now * 2.0), 3.0);  // on every half beat
+	float run = 1.0 - fract(beat_now) * 1.15;
+	float wave_up = exp(-pow((q - run) / 0.045, 2.0)) * (1.0 - fract(beat_now));   // a wave up the road per beat
+	float cell = mod(floor(lane / 2.0 + 0.5) + floor(beat_now), 2.0);              // a lane checkerboard
+	float far_fade = smoothstep(0.1, 0.9, q);
+	vec3 post = vec3(0.0);
 	if (wild > 0.0) {
-		vec3 chase = wild_hue(q * 1.4 - wild_t * 0.9 + (lane < 0.0 ? 0.5 : 0.0));
-		rail_light += wild * chase * rail_len * (rail_core * (1.0 + 2.6 * wild_beat) + rail_halo * (0.35 + 0.9 * wild_beat));
-		float run = 1.0 - fract(beat_now) * 1.15;
-		float wave_up = exp(-pow((q - run) / 0.045, 2.0)) * (1.0 - fract(beat_now));
-		col += wild * wild_hue(wild_t * 0.4 + q * 0.6) * wave_up * 0.75 * glass;
-		float cell = mod(floor(lane / 2.0 + 0.5) + floor(beat_now), 2.0);
-		col += wild * wild_hue(wild_t * 0.4 + 0.33) * cell * exp(-fract(beat_now) * 3.5) * smoothstep(0.1, 0.9, q) * 0.30 * glass;
-		col += wild * CREAM * exp(-wild_t * 7.0) * 0.4 * glass;
+		if (wild_scene == 0) {
+			// Glow: the rails and the glow on the road breathe brighter, a soft wave per beat.
+			rail_light += wild * rail_light * (1.2 + 1.0 * wild_beat);
+			col += wild * CREAM * wave_up * 0.35 * glass;
+			col += wild * CREAM * 0.10 * (0.5 + 0.5 * wild_beat) * rise * glass;
+			col += wild * CREAM * exp(-wild_t * 6.0) * 0.2 * glass;
+		} else if (wild_scene == 1) {
+			// Pulse: the rails strobe on the beat in their own colour, the lanes flash in a checkerboard.
+			rail_light += wild * rail_light * (0.4 + 2.4 * wild_beat);
+			col += wild * GOLD * wave_up * 0.45 * glass;
+			col += wild * GOLD * cell * exp(-fract(beat_now) * 3.5) * far_fade * 0.30 * glass;
+			col += wild * CREAM * exp(-wild_t * 7.0) * 0.3 * glass;
+		} else if (wild_scene == 2) {
+			// Prism: colours running up the rails (the two sides apart), rainbow waves and checkerboard.
+			vec3 chase = wild_hue(q * 1.4 - wild_t * 0.9 + (lane < 0.0 ? 0.5 : 0.0));
+			rail_light += wild * chase * rail_len * (rail_core * (1.0 + 2.6 * wild_beat) + rail_halo * (0.35 + 0.9 * wild_beat));
+			col += wild * wild_hue(wild_t * 0.4 + q * 0.6) * wave_up * 0.75 * glass;
+			col += wild * wild_hue(wild_t * 0.4 + 0.33) * cell * exp(-fract(beat_now) * 3.5) * far_fade * 0.30 * glass;
+			col += wild * CREAM * exp(-wild_t * 7.0) * 0.4 * glass;
+		} else if (wild_scene == 3) {
+			// Ripple: rings of light spreading over the road from the hit note's lane, one per beat
+			// (the first from the hit itself), fainter as they spread; the rails light where they touch.
+			float dist = length(vec2(lane - wild_origin, (1.0 - q) * 13.0));
+			float r = fract(beat_now) * 15.0;
+			float ring_beat = (exp(-pow((dist - r) / 0.65, 2.0)) + exp(-pow((dist - r * 0.62) / 0.5, 2.0)) * 0.45) * pow(1.0 - fract(beat_now), 1.1);
+			float ring_hit = exp(-pow((dist - wild_t * 15.0 * beats_per_second) / 0.65, 2.0)) * exp(-wild_t * 1.0);
+			float ring = (ring_beat + ring_hit) / (1.0 + dist * 0.05);
+			col += wild * mix(GOLD, CREAM, 0.3) * ring * 1.4 * glass;
+			col += wild * CREAM * exp(-dist * 0.6) * exp(-wild_t * 2.0) * 0.3 * glass;
+			rail_light += wild * rail_light * ring * 3.0;
+		} else if (wild_scene == 4) {
+			// Gold dust: a shower of gold specks falling over the road (and the backdrop, in the aura),
+			// glints running along the rails.
+			vec2 view = VIEWPORT_SIZE;
+			float dust = wild_dust(SCREEN_UV, view.x / max(view.y, 1.0), wild_t);
+			col += wild * mix(GOLD, CREAM, 0.35) * dust * 0.9 * smoothstep(0.0, 0.4, wild_t);
+			float glint = step(0.7, wild_hash(floor(q * 50.0) + floor(wild_t * 12.0) * 7.0 + (lane < 0.0 ? 3.0 : 0.0)));
+			rail_light += wild * rail_light * (0.4 + 1.2 * glint);
+			col += wild * CREAM * exp(-wild_t * 5.0) * 0.2 * glass;
+		} else {
+			// Spotlights: two stage beams swinging across, crossing over the bar on the beat; the road
+			// dims a little around their pools of light.
+			vec2 view = VIEWPORT_SIZE;
+			vec2 spot = wild_spots(SCREEN_UV, view.x / max(view.y, 1.0), beat_now);
+			col *= 1.0 - wild * 0.3;
+			col += wild * CREAM * (spot.x * 0.28 + spot.y * 0.55) * glass;
+			rail_light += wild * rail_light * spot.x * 1.5;
+		}
 	}
 	col += rail_light;
 
-	vec3 rgb = synk_turn(col, tone);
+	vec3 rgb = synk_turn(col, tone) + post;
 	// See-through: the stage and the song's background show through the road (road_opacity);
 	// its light (the bar, the edge lines, the glow toward the player) keeps its full strength.
 	float road = glass * mix(0.8, 1.0, max(inside_bar, rise)) * road_opacity;
@@ -277,8 +369,17 @@ void fragment() {
 		float rim_head = exp(-pow((across_bar - drawn) / 0.02, 2.0)) * smoothstep(0.43, 0.47, build) * (1.0 - smoothstep(0.66, 0.74, build)) * metal;
 		art.rgb += rim_light * (rim_head * 1.8 + metal * lock * 1.8) * art.a + hold_light * wave * 0.35 * face * art.a;
 		art.a *= mix(panel_shown, max(rim_shown * step(0.45, build), rim_head), metal);
-		// Go wild: the bar's rims flare on every beat, in the colour running along the rails.
-		art.rgb += wild * wild_hue(wild_t * 0.9) * (metal * (0.6 + 2.2 * wild_beat) + (1.0 - metal) * face * 0.35 * wild_beat) * art.a;
+		// Go wild: the bar's rims flare with the scene.
+		if (wild > 0.0) {
+			vec3 bar_flare;
+			if (wild_scene == 0) bar_flare = rim_light * metal * (0.3 + 0.6 * wild_beat);
+			else if (wild_scene == 1) bar_flare = rim_light * metal * (0.4 + 1.8 * wild_beat) + hold_light * (1.0 - metal) * face * 0.3 * wild_beat;
+			else if (wild_scene == 2) bar_flare = wild_hue(wild_t * 0.9) * (metal * (0.6 + 2.2 * wild_beat) + (1.0 - metal) * face * 0.35 * wild_beat);
+			else if (wild_scene == 3) bar_flare = rim_light * metal * (0.3 + 0.9 * wild_beat);
+			else if (wild_scene == 4) bar_flare = rim_light * metal * (0.4 + 1.4 * exp(-wild_t * 3.0));
+			else bar_flare = rim_light * metal * (0.3 + 1.0 * wild_beat);
+			art.rgb += wild * bar_flare * art.a;
+		}
 		// Over the road (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);

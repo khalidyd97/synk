@@ -1120,7 +1120,8 @@ func build_ui() -> void:
 	text_slides_field.placeholder_text = "Letters or numbers to draw as slides"
 	text_slides_field.text_submitted.connect(func(value: String): insert_text_slides(value); text_slides_field.text = "")
 
-	record_info = label(record_tools, "", 0.55, 0.026, 0.83, 0.104, 19);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# The status sits between the top bar's Record/Undo/Redo/Aids (recorder_correct_bar.gd TOP_X) and Stop & review.
+	record_info = label(record_tools, "", 0.695, 0.026, 0.83, 0.104, 17);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	record_info.add_theme_font_override("font", preload("res://scripts/arcade_style.gd").semi())
 	recorder.progress = ProgressBar.new();rect(recorder.progress, record_tools, 0.12, 0.111, 0.67, 0.116)
 	recorder.progress.show_percentage = false;recorder.progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2019,6 +2020,18 @@ func step_entry_place(lane_value: float) -> void:
 
 # Correct mode's nudge buttons: the selected note one grid step earlier or later (landing on
 # the grid on the first press), or one lane left or right.
+# Correct mode: steps the selected note (take or chart) through the "go wild" scenes: none, Glow,
+# Pulse, Prism, Supernova, Storm, then none again (wild_scenes.gd).
+func toggle_arrange_wild() -> void:
+	if not arranging or arrange_selection.is_empty(): return
+	var n: Dictionary = arrange_selection.note
+	if n.kind in recorder.locks(): return
+	var in_document = bool(arrange_selection.get("document", false))
+	if in_document: document.checkpoint()
+	SynkWildScenes.apply(n, SynkWildScenes.next(SynkWildScenes.of(n)))
+	if in_document: document.dirty = true
+	refresh_arrange_controls();commit_take_history()
+
 func nudge_arrange_note(steps: int, lanes: int) -> void:
 	if not arranging or arrange_selection.is_empty(): return
 	var n: Dictionary = arrange_selection.note
@@ -3862,8 +3875,8 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	if ssrg_playable_run and ssrg_presentation and (effects or judgement!="MISS"):ssrg_presentation.judged(judgement,entry.note)
 	if effects and extras: extras.on_judged(entry,judgement,combo)
 	# A note marked "go wild" in the editor sets the stage off when it is hit (once per note).
-	if effects and judgement!="MISS" and bool(entry.note.get("wild",false)) and not entry.get("wild_fired",false):
-		entry.wild_fired=true; field.world.go_wild()
+	if effects and judgement!="MISS" and SynkWildScenes.of(entry.note)!="" and not entry.get("wild_fired",false):
+		entry.wild_fired=true; field.world.go_wild(SynkWildScenes.of(entry.note),float(entry.note.lane))
 	variants.after_judged(entry,judgement)
 	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active and not editor_test:ssrg_game_over()
 

@@ -1112,32 +1112,53 @@ func refresh_play_aids() -> void:
 func rail_flare() -> void:
 	flare = 1.0
 
-# --- Go wild -----------------------------------------------------------------------------
-# A note marked "go wild" in the editor (note.wild) sets the stage off when it is hit, for
-# WILD_TIME seconds in step with the song's beat: a flash and a camera jolt, a rail flare and
-# hit bursts fired across the lanes from the middle outward, then on every
-# beat the rails strobe with colour running along them, a light wave races up the road, the
-# lanes flash in a checkerboard and the judgment bar flares (synk_horizon_floor.gdshader
-# wild), while searchlight beams sweep the sky behind (synk_stage_aura.gdshader wild).
-const WILD_TIME = 3.2
-const WILD_BURST_STEP = .07   # seconds between each pair of bursts, from the middle out (every other lane)
+# --- Stage FX ("go wild" notes) --------------------------------------------------------
+# A note marked with a "go wild" scene (wild_scenes.gd) sets the stage off when it is hit, for the
+# scene's time, in step with the song's beat. Here: the camera, the rail flare and the hit bursts;
+# the road and sky draw the rest (synk_horizon_floor.gdshader and synk_stage_aura.gdshader,
+# wild_scene).
+const WILD_BURST_STEP = .07   # seconds between each pair of fanned bursts, from the middle out
 var wild_age = -1.0
+var wild_scene = "prism"
+var wild_time = 3.2
 var wild_bursts: Array = []
-func go_wild() -> void:
-	wild_age = 0.0
-	# (Not the combo's gold wave: a flat box across the whole stage, it pokes out past the Horizon
-	# road. The road's own wild waves run up it instead.)
-	rail_flare(); shake_on_miss()
-	wild_bursts.clear()
-	var middle = int(game.ssrg_lane_count / 2) if game.uses_ssrg_gameplay() else int(SynkChart.MAX_LANE / 2)
-	var lanes = (game.ssrg_lane_count if game.uses_ssrg_gameplay() else SynkChart.LANES)
-	for step in range(0, middle + 1, 2):
-		for lane in ([middle] if step == 0 else [middle - step, middle + step]):
-			if lane >= 0 and lane < lanes: wild_bursts.append({"at": step / 2 * WILD_BURST_STEP, "lane": float(lane)})
+# Ripple: the lane its rings spread from (the hit note's).
+var wild_lane = 6.0
+func wild_lanes() -> Array:
+	var lanes = game.ssrg_lane_count if game.uses_ssrg_gameplay() else SynkChart.LANES
+	return [lanes, int(lanes / 2)]
+func go_wild(scene: String = "prism", lane: float = -1.0) -> void:
+	if scene not in SynkWildScenes.ORDER: scene = "prism"
+	wild_scene = scene; wild_time = float(SynkWildScenes.TIMES[scene])
+	wild_age = 0.0; wild_bursts.clear()
+	var count: int = wild_lanes()[0]; var middle: int = wild_lanes()[1]
+	wild_lane = lane if lane >= 0.0 else float(middle)
+	match scene:
+		"glow", "dust", "spotlights":
+			rail_flare()
+		"pulse":
+			rail_flare()
+			for burst in [middle, middle - 4, middle + 4]:
+				if burst >= 0 and burst < count: wild_bursts.append({"at": 0.0 if burst == middle else .08, "lane": float(burst)})
+		"prism":
+			rail_flare(); shake_on_miss()
+			for step in range(0, middle + 1, 2):
+				for burst in ([middle] if step == 0 else [middle - step, middle + step]):
+					if burst >= 0 and burst < count: wild_bursts.append({"at": step / 2 * WILD_BURST_STEP, "lane": float(burst)})
+		"ripple":
+			wild_bursts.append({"at": 0.0, "lane": wild_lane})
+	wild_bursts.sort_custom(func(a, b): return float(a.at) < float(b.at))
 # 0..1: full through the moment, easing out over its last second.
 func wild_level() -> float:
 	if wild_age < 0.0: return 0.0
-	return 1.0 - smoothstep(WILD_TIME - 1.0, WILD_TIME, wild_age)
+	return 1.0 - smoothstep(wild_time - 1.0, wild_time, wild_age)
+# Ripple's centre in the road shader's lane units (0 down the middle of the road).
+func wild_origin() -> float: return note_x(wild_lane) / SSRG_STEP if uses_projected_highway() else wild_lane - float(wild_lanes()[1])
+# Where the judgment bar's middle is on screen (0..1), for Spotlights' aim.
+func wild_bar_screen() -> Vector2:
+	var view = get_viewport().get_visible_rect().size
+	if view.x <= 0.0: return Vector2(.5, .85)
+	return camera.unproject_position(warp_point(Vector3.ZERO)) / view
 func update_wild(delta: float) -> void:
 	if wild_age < 0.0: return
 	if game.mode not in ["play", "paused"]: wild_age = -1.0; wild_bursts.clear(); return
@@ -1145,7 +1166,7 @@ func update_wild(delta: float) -> void:
 	wild_age += delta
 	while not wild_bursts.is_empty() and wild_age >= float(wild_bursts[0].at):
 		spawn_hit(float(wild_bursts.pop_front().lane), "tap")
-	if wild_age >= WILD_TIME: wild_age = -1.0
+	if wild_age >= wild_time: wild_age = -1.0
 
 # --- Combo multiplier effect -------------------------------------------------------------
 # Each time the score multiplier steps up (every 100 combo): a gold wave sweeps from the
@@ -2043,6 +2064,9 @@ func build_note_node(key: String, note: Dictionary, recording = false) -> void:
 		# ItemLv1NoteSize 1.2x and ItemLv2NoteSize 1.5x. Imported SSRG songs only.
 		if game.ssrg_imported_run(): head.scale*=float(SKD_SPECIAL_SCALE.get(int(note.ssrg_special),1.0))
 	if note.has("variant") and not recording: game.variants.decorate(self,node,note)
+	# The recorder marks a "go wild" note with a gold star beside its head (as the editor's timeline).
+	var wild_mark = SynkWildScenes.of(note)
+	if recording and wild_mark != "": game.variants.add_badge(self,node,"star",float(note.lane),0.0,.5,SynkWildScenes.TINTS[wild_mark],Vector2(.62,.3))
 	var lines: Array = []
 	if recording: lines = make_alignment_lines(node,note,palette)
 	var signature = (hash(note) if recording or game.mode=="record" else 0)^hash([game.note_speed,game.ssrg_speed_setting() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
