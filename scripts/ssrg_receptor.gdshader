@@ -35,26 +35,29 @@ vec4 glow_bar_mark(vec2 uv){
     vec3 col=mix(vec3(0.72),vec3(0.95),rim/0.6);
     return vec4(col,alpha);
 }
-// The Pill design's mark, drawn rather than sampled, so it stays properly rounded when it lies on
-// the road: the straight middle follows the road's taper and the lane's slant, and its ends are
-// round arcs, not the art's half circles sheared into points. Same outline as the Pill notes'
-// (x 6-205, 66 px tall, centred at y 67 of the 212x116 frame) and the same look as the guide
-// art (tools/make_synk_pill_notes.py draw_guide): a fine bright rim, a fainter line inside it,
-// a soft glow out and a frosted fill, lit more along the top.
+// The gem designs' marks (Pill, Circle), drawn rather than sampled: the exact outline of the gem's
+// body, centred on the note's anchor (row 58 of the 212x116 frame, the judged line) and facing the
+// camera like the gem, so a note lands exactly in its mark and covers it completely at the hit.
+// (They used to sit 9 frame px lower, at the SSRG guide art's row 67, so a mark peeked out under
+// every gem.) Pill: a stadium round x 4.5-207.5, y 27-89 (assets/synk_mode/pill/tap1.png).
 uniform bool pill_mark = false;
-// Circle's mark: the same look drawn as the Circle note's own oval, the exact size of its body
-// (OVAL_RADII around the guide centre, which lines up with the note's centre), facing the camera
-// like the note so a note lands exactly in it.
+// Circle: the note's oval, OVAL_RADII round the same centre (assets/synk_mode/circle/tap1.png).
 uniform bool oval_mark = false;
-const vec2 OVAL_CENTRE = vec2(106.0, 67.0);
+const vec2 OVAL_CENTRE = vec2(106.0, 58.0);
+const vec2 PILL_CENTRE = vec2(106.0, 58.0);
+const float PILL_HALF_W = 101.5;
+const float PILL_R = 31.0;
+// How the gem marks are drawn: 0 the old frosted outline; 1 Slot, a fine warm-gold outline with
+// nothing inside; 2 Pool, a soft pool of warm light where the gem lands; 3 Ends, only the two
+// rounded ends, like brackets.
+uniform int mark_style = 1;
+const vec3 MARK_GOLD = vec3(1.0, 0.80, 0.46);
+const vec3 MARK_CREAM = vec3(1.0, 0.95, 0.84);
 const vec2 OVAL_RADII = vec2(92.5, 51.25);  // Circle's note body, frame px (assets/synk_mode/circle/tap1.png)
 varying vec3 laid_world;                 // this point in the world, lying on the road
 const float FRAME_PX = 9.75 / 512.0;      // model units per frame pixel (the quad is 212x116 px)
-const float PILL_ROUND = 28.0;            // the ends' radius, px (the outline is 33 px half-tall)
 const float PILL_OPACITY = 0.5;
 varying vec2 frame_px;                    // this point on the frame, after lying on the road
-varying vec4 corner_a;                    // the rounded shape's inner quad: top-left, top-right
-varying vec4 corner_b;                    // bottom-right, bottom-left
 vec3 frame_to_model(vec2 px){ return vec3((px.x-106.0)*FRAME_PX,(58.0-px.y)*FRAME_PX,0.0); }
 vec2 model_to_frame(vec3 v){ return vec2(v.x/FRAME_PX+106.0,58.0-v.y/FRAME_PX); }
 // Where a point lying on the road was on the flat frame: lying on the road narrows each row about
@@ -68,55 +71,59 @@ vec2 flat_frame_px(mat4 model){
     }
     return model_to_frame((inverse(model)*vec4(p,1.0)).xyz);
 }
-vec2 lay(vec2 px, mat4 model){
-    vec3 v=frame_to_model(px);
-    if(on_road) v=ssrg_lie_on_road(v,model,vec3(0.0));
-    return model_to_frame(v);
-}
-// Signed distance to a convex quad (corners in order).
-float quad_sd(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d){
-    vec2 v[4]=vec2[4](a,b,c,d);
-    float dist=dot(p-a,p-a); float sgn=1.0;
-    for(int i=0;i<4;i++){
-        vec2 e=v[(i+1)%4]-v[i]; vec2 w=p-v[i];
-        vec2 q=w-e*clamp(dot(w,e)/dot(e,e),0.0,1.0);
-        dist=min(dist,dot(q,q));
-        bvec3 c3=bvec3(p.y>=v[i].y,p.y<v[(i+1)%4].y,e.x*w.y>e.y*w.x);
-        if(all(c3)||all(not(c3))) sgn*=-1.0;
-    }
-    return sgn*sqrt(dist);
-}
 // Distance to an oval's outline, in px (exact on it, close nearby).
 float oval_sd(vec2 p, vec2 r){
     float k0=length(p/r); float k1=length(p/(r*r));
     return k0*(k0-1.0)/max(k1,1e-4);
 }
+// Signed distance to the Pill's stadium, in frame px (negative inside).
+float stadium_sd(vec2 p){
+    vec2 q=abs(p-PILL_CENTRE)-vec2(PILL_HALF_W-PILL_R,0.0);
+    return length(max(q,0.0))+min(max(q.x,q.y),0.0)-PILL_R;
+}
 vec4 pill_mark_art(vec2 flat_px){
-    float d=oval_mark?oval_sd(flat_px-OVAL_CENTRE,OVAL_RADII):quad_sd(frame_px,corner_a.xy,corner_a.zw,corner_b.xy,corner_b.zw)-PILL_ROUND;
-    float half_h=oval_mark?OVAL_RADII.y:33.0;
-    float top=clamp(((oval_mark?OVAL_CENTRE.y-flat_px.y:67.0-frame_px.y))/half_h,-1.0,1.0);
-    float light=1.0+0.45*top;
+    vec2 centre=oval_mark?OVAL_CENTRE:PILL_CENTRE;
+    float d=oval_mark?oval_sd(flat_px-OVAL_CENTRE,OVAL_RADII):stadium_sd(flat_px);
+    float half_h=oval_mark?OVAL_RADII.y:PILL_R;
+    float half_w=oval_mark?OVAL_RADII.x:PILL_HALF_W;
+    float depth=clamp(-d/half_h,0.0,1.0);           // 0 on the outline, 1 at the middle
+    float along=abs(flat_px.x-centre.x)/half_w;     // 0 at the middle, 1 at the ends
+    if(mark_style==1){
+        // Slot: a fine warm-gold outline, a breath of glow either side of it, nothing inside.
+        float rim=exp(-pow(d/0.9,2.0));
+        float halo=d>0.0?exp(-pow(d/3.0,2.0))*0.22:exp(-pow(d/2.5,2.0))*0.10;
+        return vec4(mix(MARK_GOLD,MARK_CREAM,rim),clamp(rim*0.85+halo,0.0,1.0)*0.55);
+    }
+    if(mark_style==2){
+        // Pool: warm light pooled where the gem lands, brightest in the middle, a hair of rim.
+        float inside=smoothstep(1.0,-1.0,d);
+        float pool=inside*(0.2+0.8*smoothstep(0.0,1.0,depth));
+        float rim=exp(-pow(d/0.9,2.0))*0.22;
+        return vec4(mix(MARK_GOLD,MARK_CREAM,depth),clamp(pool*0.30+rim,0.0,1.0));
+    }
+    if(mark_style==3){
+        // Ends: only the two rounded ends of the outline, like brackets round the landing spot.
+        float rim=exp(-pow(d/1.0,2.0));
+        float ends=smoothstep(0.62,0.80,along);
+        float halo=d>0.0?exp(-pow(d/3.0,2.0))*0.25:0.0;
+        return vec4(mix(MARK_GOLD,MARK_CREAM,rim),clamp((rim*0.9+halo)*ends,0.0,1.0)*0.7);
+    }
+    // 0: the old frosted outline (a bright rim, an inner line, a glow and a frosted fill).
+    float light=1.0+0.45*clamp((centre.y-flat_px.y)/half_h,-1.0,1.0);
     float rim=exp(-pow(d/1.3,2.0));
     float inner=exp(-pow((d+4.5)/0.8,2.0))*0.75;
     float glow=d>0.0?exp(-pow(d/3.5,2.0))*0.6:0.0;
     float fill=d<0.0?0.24+0.14*exp(d/6.0):0.0;
-    // Half as opaque as the guide art: the mark stays a light outline under the notes.
     float alpha=clamp((rim+inner)*light+glow+fill,0.0,1.0)*PILL_OPACITY;
-    float white=clamp(rim*light,0.0,1.0);
-    return vec4(mix(vec3(0.90,0.96,1.0),vec3(1.0),white),alpha);
+    return vec4(mix(vec3(0.90,0.96,1.0),vec3(1.0),clamp(rim*light,0.0,1.0)),alpha);
 }
 void vertex(){
-    if(pill_mark){
-        // The inner quad of the rounded shape, each corner laid on the road on its own.
-        corner_a=vec4(lay(vec2(6.0+PILL_ROUND,34.0+PILL_ROUND),MODEL_MATRIX),lay(vec2(205.0-PILL_ROUND,34.0+PILL_ROUND),MODEL_MATRIX));
-        corner_b=vec4(lay(vec2(205.0-PILL_ROUND,100.0-PILL_ROUND),MODEL_MATRIX),lay(vec2(6.0+PILL_ROUND,100.0-PILL_ROUND),MODEL_MATRIX));
-    }
     if(on_road) VERTEX=ssrg_lie_on_road(VERTEX,MODEL_MATRIX,vec3(0.0));
     frame_px=model_to_frame(VERTEX);
     laid_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 void fragment(){
-    vec4 art=(pill_mark||oval_mark)?pill_mark_art(oval_mark?flat_frame_px(MODEL_MATRIX):vec2(0.0)):note_design>=1?glow_bar_mark(UV):textureGrad(artwork,synk_shape_uv(UV),dFdx(UV),dFdy(UV));
+    vec4 art=(pill_mark||oval_mark)?pill_mark_art(flat_frame_px(MODEL_MATRIX)):note_design>=1?glow_bar_mark(UV):textureGrad(artwork,synk_shape_uv(UV),dFdx(UV),dFdy(UV));
     // The bar marks stay white/gray: no adaptive colour and no tint.
     ALBEDO=note_design>=1?art.rgb:synk_turn(art.rgb,tone)*tint.rgb;
     ALPHA=art.a*progress*tint.a;

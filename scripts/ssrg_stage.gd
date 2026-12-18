@@ -87,7 +87,7 @@ var horizon_floor: MeshInstance3D
 # The Horizon floor's edge lines, in lanes from the middle: just outside the outer lanes' notes
 # and their hit marks (half a 212-unit note face past lane 6, at the chosen Note size), so the
 # lane 1 and 13 marks never cross the edge line.
-const HORIZON_EDGE_MARGIN = .2
+const HORIZON_EDGE_MARGIN = .6   # lanes past the outer notes: room for the bar to stand out beyond them
 func horizon_edge(world: Node3D) -> float:
 	var half_note: float=106.0*world.ssrg_art_scale()/(62.71392*(1.0+world.road_spread))
 	return 6.0+half_note+HORIZON_EDGE_MARGIN
@@ -218,6 +218,8 @@ func _init() -> void :
 		var feedback=ring.duplicate() as MeshInstance3D
 		feedback.name="TouchFeedback"+str(lane)
 		feedback.material_override=material.duplicate();feedback.material_override.render_priority=5
+		# Touch feedback keeps the pale outline, so its cyan (held) and amber (lost) tints read true.
+		feedback.material_override.set_shader_parameter("mark_style",0)
 		add_child(feedback);feedback_marks.append(feedback)
 
 # A long tapered strip (points: top-left, top-right, bottom-left, bottom-right) cut into OLD_STRIP_SEGMENTS
@@ -316,7 +318,16 @@ func make_old_rail_dot(side:int, unit:float) -> MeshInstance3D:
 # (79% to 99% down the screen). Cover that same screen band on the floor, whatever the view.
 # SYNK mode's bar depth in SSRG canvas units (JUDGMENT_DEPTH in tools/make_synk_mode_art.py).
 const SYNK_BAR_DEPTH = 260.0
-const HORIZON_BAR_ART = preload("res://assets/synk_mode/horizon_judgment_bar.png")
+# The Horizon road's painted judgment bars. frame: where the bar's surface lies in the image
+# (far row, near row, left end on each, as shares of the image); hangs: a slab whose front edge
+# hangs below the surface. HORIZON_BAR picks the one in use.
+const HORIZON_BAR_ARTS = {
+	"gold": {"art": preload("res://assets/synk_mode/horizon_judgment_bar.png"),
+		"frame": Vector4(265.0/724.0, 473.0/724.0, 264.0/2172.0, 61.0/2172.0), "hangs": false},
+	"bronze": {"art": preload("res://assets/synk_mode/horizon_judgment_bar_bronze.png"),
+		"frame": Vector4(261.0/724.0, 470.0/724.0, 259.0/2172.0, 58.0/2172.0), "hangs": true},
+}
+const HORIZON_BAR = "bronze"
 const BAR_UNIT = 9.75/512.0
 const BAND_TOP = .5 + 185.0/640.0
 const BAND_BOTTOM = .5 + 315.0/640.0
@@ -662,9 +673,10 @@ func configure(world: Node3D) -> void :
 		piece.material_override.set_shader_parameter("note_shape",shape); piece.material_override.set_shader_parameter("shape_box",world.SYNK_GUIDE_BOX)
 		# The Glow bar note design draws the markers as bar outlines.
 		piece.material_override.set_shader_parameter("note_design",world.game.synk_note_design_index() if synk else 0)
-		# SYNK mode's markers lie on the road in its perspective, like the floor they sit on.
-		# Circle's mark faces the camera like its notes, so it is exactly the note's oval.
-		piece.material_override.set_shader_parameter("on_road",synk and world.game.synk_note_design!="circle")
+		# SYNK mode's markers lie on the road in its perspective, like the floor they sit on. The gem
+		# designs' marks (Pill, Circle) face the camera like their gems instead, so a gem lands exactly
+		# in its mark and covers it.
+		piece.material_override.set_shader_parameter("on_road",synk and not world.game.synk_gem_notes())
 		# Pill marks are drawn by the shader, so their ends stay round on the road.
 		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design=="pill")
 		piece.material_override.set_shader_parameter("oval_mark",synk and world.game.synk_note_design=="circle")
@@ -713,7 +725,10 @@ func configure(world: Node3D) -> void :
 		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
 		# The Horizon road's judgment bar is the painted gold-framed panel, not the plain band.
-		floor_mat.set_shader_parameter("bar_art",HORIZON_BAR_ART)
+		var bar_art:Dictionary=HORIZON_BAR_ARTS[HORIZON_BAR]
+		floor_mat.set_shader_parameter("bar_art",bar_art.art)
+		floor_mat.set_shader_parameter("bar_art_frame",bar_art.frame)
+		floor_mat.set_shader_parameter("bar_art_hangs",bar_art.hangs)
 		floor_mat.set_shader_parameter("use_bar_art",true)
 	for rail in old_rails:
 		rail.visible=stock_road and old_ui

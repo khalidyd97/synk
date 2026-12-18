@@ -19,8 +19,8 @@ uniform float beats_per_second = 2.0;
 uniform float edge = 7.8;              // the road's two edge lines, in lanes from the middle: just
                                         // outside the outer lanes' notes and hit marks at the chosen
                                         // Note size (ssrg_stage.gd horizon_edge)
-uniform float bar_center = 0.23;       // the bar's middle, toward the player from the judged line: the
-                                        // centre of the lane's hit ring as it is drawn on the floor
+uniform float bar_center = 0.0;        // the bar's middle, toward the player from the judged line: on
+                                        // the judged line itself, where the gem marks are centred
 uniform float bar_half = 0.88;         // half the judgment bar's depth on the floor, in world units: a
                                         // little taller than a note at the line
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
@@ -29,17 +29,17 @@ uniform float reveal = 1.0;             // 0..1 while the stage intro builds the
 uniform float road_opacity = 1.0;       // the road's own darkness (ssrg_stage.gd SYNK_ROAD_OPACITY); its
                                         // lines, bar and rails stay as bright
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
-// The judgment bar as artwork (assets/synk_mode/horizon_judgment_bar.png): a dark panel in a gold
-// frame with glowing corners, drawn untinted in place of the plain band. Its frame (measured in the
-// 2172x724 image) runs from row 265 (x 264..1908) to row 473 (x 61..2110); each row is fitted
-// across the road so the frame's slanted ends lie on the road's two edges, and the frame's top and
-// bottom on the bar's far and near sides.
+// The judgment bar as artwork (ssrg_stage.gd HORIZON_BAR_ARTS), drawn untinted in place of the
+// plain band. bar_art_frame is where the bar's surface lies in the image, as shares of it: x the
+// row of its far edge, y the row of its near edge, z and w its left end on those rows (the right
+// end mirrors it). Each row is fitted across the road, so the surface's slanted ends lie on the
+// road's two edges and its far and near edges on the bar's two sides, centred on the judged line.
 uniform sampler2D bar_art : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_bar_art = false;
-const float BAR_ART_TOP = 265.0 / 724.0;
-const float BAR_ART_BOTTOM = 473.0 / 724.0;
-const float BAR_ART_TOP_LEFT = 264.0 / 2172.0;
-const float BAR_ART_BOTTOM_LEFT = 61.0 / 2172.0;
+uniform vec4 bar_art_frame = vec4(0.36602, 0.65331, 0.12155, 0.02808);   // the gold bar's
+// A slab (its front edge below the surface): below the near edge the art hangs straight down at
+// the near edge's width, so the edge's ends stay upright instead of widening with the road.
+uniform bool bar_art_hangs = false;
 
 const vec3 CORAL = vec3(1.0, 0.42, 0.24);
 const vec3 GOLD = vec3(1.0, 0.72, 0.33);
@@ -126,9 +126,16 @@ void fragment() {
 		// t: 0 on the bar's far side, 1 on its near side (past either end it carries on, for the
 		// corner glows). s: -1 and 1 on the road's two edges at this row.
 		float t = (dz + bar_half) / (2.0 * bar_half);
-		float v = mix(BAR_ART_TOP, BAR_ART_BOTTOM, t);
-		float left = mix(BAR_ART_TOP_LEFT, BAR_ART_BOTTOM_LEFT, t);
+		float v = mix(bar_art_frame.x, bar_art_frame.y, t);
+		float left = mix(bar_art_frame.z, bar_art_frame.w, t);
 		float s = lane / edge;
+		if (bar_art_hangs && t > 1.0) {
+			// Across, measured against the road at the bar's near edge, not this row.
+			float qf = 1.0 + (bar_center + bar_half) / ssrg_warp.z;
+			float wf = ssrg_width(min(qf, 1.6));
+			s = (canvas.x - ssrg_bend_at(qf)) / (lane_step * wf) / edge;
+			left = bar_art_frame.w;
+		}
 		vec2 uv = vec2(0.5 + s * (0.5 - left), v);
 		vec4 art = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? texture(bar_art, uv) : vec4(0.0);
 		// Over the road, untinted and exactly as painted (premultiplied).
