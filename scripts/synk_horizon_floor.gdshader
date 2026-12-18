@@ -40,10 +40,30 @@ uniform vec4 bar_art_frame = vec4(0.36602, 0.65331, 0.12155, 0.02808);   // the 
 // A slab (its front edge below the surface): below the near edge the art hangs straight down at
 // the near edge's width, so the edge's ends stay upright instead of widening with the road.
 uniform bool bar_art_hangs = false;
+// Sunk into the road: the bar stops at its front lip (no edge hangs below it) and lies in a recess,
+// shaded just inside its far rim (the road's edge over it) and a little toward its two ends.
+uniform bool bar_art_sunk = false;
+// Flat, top-down bar art with no lighting of its own (assets/synk_mode/horizon_bar): bar_maps holds
+// its rim mask (red) and height (green). The bar is then lit here like the road: its bevels by
+// the sunset glow at the road's far end, the recess shaded by the rim beside it, and the road's own
+// light falling on the panel, so it sits in the road instead of looking pasted on.
+uniform sampler2D bar_maps : filter_linear_mipmap, repeat_disable;
+uniform bool use_bar_maps = false;
+// The bar's width as a share of the road's (the rails are drawn over its ends).
+uniform float bar_art_width = 0.985;
+// 1 while a song is played (ssrg_stage.gd): the outer rail's beat pulse runs only then.
+uniform float sweep = 0.0;
+// 0..1 while a hold or slide is held, eased in and out (ssrg_stage.gd): the bar pulses on the beat.
+uniform float bar_hold = 0.0;
+const vec3 RIM_LIGHT = vec3(1.0, 0.88, 0.62);
+const vec3 BAR_HOLD_LIGHT = vec3(1.0, 0.70, 0.38);
 
 const vec3 CORAL = vec3(1.0, 0.42, 0.24);
 const vec3 GOLD = vec3(1.0, 0.72, 0.33);
 const vec3 CREAM = vec3(1.0, 0.93, 0.82);
+const float RAIL_GAP_PX = 10.0;   // the double rail's inner line, this many screen pixels inside the edge
+const float RAIL_OUTER_PX = 7.0;   // the floating outer line's width, screen pixels
+const float RAIL_LIFT = 0.45;     // how high the outer line floats over the road's edge (canvas units)
 
 varying vec3 canvas;
 
@@ -69,7 +89,8 @@ void fragment() {
 
 	// The road: solid black (ALPHA below), with no glints across it. No rails: nothing marks
 	// its edges but where the black and its lane lines end.
-	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.2, q) * smoothstep(1.25, 0.95, q);
+	// The road runs all the way up to its far end, softened only right at the tip.
+	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.03, q) * smoothstep(1.25, 0.95, q);
 	// A slight white tint over the whole road, so it reads as a pale surface instead of pure black.
 	// Brightest near the player and down the middle, falling to black into the distance and
 	// toward the edges, so the surface has depth instead of a flat grey.
@@ -105,16 +126,38 @@ void fragment() {
 		col += vec3(1.0) * near_edge * 0.35;
 	}
 
-	// The rails: a fine line of light along each edge of the road, warming from gold far away to
+	// The rails: a double line of light along each edge of the road, warming from gold far away to
 	// cream near the player in step with the glow, with a soft halo spilling off the road. A short
-	// bright spark runs down each rail on every beat, with the notes.
+	// bright spark runs down each rail on every beat, with the notes. The outer line, on the road's
+	// edge, is the slightly bolder one; a finer line runs RAIL_GAP_PX screen pixels inside it.
+	// Lanes per screen pixel square to the rail, so the gap and the lines' widths are true pixels
+	// whatever the rail's slant.
+	float px = max(length(vec2(dFdx(lane), dFdy(lane))), 0.0005);
 	float rd = abs(side - edge);
-	float rail_core = exp(-pow(rd / (aa * 1.3), 2.0));
+	float rd_inner = abs(side - (edge - RAIL_GAP_PX * px));
+	// The outer line floats RAIL_LIFT above the road's edge, like a railing: a point of it at depth
+	// q shows RAIL_LIFT * q higher up the canvas than the edge beneath it, so it parts from the inner
+	// line (which lies on the road) more toward the player than far away, and the rails have depth.
+	float q_up = (canvas.z + ssrg_warp.z) / max(ssrg_warp.z - RAIL_LIFT, 0.001);
+	float lane_up = (canvas.x - ssrg_bend_at(q_up)) / (lane_step * ssrg_width(min(q_up, 1.6)));
+	float px_up = max(length(vec2(dFdx(lane_up), dFdy(lane_up))), 0.0005);
+	float rd_up = abs(abs(lane_up) - edge);
+	// The floating line is the thick one: RAIL_OUTER_PX wide, solid, with soft edges.
+	float up_px = rd_up / px_up;
+	float outer = 1.0 - smoothstep(RAIL_OUTER_PX * 0.5 - 0.8, RAIL_OUTER_PX * 0.5 + 0.8, up_px);
+	// It pulses with the music (while a song plays, sweep): full on the beat, fading smoothly to a
+	// dim glow by the next one, with a soft halo that fades with it.
+	float beat_left = 1.0 - fract(beat_now);
+	float fade_pulse = mix(1.0, 0.3 + 0.7 * pow(beat_left, 2.2), sweep);
+	float outer_halo = exp(-pow(up_px / 9.0, 2.0)) * 0.6 * pow(beat_left, 3.0) * sweep;
+	float rail_core = (outer * fade_pulse + outer_halo) * smoothstep(0.0, 0.03, q_up) + exp(-pow(rd_inner / (px * 0.95), 2.0)) * 0.8;
 	float rail_halo = exp(-pow(rd / 0.45, 2.0));
-	float rail_len = smoothstep(0.02, 0.35, q) * smoothstep(1.25, 0.95, q);
+	// The rails run at full strength all the way up the road too.
+	float rail_len = smoothstep(0.0, 0.03, q) * smoothstep(1.25, 0.95, q);
 	float spark = exp(-pow(bd / 0.06, 2.0)) * smoothstep(0.15, 0.6, q);
 	vec3 rail_col = mix(GOLD, CREAM, rise);
-	col += rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
+	vec3 rail_light = rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
+	col += rail_light;
 
 	vec3 rgb = synk_turn(col, tone);
 	// See-through: the stage and the song's background show through the road (road_opacity);
@@ -136,11 +179,51 @@ void fragment() {
 			s = (canvas.x - ssrg_bend_at(qf)) / (lane_step * wf) / edge;
 			left = bar_art_frame.w;
 		}
-		vec2 uv = vec2(0.5 + s * (0.5 - left), v);
+		// The bar stops a little inside the road's edges, so the rails run over its ends.
+		vec2 uv = vec2(0.5 + s / bar_art_width * (0.5 - left), v);
 		vec4 art = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? texture(bar_art, uv) : vec4(0.0);
+		// The bar's surface between its rims (its far rim and front lip are the art's own).
+		float face = step(0.0, t) * step(t, 1.0);
+		float rim = 0.0;
+		if (use_bar_maps) {
+			vec2 ts = 1.0 / vec2(textureSize(bar_maps, 0));
+			vec4 mp = texture(bar_maps, uv);
+			rim = mp.r;
+			float h = mp.g;
+			// The bevels: a normal from the height, lit from the far end of the road and above.
+			float hl = texture(bar_maps, uv - vec2(ts.x * 2.0, 0.0)).g;
+			float hr = texture(bar_maps, uv + vec2(ts.x * 2.0, 0.0)).g;
+			float hf = texture(bar_maps, uv - vec2(0.0, ts.y * 1.5)).g;
+			float hn = texture(bar_maps, uv + vec2(0.0, ts.y * 1.5)).g;
+			vec3 n = normalize(vec3((hl - hr) * 5.0, (hf - hn) * 5.0, 1.0));
+			vec3 sun = normalize(vec3(0.0, -0.55, 0.85));
+			float shade = clamp(dot(n, sun) / sun.z, 0.35, 1.7);
+			// The recess: the rim beside the panel shades it, most from the far side.
+			float far_rim = max(texture(bar_maps, uv - vec2(0.0, ts.y * 7.0)).g, texture(bar_maps, uv - vec2(0.0, ts.y * 14.0)).g);
+			float side_rim = max(texture(bar_maps, uv - vec2(ts.x * 14.0, 0.0)).g, texture(bar_maps, uv + vec2(ts.x * 14.0, 0.0)).g);
+			float hollow = smoothstep(0.03, 0.30, far_rim - h) * 0.55 + smoothstep(0.03, 0.30, side_rim - h) * 0.25;
+			art.rgb *= shade * (1.0 - hollow * (1.0 - rim));
+			// The road's own light falls on the panel, so the bar brightens and fades with the road.
+			art.rgb += rgb * 0.55 * (1.0 - rim);
+		} else if (bar_art_sunk) {
+			// Nothing below the front lip: the recess's near edge is flush with the road.
+			art *= 1.0 - smoothstep(1.0, 1.015, t);
+			// The road's edge shades the recess just inside the far rim, and a little at its ends.
+			float back = smoothstep(0.02, 0.05, t) * (1.0 - smoothstep(0.05, 0.30, t));
+			float ends = smoothstep(0.86, 0.99, abs(s));
+			art.rgb *= 1.0 - face * clamp(back * 0.62 + ends * 0.30, 0.0, 0.75);
+		}
+		// While a hold or slide is held the bar pulses on the beat: its rim (its mask, else the art's
+		// bright metal) brightens and a warm light washes over its panel, fading through each beat.
+		float art_lum = dot(art.rgb, vec3(0.299, 0.587, 0.114));
+		float metal = use_bar_maps ? rim : smoothstep(0.30, 0.65, art_lum);
+		float throb = bar_hold * (0.35 + 0.65 * pow(1.0 - fract(beat_now), 2.0));
+		art.rgb += (RIM_LIGHT * metal * 1.2 + BAR_HOLD_LIGHT * (1.0 - metal) * face * 0.22) * throb * art.a;
 		// Over the road, untinted and exactly as painted (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);
+		// The rails stay on top: their light, which the bar covered, laid back over it.
+		rgb += synk_turn(rail_light, tone) * art.a;
 	}
 	ALBEDO = rgb * reveal;
 	ALPHA = a * reveal;

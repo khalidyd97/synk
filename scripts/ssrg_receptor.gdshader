@@ -51,6 +51,9 @@ const float PILL_R = 31.0;
 // nothing inside; 2 Pool, a soft pool of warm light where the gem lands; 3 Ends, only the two
 // rounded ends, like brackets.
 uniform int mark_style = 1;
+// How tall the gem marks are against the gem, squashed about the judged line so they lie flat on
+// the bar like a ring seen at a low angle (the gem, standing, covers them completely when it lands).
+uniform float mark_flat = 0.55;
 const vec3 MARK_GOLD = vec3(1.0, 0.80, 0.46);
 const vec3 MARK_CREAM = vec3(1.0, 0.95, 0.84);
 const vec2 OVAL_RADII = vec2(92.5, 51.25);  // Circle's note body, frame px (assets/synk_mode/circle/tap1.png)
@@ -83,6 +86,7 @@ float stadium_sd(vec2 p){
 }
 vec4 pill_mark_art(vec2 flat_px){
     vec2 centre=oval_mark?OVAL_CENTRE:PILL_CENTRE;
+    flat_px.y=centre.y+(flat_px.y-centre.y)/max(mark_flat,0.05);
     float d=oval_mark?oval_sd(flat_px-OVAL_CENTRE,OVAL_RADII):stadium_sd(flat_px);
     float half_h=oval_mark?OVAL_RADII.y:PILL_R;
     float half_w=oval_mark?OVAL_RADII.x:PILL_HALF_W;

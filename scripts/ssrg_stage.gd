@@ -320,14 +320,20 @@ func make_old_rail_dot(side:int, unit:float) -> MeshInstance3D:
 const SYNK_BAR_DEPTH = 260.0
 # The Horizon road's painted judgment bars. frame: where the bar's surface lies in the image
 # (far row, near row, left end on each, as shares of the image); hangs: a slab whose front edge
-# hangs below the surface. HORIZON_BAR picks the one in use.
+# hangs below the surface; sunk: set into the road instead (no front edge, shaded inside its far
+# rim); maps: a rim mask (red) and height (green) for flat, unlit art, which the shader lights on the
+# road. HORIZON_BAR picks the one in use.
 const HORIZON_BAR_ARTS = {
 	"gold": {"art": preload("res://assets/synk_mode/horizon_judgment_bar.png"),
-		"frame": Vector4(265.0/724.0, 473.0/724.0, 264.0/2172.0, 61.0/2172.0), "hangs": false},
+		"frame": Vector4(265.0/724.0, 473.0/724.0, 264.0/2172.0, 61.0/2172.0), "hangs": false, "sunk": false},
 	"bronze": {"art": preload("res://assets/synk_mode/horizon_judgment_bar_bronze.png"),
-		"frame": Vector4(261.0/724.0, 470.0/724.0, 259.0/2172.0, 58.0/2172.0), "hangs": true},
+		"frame": Vector4(261.0/724.0, 470.0/724.0, 259.0/2172.0, 58.0/2172.0), "hangs": false, "sunk": true},
+	# Flat, unlit top-down art with a rim mask and height map (maps): lit on the road by the shader.
+	"inlay": {"art": preload("res://assets/synk_mode/horizon_bar/bar_albedo.png"),
+		"maps": preload("res://assets/synk_mode/horizon_bar/bar_maps.png"),
+		"frame": Vector4(6.0/156.0, 152.0/156.0, 1.0/2000.0, 1.0/2000.0), "hangs": false, "sunk": false},
 }
-const HORIZON_BAR = "bronze"
+const HORIZON_BAR = "inlay"
 const BAR_UNIT = 9.75/512.0
 const BAND_TOP = .5 + 185.0/640.0
 const BAND_BOTTOM = .5 + 315.0/640.0
@@ -473,6 +479,8 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("travel_seconds",game.note_travel_seconds())
 		floor_mat.set_shader_parameter("beat_now",beats)
 		floor_mat.set_shader_parameter("beats_per_second",game.chart_bpm()/60.0)
+		# The judgment bar's beat sweep runs only while a song is played (not paused or counting in).
+		floor_mat.set_shader_parameter("sweep",1.0 if game.mode=="play" and game.countdown<=0 and game.audio.playing else 0.0)
 		floor_mat.set_shader_parameter("pulse",exp(-fposmod(beats,1.0)*5.0) if game.mode=="play" else 0.0)
 		# The judgment bar covers the notes: as tall as the chosen design, at the chosen Note size.
 		floor_mat.set_shader_parameter("bar_half",judgment_bar_half(world))
@@ -488,7 +496,24 @@ func update_entrance(world: Node3D) -> void:
 # (LongL/LongR, SYNK's game.ssrg_long_chains). When on differs from TargetBarAnimObj.animation.isPlaying
 # it calls AnimationPlayAndShow(on, rewind): show and replay TargetBarAlpha from 0, or hide. Clear()
 # (f55258) hides it before play, so nothing shows until the first hold.
+# SYNK's Horizon bar pulses while a hold or slide is held: 0..1, quick to come up, slower to settle.
+var bar_hold := 0.0
+func update_bar_hold(world: Node3D, delta: float, playing: bool) -> void:
+	if not horizon_floor.visible: bar_hold=0.0; return
+	var game=world.game
+	var held:=false
+	if game.mode=="play":
+		var now:float=game.song_time
+		for i in range(game.first_live_index(),game.live.size()):
+			var entry:Dictionary=game.live[i]
+			if float(entry.note.time)>now: break
+			if entry.done or not entry.get("started",false): continue
+			if str(entry.note.kind) in ["hold","slide"]: held=true; break
+	if playing: bar_hold=move_toward(bar_hold,1.0 if held else 0.0,delta*(10.0 if held else 3.0))
+	horizon_floor.material_override.set_shader_parameter("bar_hold",bar_hold)
+
 func update_hold_blink(world: Node3D, delta: float, playing: bool) -> void:
+	update_bar_hold(world,delta,playing)
 	var game=world.game
 	var on=game.ssrg_imported_run() and game.mode in ["play","paused"] and not game.finishing and press.visible and not game.synk_art() and not game.old_ssrg_ui() and not game.ssrg_long_chains.is_empty()
 	if not on: hold_blink_age=-1.0
@@ -673,10 +698,10 @@ func configure(world: Node3D) -> void :
 		piece.material_override.set_shader_parameter("note_shape",shape); piece.material_override.set_shader_parameter("shape_box",world.SYNK_GUIDE_BOX)
 		# The Glow bar note design draws the markers as bar outlines.
 		piece.material_override.set_shader_parameter("note_design",world.game.synk_note_design_index() if synk else 0)
-		# SYNK mode's markers lie on the road in its perspective, like the floor they sit on. The gem
-		# designs' marks (Pill, Circle) face the camera like their gems instead, so a gem lands exactly
-		# in its mark and covers it.
-		piece.material_override.set_shader_parameter("on_road",synk and not world.game.synk_gem_notes())
+		# SYNK mode's markers lie flat on the road (the judgment bar) in its perspective. The gem
+		# designs' marks are also squashed low (ssrg_receptor.gdshader mark_flat), so the standing gem
+		# still covers its mark completely when it lands.
+		piece.material_override.set_shader_parameter("on_road",synk)
 		# Pill marks are drawn by the shader, so their ends stay round on the road.
 		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design=="pill")
 		piece.material_override.set_shader_parameter("oval_mark",synk and world.game.synk_note_design=="circle")
@@ -729,6 +754,9 @@ func configure(world: Node3D) -> void :
 		floor_mat.set_shader_parameter("bar_art",bar_art.art)
 		floor_mat.set_shader_parameter("bar_art_frame",bar_art.frame)
 		floor_mat.set_shader_parameter("bar_art_hangs",bar_art.hangs)
+		floor_mat.set_shader_parameter("bar_art_sunk",bar_art.sunk)
+		floor_mat.set_shader_parameter("use_bar_maps",bar_art.has("maps"))
+		if bar_art.has("maps"): floor_mat.set_shader_parameter("bar_maps",bar_art.maps)
 		floor_mat.set_shader_parameter("use_bar_art",true)
 	for rail in old_rails:
 		rail.visible=stock_road and old_ui

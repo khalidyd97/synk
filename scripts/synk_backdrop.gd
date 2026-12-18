@@ -98,7 +98,8 @@ func update(on: bool, delta: float) -> void:
 		var near: Vector2 = world.camera.unproject_position(Vector3(side * 607.5 * world.SSRG_UNIT * (1.0 + world.road_spread), 0, 86.0 * world.SSRG_UNIT)) / view
 		if horizon_road:
 			var edge_x: float = side * stage.horizon_edge(world) * world.SSRG_STEP
-			var far_z: float = -492.0 * world.SSRG_UNIT
+			# Its tip: the road runs all the way up (almost to the vanishing point).
+			var far_z: float = -world.SSRG_STAGE_DISTANCE * 0.996
 			var far_q: float = 1.0 + far_z / world.SSRG_STAGE_DISTANCE
 			far = world.camera.unproject_position(Vector3(edge_x * world.width_at(far_q), 0, far_z)) / view
 			near = world.camera.unproject_position(Vector3(edge_x * world.width_at(1.0), 0, 0)) / view
