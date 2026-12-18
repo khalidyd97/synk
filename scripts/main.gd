@@ -3901,7 +3901,7 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	if effects and extras: extras.on_judged(entry,judgement,combo)
 	# A note marked "go wild" in the editor sets the stage off when it is hit (once per note).
 	if effects and judgement!="MISS" and SynkWildScenes.of(entry.note)!="" and not entry.get("wild_fired",false):
-		entry.wild_fired=true; field.world.go_wild(SynkWildScenes.of(entry.note),float(entry.note.lane))
+		entry.wild_fired=true; field.world.go_wild(SynkWildScenes.of(entry.note),float(entry.note.lane),entry)
 	variants.after_judged(entry,judgement)
 	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active and not editor_test:ssrg_game_over()
 

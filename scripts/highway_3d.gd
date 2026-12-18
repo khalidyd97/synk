@@ -1121,16 +1121,33 @@ const WILD_BURST_STEP = .07   # seconds between each pair of fanned bursts, from
 var wild_age = -1.0
 var wild_scene = "prism"
 var wild_time = 3.2
+# How long it lasts follows the note: a tap or flick is a quick hit (full for WILD_TAP_HOLD, then
+# easing out over WILD_TAP_FADE); a hold or slide keeps it going while it is held and eases out over
+# WILD_SUSTAIN_FADE once it ends (or is let go early).
+const WILD_TAP_HOLD = .7
+const WILD_TAP_FADE = .5
+const WILD_SUSTAIN_FADE = .6
+var wild_entry: Dictionary = {}   # the hold or slide keeping it going
+var wild_fade_from = -1.0         # when its ease-out began (seconds into it), or -1 while it is full
+var wild_fade = .5
 var wild_bursts: Array = []
 # Ripple: the lane its rings spread from (the hit note's).
 var wild_lane = 6.0
 func wild_lanes() -> Array:
 	var lanes = game.ssrg_lane_count if game.uses_ssrg_gameplay() else SynkChart.LANES
 	return [lanes, int(lanes / 2)]
-func go_wild(scene: String = "prism", lane: float = -1.0) -> void:
+func go_wild(scene: String = "prism", lane: float = -1.0, entry: Dictionary = {}) -> void:
 	if scene not in SynkWildScenes.ORDER: scene = "prism"
-	wild_scene = scene; wild_time = float(SynkWildScenes.TIMES[scene])
+	wild_scene = scene
 	wild_age = 0.0; wild_bursts.clear()
+	var note: Dictionary = entry.get("note", {})
+	if str(note.get("kind", "")) in ["hold", "slide"] and float(note.get("duration", 0.0)) > .04:
+		# As long as the note: open-ended until the hold ends (update_wild), its length plus a margin at most.
+		wild_entry = entry; wild_fade_from = -1.0; wild_fade = WILD_SUSTAIN_FADE
+		wild_time = float(note.duration) + 1.0 + WILD_SUSTAIN_FADE
+	else:
+		wild_entry = {}; wild_fade = WILD_TAP_FADE; wild_fade_from = WILD_TAP_HOLD
+		wild_time = WILD_TAP_HOLD + WILD_TAP_FADE
 	var count: int = wild_lanes()[0]; var middle: int = wild_lanes()[1]
 	wild_lane = lane if lane >= 0.0 else float(middle)
 	match scene:
@@ -1150,10 +1167,11 @@ func go_wild(scene: String = "prism", lane: float = -1.0) -> void:
 		"ripple":
 			wild_bursts.append({"at": 0.0, "lane": wild_lane})
 	wild_bursts.sort_custom(func(a, b): return float(a.at) < float(b.at))
-# 0..1: full through the moment, easing out over its last second.
+# 0..1: full while it lasts, then easing out.
 func wild_level() -> float:
 	if wild_age < 0.0: return 0.0
-	return 1.0 - smoothstep(wild_time - 1.0, wild_time, wild_age)
+	if wild_fade_from < 0.0: return 1.0
+	return 1.0 - smoothstep(wild_fade_from, wild_fade_from + wild_fade, wild_age)
 # Ripple's centre in the road shader's lane units (0 down the middle of the road).
 func wild_origin() -> float: return note_x(wild_lane) / SSRG_STEP if uses_projected_highway() else wild_lane - float(wild_lanes()[1])
 # Where the judgment bar's middle is on screen (0..1), for Spotlights' aim.
@@ -1166,9 +1184,12 @@ func update_wild(delta: float) -> void:
 	if game.mode not in ["play", "paused"]: wild_age = -1.0; wild_bursts.clear(); return
 	if game.mode == "paused": return
 	wild_age += delta
+	# A hold or slide: once it is done (held to its end, or let go early), ease out.
+	if wild_fade_from < 0.0 and (wild_entry.is_empty() or bool(wild_entry.get("done", false)) or wild_age >= wild_time - wild_fade):
+		wild_fade_from = wild_age; wild_time = wild_age + wild_fade
 	while not wild_bursts.is_empty() and wild_age >= float(wild_bursts[0].at):
 		spawn_hit(float(wild_bursts.pop_front().lane), "tap")
-	if wild_age >= wild_time: wild_age = -1.0
+	if wild_age >= wild_time: wild_age = -1.0; wild_entry = {}
 
 # --- Combo multiplier effect -------------------------------------------------------------
 # Each time the score multiplier steps up (every 100 combo): a gold wave sweeps from the

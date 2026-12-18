@@ -42,6 +42,7 @@ func run() -> void:
 		var scene: String = scenes[row]
 		world.clear_hit_effects()
 		world.go_wild(scene, 6.0)
+		world.wild_fade_from = -1.0   # full strength all through the preview (as a held note)
 		var run_time: float = float(SynkWildScenes.TIMES[scene]) - .9
 		var strip = Image.create(size.x * frames, size.y, false, Image.FORMAT_RGB8)
 		for k in frames:

@@ -105,7 +105,29 @@ func run():
 	check(world.wild_age<0.0 and is_zero_approx(world.wild_level()),"It ends after its scene's time")
 	for scene in SynkWildScenes.ORDER:
 		world.go_wild(scene)
-		check(is_equal_approx(world.wild_time,float(SynkWildScenes.TIMES[scene])) and world.wild_scene==scene,"%s runs for its own time" % SynkWildScenes.NAMES[scene])
+		if world.wild_scene!=scene: check(false,"%s starts" % scene)
+	check(is_equal_approx(world.wild_time,world.WILD_TAP_HOLD+world.WILD_TAP_FADE),"A tap's Stage FX is a quick hit")
+	world.update_wild(world.WILD_TAP_HOLD+.2)
+	check(world.wild_level()<1.0 and world.wild_level()>0.0,"It eases out right after")
+	world.wild_age=-1.0
+
+	# A hold or slide keeps it going as long as it is held, then eases out.
+	var hold=SynkChart.note(20.0,6,"hold"); hold.duration=3.0; hold.wild="aurora"
+	var entry={"note":hold,"started":true,"done":false}
+	world.go_wild("aurora",6.0,entry)
+	world.update_wild(2.5)
+	check(world.wild_age>=0.0 and is_equal_approx(world.wild_level(),1.0),"A held note's Stage FX stays full while it is held")
+	entry.done=true
+	world.update_wild(.01)
+	check(world.wild_level()<1.0 or world.wild_fade_from>=0.0,"When the hold ends it starts easing out")
+	world.update_wild(world.WILD_SUSTAIN_FADE)
+	check(world.wild_age<0.0,"And is gone a moment later")
+	# Let go early: it ends early too.
+	entry={"note":hold,"started":true,"done":false}
+	world.go_wild("aurora",6.0,entry)
+	world.update_wild(.8); entry.done=true; world.update_wild(.01)
+	world.update_wild(world.WILD_SUSTAIN_FADE)
+	check(world.wild_age<0.0,"Letting a hold go early ends its Stage FX early")
 	world.wild_age=-1.0
 
 	game.set_mode("editor"); game.document.notes=original

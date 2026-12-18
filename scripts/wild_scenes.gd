@@ -28,7 +28,7 @@ const NAMES = {"glow": "Glow", "pulse": "Pulse", "prism": "Prism", "ripple": "Ri
 const LEVELS = {"glow": "mild", "pulse": "moderate", "prism": "wild", "ripple": "flowing", "dust": "festive", "spotlights": "showtime",
 	"shimmer": "mild", "heartbeat": "moderate", "lanechase": "lively", "comets": "lively", "aurora": "calm",
 	"starfall": "calm", "bloom": "elegant", "equalizer": "festive", "neongrid": "retro", "fireflies": "calm"}
-# Seconds each scene lasts (the last second eases out).
+# Seconds each scene's preview covers (in play its length follows the note: highway_3d.gd go_wild).
 const TIMES = {"glow": 2.4, "pulse": 3.0, "prism": 3.2, "ripple": 3.0, "dust": 3.5, "spotlights": 3.5,
 	"shimmer": 2.8, "heartbeat": 3.0, "lanechase": 3.0, "comets": 3.0, "aurora": 4.0,
 	"starfall": 3.5, "bloom": 3.5, "equalizer": 3.5, "neongrid": 3.5, "fireflies": 4.0}
