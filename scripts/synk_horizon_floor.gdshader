@@ -29,6 +29,17 @@ uniform float reveal = 1.0;             // 0..1 while the stage intro builds the
 uniform float road_opacity = 1.0;       // the road's own darkness (ssrg_stage.gd SYNK_ROAD_OPACITY); its
                                         // lines, bar and rails stay as bright
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
+// The judgment bar as artwork (assets/synk_mode/horizon_judgment_bar.png): a dark panel in a gold
+// frame with glowing corners, drawn untinted in place of the plain band. Its frame (measured in the
+// 2172x724 image) runs from row 265 (x 264..1908) to row 473 (x 61..2110); each row is fitted
+// across the road so the frame's slanted ends lie on the road's two edges, and the frame's top and
+// bottom on the bar's far and near sides.
+uniform sampler2D bar_art : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool use_bar_art = false;
+const float BAR_ART_TOP = 265.0 / 724.0;
+const float BAR_ART_BOTTOM = 473.0 / 724.0;
+const float BAR_ART_TOP_LEFT = 264.0 / 2172.0;
+const float BAR_ART_BOTTOM_LEFT = 61.0 / 2172.0;
 
 const vec3 CORAL = vec3(1.0, 0.42, 0.24);
 const vec3 GOLD = vec3(1.0, 0.72, 0.33);
@@ -88,8 +99,11 @@ void fragment() {
 	float inside_bar = smoothstep(-bar_half - zaa, -bar_half + zaa, dz) * smoothstep(bar_half + zaa, bar_half - zaa, dz) * reach;
 	float near_edge = exp(-pow((dz - bar_half) / (zaa * 1.1), 2.0)) * reach;
 	// Clear: a faint neutral white over the road, no colour of its own, with a thin white edge.
-	col = mix(col, vec3(0.30) * centre * (1.0 + 0.2 * pulse), inside_bar * 0.45);
-	col += vec3(1.0) * near_edge * 0.35;
+	// (The bar artwork, when used, is laid over everything below instead.)
+	if (!use_bar_art) {
+		col = mix(col, vec3(0.30) * centre * (1.0 + 0.2 * pulse), inside_bar * 0.45);
+		col += vec3(1.0) * near_edge * 0.35;
+	}
 
 	// The rails: a fine line of light along each edge of the road, warming from gold far away to
 	// cream near the player in step with the glow, with a soft halo spilling off the road. A short
@@ -102,10 +116,25 @@ void fragment() {
 	vec3 rail_col = mix(GOLD, CREAM, rise);
 	col += rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
 
-	ALBEDO = synk_turn(col, tone) * reveal;
+	vec3 rgb = synk_turn(col, tone);
 	// See-through: the stage and the song's background show through the road (road_opacity);
 	// its light (the bar, the edge lines, the glow toward the player) keeps its full strength.
 	float road = glass * mix(0.8, 1.0, max(inside_bar, rise)) * road_opacity;
 	float light = clamp(max(col.r, max(col.g, col.b)) * 2.5 - 0.25, 0.0, 1.0);
-	ALPHA = max(road, light * glass) * reveal;
+	float a = max(road, light * glass);
+	if (use_bar_art) {
+		// t: 0 on the bar's far side, 1 on its near side (past either end it carries on, for the
+		// corner glows). s: -1 and 1 on the road's two edges at this row.
+		float t = (dz + bar_half) / (2.0 * bar_half);
+		float v = mix(BAR_ART_TOP, BAR_ART_BOTTOM, t);
+		float left = mix(BAR_ART_TOP_LEFT, BAR_ART_BOTTOM_LEFT, t);
+		float s = lane / edge;
+		vec2 uv = vec2(0.5 + s * (0.5 - left), v);
+		vec4 art = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? texture(bar_art, uv) : vec4(0.0);
+		// Over the road, untinted and exactly as painted (premultiplied).
+		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
+		a = art.a + a * (1.0 - art.a);
+	}
+	ALBEDO = rgb * reveal;
+	ALPHA = a * reveal;
 }

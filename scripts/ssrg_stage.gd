@@ -316,6 +316,7 @@ func make_old_rail_dot(side:int, unit:float) -> MeshInstance3D:
 # (79% to 99% down the screen). Cover that same screen band on the floor, whatever the view.
 # SYNK mode's bar depth in SSRG canvas units (JUDGMENT_DEPTH in tools/make_synk_mode_art.py).
 const SYNK_BAR_DEPTH = 260.0
+const HORIZON_BAR_ART = preload("res://assets/synk_mode/horizon_judgment_bar.png")
 const BAR_UNIT = 9.75/512.0
 const BAND_TOP = .5 + 185.0/640.0
 const BAND_BOTTOM = .5 + 315.0/640.0
@@ -711,6 +712,9 @@ func configure(world: Node3D) -> void :
 		floor_mat.set_shader_parameter("road_opacity",clampf(float(world.game.highway_opacity),.3,1.6)*SYNK_ROAD_OPACITY)
 		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
 		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
+		# The Horizon road's judgment bar is the painted gold-framed panel, not the plain band.
+		floor_mat.set_shader_parameter("bar_art",HORIZON_BAR_ART)
+		floor_mat.set_shader_parameter("use_bar_art",true)
 	for rail in old_rails:
 		rail.visible=stock_road and old_ui
 	for rail in old_rail_glows:
