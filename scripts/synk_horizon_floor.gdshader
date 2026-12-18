@@ -205,6 +205,10 @@ void fragment() {
 		// The bar stops a little inside the road's edges, so the rails run over its ends.
 		vec2 uv = vec2(0.5 + s / bar_art_width * (0.5 - left), v);
 		vec4 art = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? texture(bar_art, uv) : vec4(0.0);
+		// Its gold takes the song's colours like the road and rails (as painted with no cover palette).
+		art.rgb = synk_turn(art.rgb, tone);
+		vec3 rim_light = synk_turn(RIM_LIGHT, tone);
+		vec3 hold_light = synk_turn(BAR_HOLD_LIGHT, tone);
 		// The bar's surface between its rims (its far rim and front lip are the art's own).
 		float face = step(0.0, t) * step(t, 1.0);
 		float rim = 0.0;
@@ -241,7 +245,7 @@ void fragment() {
 		float art_lum = dot(art.rgb, vec3(0.299, 0.587, 0.114));
 		float metal = use_bar_maps ? rim : smoothstep(0.30, 0.65, art_lum);
 		float throb = bar_hold * (0.35 + 0.65 * pow(1.0 - fract(beat_now), 2.0));
-		art.rgb += (RIM_LIGHT * metal * 1.2 + BAR_HOLD_LIGHT * (1.0 - metal) * face * 0.22) * throb * art.a;
+		art.rgb += (rim_light * metal * 1.2 + hold_light * (1.0 - metal) * face * 0.22) * throb * art.a;
 		// The entrance: the rims draw out from the bar's middle to both ends (a bright head leading),
 		// the panel fades in behind them, then the lock-in flash and the wave of light.
 		float drawn = ease3((build - 0.45) / 0.25);
@@ -249,9 +253,9 @@ void fragment() {
 		float rim_shown = smoothstep(drawn + 0.012, drawn - 0.012, across_bar);
 		float panel_shown = smoothstep(0.50, 0.74, build);
 		float rim_head = exp(-pow((across_bar - drawn) / 0.02, 2.0)) * smoothstep(0.43, 0.47, build) * (1.0 - smoothstep(0.66, 0.74, build)) * metal;
-		art.rgb += RIM_LIGHT * (rim_head * 1.8 + metal * lock * 1.8) * art.a + BAR_HOLD_LIGHT * wave * 0.35 * face * art.a;
+		art.rgb += rim_light * (rim_head * 1.8 + metal * lock * 1.8) * art.a + hold_light * wave * 0.35 * face * art.a;
 		art.a *= mix(panel_shown, max(rim_shown * step(0.45, build), rim_head), metal);
-		// Over the road, untinted and exactly as painted (premultiplied).
+		// Over the road (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);
 		// The rails stay on top: their light, which the bar covered, laid back over it.

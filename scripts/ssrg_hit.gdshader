@@ -6,6 +6,9 @@ uniform float frame = 0.0;
 uniform float opacity = 1.0;
 uniform float core_alpha = 1.0;
 uniform bool recolor = false;
+// SYNK mode's adaptive colours (synk_tone.gdshaderinc): its gold flash sets take the song's colours.
+uniform vec3 tone = vec3(0.0, 1.0, 1.0);
+#include "res://scripts/synk_tone.gdshaderinc"
 // Fades the art to an oval inside its frame: frame sets whose haze fills the whole frame would
 // otherwise end in a visible box. 0 leaves the art as drawn.
 uniform float oval_fade = 0.0;
@@ -103,7 +106,7 @@ void fragment(){
         art=texture(atlas,art_uv)*inside;
         art.rgb*=core_alpha*mix(1.0,1.0-smoothstep(.15,.92,length((art_uv-.5)*2.0)),oval_fade);
         float light=max(art.r,max(art.g,art.b));
-        picture=recolor ? mix(tint.rgb*light,vec3(light),smoothstep(.75,1.0,light)*.6) : art.rgb*tint.rgb;
+        picture=recolor ? mix(tint.rgb*light,vec3(light),smoothstep(.75,1.0,light)*.6) : synk_turn(art.rgb*tint.rgb,tone);
     }
     vec3 impact=vec3(0.0);
     if(swirl && cover>0.0){

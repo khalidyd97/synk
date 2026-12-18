@@ -218,6 +218,9 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour changes it.
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
 		h.material.set_shader_parameter("recolor", recolor)
+		# SYNK mode's flash sets are painted gold: they turn to the song's colours with the stage
+		# (the road, rails and judgment bar), unless a colour is picked on the Hit effects page.
+		h.material.set_shader_parameter("tone", world.synk_tone("stage") if replica and not recolor and frames == synk_set_frames else Vector3(0, 1, 1))
 	stop_cover(h)
 	# SYNK mode: the note just hit is covered by a bright core its own size (not a slide
 	# crossing a lane, where no note sits).

@@ -41,6 +41,8 @@ var colors: Array = COLORS + [COLORS[1]]
 var stage_color = Color("0b1030")
 var laser_streaks: Node3D
 var cover_palette_active = false
+# The cover gave one colour, so its palette is shades of it (cover_palette.gd).
+var palette_shades = false
 var game: Control
 var camera: Camera3D
 var notes: Dictionary = {}
@@ -463,7 +465,14 @@ func update_synk_tones() -> void:
 		var pale_role = "tap" if game.synk_note_design in ["glass","champagne"] else "flick"
 		var richness = (2.0 if role == pale_role else 1.0) * (1.0 - .28 * cool)
 		var art_hue: float = PILL_ART_HUES[role] if game.synk_gem_notes() else SYNK_ART_HUES[role]
-		synk_tones[role] = Vector3(wrapf(target.h - art_hue, -.5, .5), richness, 1.0)
+		# A cover with one colour gives shades of it (cover_palette.gd), which differ in depth and
+		# lightness, not hue: the turn then carries each shade's saturation and value as well, so a
+		# pale flick and a deep hold stay apart instead of all turning to the same colour.
+		var value := 1.0
+		if palette_shades:
+			richness *= clampf(target.s / .72, .3, 1.4)
+			value = clampf(target.v, .5, 1.0)
+		synk_tones[role] = Vector3(wrapf(target.h - art_hue, -.5, .5), richness, value)
 
 # Recolors notes, rails, the judgment bar, track and sky to the cover's colors.
 func apply_palette(palette: Dictionary) -> void:
@@ -472,6 +481,7 @@ func apply_palette(palette: Dictionary) -> void:
 	colors = palette.notes.duplicate()
 	if colors.size()==3: colors.append(colors[1])
 	cover_palette_active = palette.from_cover
+	palette_shades = int(palette.get("hues", 3)) == 1
 	stage_color = palette.stage
 	update_synk_tones()
 	materials.clear(); note_meshes.clear()
