@@ -50,6 +50,11 @@ varying vec3 source_chip;
 varying float source_layer;
 varying float beam_lead;        // SYNK beam: 0 at the trail's two ends, 1 between its short end pieces
 varying float world_z;
+// SYNK mode's joined beam: the side coordinate (-1..1) times this end's half-width, and that
+// half-width. Dividing them per pixel interpolates the side across each piece projectively,
+// so on a piece whose ends differ in width (bends, perspective) the rims and centre stay
+// parallel to its edges instead of kinking along the piece's diagonal.
+varying vec2 beam_side;
 #include "res://scripts/ssrg_warp.gdshaderinc"
 vec2 straight_canvas(vec2 v, float base){ return vec2(ssrg_canvas_x(v.x,base+v.y),ssrg_warp_z(base+v.y)); }
 // a moved along a-b to the judgment cut, when a has passed it and b has not.
@@ -62,6 +67,7 @@ void vertex(){
     source_chip=CUSTOM1.yzw;
     source_layer=CUSTOM1.x;
     beam_lead=CUSTOM1.w;
+    beam_side=vec2(UV.x*2.0-1.0,1.0);
     // world_z stays the linear track position, so clip_z and the far fade are unchanged.
     world_z=(MODEL_MATRIX*vec4(VERTEX,1.0)).z;
     // Ribbons carry their centreline depth in UV2 (make_ribbon in highway_3d.gd).
@@ -101,6 +107,13 @@ void vertex(){
         if(length(outgoing)<0.00001) outgoing=incoming;
         vec2 first=length(incoming)>0.00001?normalize(vec2(-incoming.y,incoming.x)):vec2(1.0,0.0);
         vec2 second=length(outgoing)>0.00001?normalize(vec2(-outgoing.y,outgoing.x)):first;
+        // The recorder lays a take out the other way along the track (its points run away from the
+        // line, not toward the far end), which turns these normals to the trail's other side. The
+        // Pill beam blends them with a level cut that always runs +x, so turned they cancel and the
+        // ribbon folds over itself (a bow-tie at sharp turns, wedges at its ends): keep them on the
+        // same side as in play.
+        bool recorder_take=CUSTOM2.w-CUSTOM2.y>0.00001;
+        if(recorder_take){ first=-first; second=-second; }
         vec2 sum=first+second;
         vec2 miter=length(sum)>0.00001?normalize(sum):second;
         float width=ssrg_half_width*ssrg_scale(section)+CUSTOM1.x;
@@ -116,7 +129,9 @@ void vertex(){
         // Non-pill beams cut their ends level (horizontal) through the note centre. The Pill gem
         // beam instead keeps its ends square to the trail (the perpendicular miter already in
         // `point`): a level cut on a slanted slide pokes a flat corner out past the end gem.
-        if(synk_beam && !pill_beam && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
+        // The recorder's markers are round, not long gems: its takes cut both ends level too, so
+        // no square-cut corner sticks out past the marker on a slanted trail.
+        if(synk_beam && (!pill_beam || recorder_take) && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
         // The Pill beam is level across everywhere, its own width at every point: it meets its
         // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
@@ -137,6 +152,8 @@ void vertex(){
             float levelness=abs(miter.x);
             point=mix(point,level_point,levelness);
         }
+        float reach=max(length(point-center),0.00001);
+        beam_side=vec2(sign(UV2.y)*reach,reach);
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && ssrg_warp.x>0.5 && length(CUSTOM0)>0.0){
@@ -199,8 +216,11 @@ void fragment(){
         if(source_layer>0.0001) discard;
         // A glass channel: two thin bright rims, a solid coral inside and a fine light down its
         // middle. Held, it fills with brighter light flowing down it toward the judgment line.
-        float across=abs(UV.x*2.0-1.0);
+        float across=clamp(abs(beam_side.x/beam_side.y),0.0,1.0);
         float aa=max(fwidth(across),.002);
+        // The stage draws without MSAA: the outer edge fades out over about a pixel and a quarter
+        // on screen, so it lands smooth instead of as a pixel staircase.
+        float edge_aa=clamp((1.0-across)/(aa*1.25),0.0,1.0);
         float rim=exp(-pow((across-.90)/max(.045,aa*1.5),2.0));
         float rim_glow=exp(-pow((across-.88)/.16,2.0))*.35;
         float core=exp(-pow(across/max(.05,aa*1.5),2.0));
@@ -235,6 +255,7 @@ void fragment(){
             color=mix(min(line_glow*1.2+.1,vec3(1.0)),vec3(1.0,.98,.93),hot*(held?1.0:.85));
             opacity=1.0-smoothstep(1.0-aa*2.0,1.0,across);
         }
+        opacity*=edge_aa;
         // Its far end sits under the round end marker (make_ribbon in highway_3d.gd).
         // It melts into the judgment line where it is being played, rather than a hard cut.
         if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
