@@ -651,6 +651,7 @@ func build_notes(items: VBoxContainer) -> void:
     var preview=preload("res://scripts/note_appearance_preview.gd").new(); preview.game=game; items.add_child(preview)
     build_note_design_selector(items)
     sizing_row(items,"note_size","Note size","Adjust the visual size of note heads.",60,125,game.note_size)
+    sizing_row(items,"trail_width","Trail width","Adjust how wide hold and slide trails are drawn.",40,200,game.trail_width)
     var trail=row(items,"Trail style","A filled band with round connectors at the points you add in the recorder.")
     trail_style_input=OptionButton.new(); trail_style_input.add_item("Neon trail"); trail_style_input.add_item("Solid ribbon")
     trail_style_input.add_theme_font_size_override("font_size",21); trail_style_input.get_popup().add_theme_font_size_override("font_size",21)
@@ -747,7 +748,7 @@ func refresh() -> void:
     bluetooth_toggle.set_pressed_no_signal(game.bluetooth_mode); bluetooth_latency_input.editable=game.bluetooth_mode
     note_speed_input.sync_value(game.synk_speed_setting())
     timing_input.sync_value(game.timing_ms); bluetooth_latency_input.sync_value(game.bluetooth_latency_ms)
-    for key in sizing_inputs: sizing_inputs[key].sync_value(game.note_size*100)
+    for key in sizing_inputs: sizing_inputs[key].sync_value(float(game.get(key))*100)
     for key in effect_inputs: effect_inputs[key].sync_value(game.features.effect(key)*100)
     authoring_switches.mr.set_pressed_no_signal(game.mr.enabled)
     authoring_switches.ghost.set_pressed_no_signal(game.ghost_recording)

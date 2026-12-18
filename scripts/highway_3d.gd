@@ -1664,6 +1664,8 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# taper too thin and uneven); only the segment reveal follows SKD there.
 	var skd_line = source_visual and not recording and game.ssrg_imported_run() and not game.synk_stage() and not old_source
 	half_width *= TRAIL_THICKNESS
+	# Player setting (Settings > Gameplay > Trail width): scale hold/slide trails wider or thinner.
+	half_width *= game.trail_width
 	var count = clampi(ceili(duration*96),32,1024)
 	var st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -1926,7 +1928,10 @@ func use_synk_connector(cap: MeshInstance3D) -> void:
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	cap.scale=Vector3.ONE*(SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else (SYNK_PILL_CONNECTOR_SCALE if pill else SYNK_CONNECTOR_SCALE))
+	var connector_scale: float=SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else (SYNK_PILL_CONNECTOR_SCALE if pill else SYNK_CONNECTOR_SCALE)
+	# The pill collar lies across the beam, so it widens and narrows with the Trail width setting.
+	if pill: connector_scale*=game.trail_width
+	cap.scale=Vector3.ONE*connector_scale
 func make_solid_trail_joints(parent: Node3D,note: Dictionary,palette: int,recording: bool,half_width: float) -> void:
 	var offsets=solid_trail_offsets(note)
 	var material=shared("joint|%s" % trail_color(palette), func():

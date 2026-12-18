@@ -405,6 +405,8 @@ var highway_colors = "adaptive"
 var gameplay_colors: Dictionary = {}
 var rail_glow_opacity = .12
 var note_size=1.0
+# How wide hold and slide trails are drawn, as a multiple of their normal width (Settings > Gameplay).
+var trail_width=1.0
 # Note and trail brightness (Settings > Visuals > Notes); below 1 tones down the neon.
 const DEFAULT_NOTE_BRIGHTNESS=.8
 var note_brightness=DEFAULT_NOTE_BRIGHTNESS
@@ -725,6 +727,7 @@ func _ready() -> void:
 	rail_glow_opacity=clampf(float(prefs.get_value("highway","rail_glow_opacity",.12)),0,.3)
 	SsrgGameArt.unified=bool(prefs.get_value("ssrg","unified_ui",false))
 	note_size=clampf(float(prefs.get_value("gameplay","note_size",1.0)),.6,1.25)
+	trail_width=clampf(float(prefs.get_value("gameplay","trail_width",1.0)),.4,2.0)
 	note_brightness=clampf(float(prefs.get_value("gameplay","note_brightness",DEFAULT_NOTE_BRIGHTNESS)),.4,1.2)
 	RenderingServer.global_shader_parameter_set("synk_note_brightness",note_brightness)
 	trail_style=str(prefs.get_value("gameplay","trail_style","neon"))
@@ -1654,6 +1657,7 @@ func change_trail_style(style: String) -> void:
 func change_note_sizing(key: String,value: float) -> void:
 	if not is_finite(value): return
 	if key=="note_size": note_size=clampf(value,.6,1.25); value=note_size
+	elif key=="trail_width": trail_width=clampf(value,.4,2.0); value=trail_width
 	else: return
 	prefs.set_value("gameplay",key,value); prefs.save("user://preferences.cfg")
 	if field and field.world: field.world.clear_notes()
