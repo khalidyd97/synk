@@ -113,7 +113,10 @@ void vertex(){
         bool trail_start=abs(CUSTOM2.y-UV2.x)<0.00001 && abs(CUSTOM2.x-center_x)<0.00001;
         bool trail_end=abs(CUSTOM2.w-UV2.x)<0.00001 && abs(CUSTOM2.z-center_x)<0.00001;
         vec2 cut_normal=trail_end?first:second;
-        if(synk_beam && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
+        // Non-pill beams cut their ends level (horizontal) through the note centre. The Pill gem
+        // beam instead keeps its ends square to the trail (the perpendicular miter already in
+        // `point`): a level cut on a slanted slide pokes a flat corner out past the end gem.
+        if(synk_beam && !pill_beam && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
         // The Pill beam is level across everywhere, its own width at every point: it meets its
         // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
