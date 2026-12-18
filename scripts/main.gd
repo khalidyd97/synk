@@ -43,6 +43,9 @@ var menu_music: AudioStreamPlayer
 var extras: Node
 var variants = SynkVariants.new()
 var practice: Node
+# The run was started by the editor's TEST FROM HERE: every way out leads back to the editor (the pause
+# menu's BACK TO EDITOR, the song's end, running out of life), never to the lobby or a results screen.
+var editor_test = false
 var practice_hud: Label
 var timing_label: Label
 var timing_samples: Array=[]
@@ -1356,6 +1359,7 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 		field.world.face_ssrg_billboards()
 	if value in ["menu","library","editor","record"]: run_settings_active=false
 	if practice and value in ["menu","editor","library","record"]: practice.active=false
+	if value in ["menu","editor","library","record"]: editor_test=false
 	# Leaving the finish for anything but its results ends it immediately.
 	finishing=false
 	if finish_overlay and value!="results": finish_overlay.stop()
@@ -1668,7 +1672,7 @@ func return_home(to_lobby: bool = false) -> void:
 	if mode!="paused": return
 	if paused_mode=="record":
 		stop_take(); return
-	var return_to_editor=practice.active
+	var return_to_editor=practice.active or editor_test
 	# SSRG Playables go back to their own song list.
 	var imported_ssrg=ssrg_playable_run and not ssrg_forced_run
 	if pause_tween and pause_tween.is_running(): pause_tween.kill()
@@ -1706,6 +1710,8 @@ func restart_from_pause() -> void:
 	elif paused_mode=="record":
 		cursor=start_position
 		record_here()
+	# Test from here restarts from the same point in the editor, not from the top of the song.
+	elif editor_test: ssrg_failed=false; test_editor_here()
 	else:
 		ssrg_failed=false
 		start_game(last_play_notes,auto_play,last_section)
@@ -3027,7 +3033,7 @@ func _process(delta: float) -> void:
 		primary.visible=true
 		pause_restart.anchor_left=.36; pause_restart.anchor_right=.64
 		pause_home.anchor_left=.66; pause_home.anchor_right=.94
-		pause_home.text="REVIEW TAKE" if paused_mode=="record" else ("EDITOR" if practice.active else "HOME")
+		pause_home.text="REVIEW TAKE" if paused_mode=="record" else ("BACK TO EDITOR" if editor_test else ("EDITOR" if practice.active else "HOME"))
 		pause_restart.text="RETRY TAKE" if paused_mode=="record" else "RESTART"
 		primary.text="RESUME REC" if paused_mode=="record" else "RESUME"
 	var active_hold=mode=="play" and not counting and has_active_hold()
@@ -3250,10 +3256,13 @@ func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,fro
 			capture.minimum_lane_gap=chord_lane_gap()
 			capture.onset_bounds=recorder.region
 			capture.lane_assist=record_lane_assist
+			capture.cancel_covered=recorder.cancel_covered
+			capture.cover_gap=authoring_lane_gap()
 			capture.begin(id,song_time,p,recorder.capture_tool(),recorder.spacing_blockers(),recorder.allowed_types())
 		capture.move(id,song_time,p)
 		if ended:
 			var n=capture.end(id,song_time,p,canceled)
+			if n.is_empty() and capture.last_covered: judgement="CANCELED · NOTE UNDER IT"; flash=1; return
 			if not n.is_empty() and not recorder.writable(n): capture.notes.erase(n); return
 			if not n.is_empty():
 				commit_take_history()
@@ -3852,8 +3861,11 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 		if stage_intro and stage_intro.play_cover:stage_intro.play_cover.on_note_hit(judgement)
 	if ssrg_playable_run and ssrg_presentation and (effects or judgement!="MISS"):ssrg_presentation.judged(judgement,entry.note)
 	if effects and extras: extras.on_judged(entry,judgement,combo)
+	# A note marked "go wild" in the editor sets the stage off when it is hit (once per note).
+	if effects and judgement!="MISS" and bool(entry.note.get("wild",false)) and not entry.get("wild_fired",false):
+		entry.wild_fired=true; field.world.go_wild()
 	variants.after_judged(entry,judgement)
-	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active:ssrg_game_over()
+	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active and not editor_test:ssrg_game_over()
 
 func ssrg_game_over() -> void:
 	if ssrg_health_disabled or ssrg_failed or finishing or mode!="play":return
@@ -3872,6 +3884,8 @@ func _audio_finished() -> void:
 	elif mode=="play":
 		if song_sync and song_sync.active: song_sync.restart(); return
 		if practice.finish_round(): return
+		# Test from here ends back in the editor, with no results screen.
+		if editor_test: back_to_editor(); return
 		# Resolve an eligible final hold/slide tail at terminal chart time before
 		# unresolved notes are converted to misses and the result is frozen.
 		if ssrg_playable_run and not ssrg_failed:update_game()
@@ -4258,11 +4272,21 @@ func test_editor_here() -> void:
 	var from=maxf(0,cursor-2.0*60.0/float(chart_bpm()))
 	var notes=document.notes.filter(func(n): return float(n.time)>=from)
 	start_game(notes,false,"full")
+	editor_test=true
 	start_position=from
 	if ssrg_playable_run and ssrg_presentation:ssrg_presentation.reset(total_judgements(),song.get("ssrg_presentation",{}),START_RAVE)
 	gameplay_start_lead=maxf(2.0,note_travel_seconds()-(float(notes[0].time)-from)) if not notes.is_empty() else 2.0
 	song_time=from-gameplay_start_lead-countdown
 	visual_song_time=song_time; visual_clock_ready=false
+
+# Leaves a Test from here run (or any run) straight for the editor, as the pause menu's BACK TO EDITOR does.
+func back_to_editor() -> void:
+	if pause_tween and pause_tween.is_running(): pause_tween.kill()
+	audio.stop(); audio.stream_paused=false; audio.pitch_scale=1
+	pointers.clear(); live.clear()
+	countdown=0; resume_countdown=0; song_time=0; flash=0
+	set_mode("editor")
+	modal.scale=Vector2.ONE; modal.modulate.a=1
 
 func chart_empty_point() -> float:
 	var last = -1.0

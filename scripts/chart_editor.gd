@@ -40,6 +40,7 @@ func _process(_delta: float) -> void:
         if record_summary.text!=summary: record_summary.text=summary
 var overview: Control
 var group_move_button: Button
+var wild_button: Button
 
 func place(node: Control,parent: Node,l: float,t: float,r: float,b: float) -> void: game.rect(node,safe_content if parent==self else parent,l,t,r,b)
 func caption(parent: Node,value: String,l: float,t: float,r: float,b: float,fs: int=17) -> Label: return game.label(safe_content if parent==self else parent,value,l,t,r,b,fs)
@@ -160,7 +161,10 @@ func _ready() -> void:
     game.slide_tools=Control.new(); place(game.slide_tools,selected_actions,.06,.82,.94,.92)
     action(game.slide_tools,"SMOOTH",0,0,.47,1,func(): game.reshape_slide("smooth"))
     action(game.slide_tools,"RESET",.53,0,1,1,func(): game.reshape_slide("reset"))
-    action(selected_actions,"DUPLICATE",.06,.94,.94,1.05,game.duplicate_note)
+    action(selected_actions,"DUPLICATE",.06,.94,.48,1.05,game.duplicate_note)
+    # Any note can be marked to set the stage off when it is hit (highway_3d.gd go_wild).
+    wild_button=action(selected_actions,"GO WILD",.52,.94,.94,1.05,toggle_wild)
+    wild_button.tooltip_text="When this note is hit, the stage goes wild with effects."
     range_panel=Control.new(); place(range_panel,inspector,0,.11,1,.88)
     range_info=caption(range_panel,"",.06,0,.94,.19,17)
     range_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -222,7 +226,20 @@ func refresh_inspector() -> void:
         direction_group.visible=false  # flicks are up-only; no left/right/up picker
         game.slide_tools.visible=n.kind=="slide"
         for key in direction_buttons: direction_buttons[key].set_selected(int(n.direction)==key)
+        if wild_button:
+            var wild=bool(n.get("wild",false))
+            wild_button.set_selected(wild); wild_button.text="WILD ✦ ON" if wild else "GO WILD"
     updating=false
+# Marks or unmarks the selected note (any type) as a "go wild" note.
+func toggle_wild() -> void:
+    var n: Dictionary=game.document.selection()
+    if n.is_empty(): return
+    game.document.checkpoint()
+    if bool(n.get("wild",false)): n.erase("wild")
+    else: n.wild=true
+    game.document.dirty=true
+    game.refresh_editor()
+
 func change_note(field: String,value: float) -> void:
     if updating: return
     var n: Dictionary=game.document.selection()

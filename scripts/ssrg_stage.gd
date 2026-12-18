@@ -488,6 +488,9 @@ func update_entrance(world: Node3D) -> void:
 		# The Horizon road builds itself through the entrance (synk_horizon_floor.gdshader build).
 		floor_mat.set_shader_parameter("reveal",1.0)
 		floor_mat.set_shader_parameter("build",intro.entrance_raw() if intro != null and intro.running() else 1.0)
+		# A "go wild" note just hit (highway_3d.gd go_wild).
+		floor_mat.set_shader_parameter("wild",world.wild_level())
+		floor_mat.set_shader_parameter("wild_t",maxf(world.wild_age,0.0))
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.

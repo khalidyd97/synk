@@ -63,6 +63,14 @@ uniform float bar_art_width = 0.985;
 uniform float sweep = 0.0;
 // 0..1 while a hold or slide is held, eased in and out (ssrg_stage.gd): the bar pulses on the beat.
 uniform float bar_hold = 0.0;
+// "Go wild" (highway_3d.gd go_wild): wild 0..1 through the moment, wild_t seconds since it began.
+uniform float wild = 0.0;
+uniform float wild_t = 0.0;
+// A vivid colour at hue h, a little short of fully saturated so it stays luminous.
+vec3 wild_hue(float h) {
+	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+	return mix(vec3(1.0), c, 0.78);
+}
 const vec3 RIM_LIGHT = vec3(1.0, 0.88, 0.62);
 const vec3 BAR_HOLD_LIGHT = vec3(1.0, 0.70, 0.38);
 
@@ -180,6 +188,20 @@ void fragment() {
 	vec3 rail_col = mix(GOLD, CREAM, rise);
 	vec3 rail_light = rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
 	rail_light *= 1.0 + 1.6 * lock;
+	// Go wild: on every beat the rails strobe, colours running up them (the two sides apart),
+	// a light wave races up the road from the bar, and pairs of lanes flash in a checkerboard;
+	// a flash over the whole road as it begins.
+	float wild_beat = pow(1.0 - fract(beat_now), 3.0);
+	if (wild > 0.0) {
+		vec3 chase = wild_hue(q * 1.4 - wild_t * 0.9 + (lane < 0.0 ? 0.5 : 0.0));
+		rail_light += wild * chase * rail_len * (rail_core * (1.0 + 2.6 * wild_beat) + rail_halo * (0.35 + 0.9 * wild_beat));
+		float run = 1.0 - fract(beat_now) * 1.15;
+		float wave_up = exp(-pow((q - run) / 0.045, 2.0)) * (1.0 - fract(beat_now));
+		col += wild * wild_hue(wild_t * 0.4 + q * 0.6) * wave_up * 0.75 * glass;
+		float cell = mod(floor(lane / 2.0 + 0.5) + floor(beat_now), 2.0);
+		col += wild * wild_hue(wild_t * 0.4 + 0.33) * cell * exp(-fract(beat_now) * 3.5) * smoothstep(0.1, 0.9, q) * 0.30 * glass;
+		col += wild * CREAM * exp(-wild_t * 7.0) * 0.4 * glass;
+	}
 	col += rail_light;
 
 	vec3 rgb = synk_turn(col, tone);
@@ -255,6 +277,8 @@ void fragment() {
 		float rim_head = exp(-pow((across_bar - drawn) / 0.02, 2.0)) * smoothstep(0.43, 0.47, build) * (1.0 - smoothstep(0.66, 0.74, build)) * metal;
 		art.rgb += rim_light * (rim_head * 1.8 + metal * lock * 1.8) * art.a + hold_light * wave * 0.35 * face * art.a;
 		art.a *= mix(panel_shown, max(rim_shown * step(0.45, build), rim_head), metal);
+		// Go wild: the bar's rims flare on every beat, in the colour running along the rails.
+		art.rgb += wild * wild_hue(wild_t * 0.9) * (metal * (0.6 + 2.2 * wild_beat) + (1.0 - metal) * face * 0.35 * wild_beat) * art.a;
 		// Over the road (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);

@@ -26,6 +26,15 @@ uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow
 // The Horizon road's entrance (0..1, 1 once played): the road builds from the player up to its far
 // end, so the dark under it is drawn only where it has built (as synk_horizon_floor.gdshader).
 uniform float road_build = 1.0;
+// "Go wild" (highway_3d.gd go_wild): wild 0..1 through the moment, wild_t seconds since it began.
+uniform float wild = 0.0;
+uniform float wild_t = 0.0;
+// A vivid colour at hue h, a little short of fully saturated so it stays luminous.
+vec3 wild_hue(float h) {
+	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+	return mix(vec3(1.0), c, 0.78);
+}
+
 float road_front(float b) {
 	float x = clamp((b - 0.12) / 0.40, 0.0, 1.0);
 	return mix(1.3, -0.02, 1.0 - pow(1.0 - x, 3.0));
@@ -340,6 +349,18 @@ void fragment() {
 		float sun = exp(-pow(h.y / 0.10, 2.0)) * exp(-pow(h.x / 0.75, 2.0));
 		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge
 		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + EMBER * sky * 0.18);
+	}
+	// Go wild: searchlight beams from the road's far end sweeping the sky in the running colours,
+	// the whole stage pumping on the beat, and a flash as it begins (on every style, bare too).
+	if (wild > 0.0) {
+		vec2 hv = (at - vanish) * vec2(aspect, 1.0);
+		float ang = atan(hv.x, -hv.y);
+		float swing = sin(wild_t * 2.2) * 0.9;
+		float rays = pow(max(0.0, cos((ang - swing) * 4.0)), 28.0) + pow(max(0.0, cos((ang + swing) * 4.0)), 28.0);
+		float fall = exp(-length(hv) * 1.1) * smoothstep(0.0, 0.06, -hv.y + 0.05);
+		col += wild * wild_hue(wild_t * 0.5 + ang * 0.15) * rays * fall * 0.85;
+		col *= 1.0 + wild * 0.7 * pow(1.0 - beat, 3.0);
+		col += wild * vec3(1.0, 0.9, 0.75) * exp(-wild_t * 7.0) * 0.25;
 	}
 	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
 	// road (no rails there), without darkening the stage beside it.

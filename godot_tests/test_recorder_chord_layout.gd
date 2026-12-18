@@ -30,7 +30,14 @@ func run() -> void:
     g.document.load_notes([fixed]); g.capture.notes.clear(); g.capture.gestures.clear(); g.song_time=3.03
     g.pointer_event(3,screen(g,4),true,false,false); g.song_time=3.13; g.pointer_event(3,screen(g,4),false,true,false)
     check(g.document.notes[0]==original,"Saved chart obstacles remain unchanged during overdub")
-    check(g.capture.notes[0].time==3.0 and abs(int(g.capture.notes[0].lane)-4)==2,"Overdub aligns to an existing head and picks the nearest free lane")
+    # Recording setup "New notes over chart notes": cancelled by default...
+    check(g.recorder.cancel_covered and g.capture.notes.is_empty(),"Overdub on top of an existing head is cancelled by default")
+    # ...or, set to "Move them aside", aligned to the existing head in the nearest free lane.
+    var cancel_setting=g.recorder.cancel_covered; g.recorder.cancel_covered=false
+    g.capture.notes.clear(); g.capture.gestures.clear(); g.song_time=3.03
+    g.pointer_event(5,screen(g,4),true,false,false); g.song_time=3.13; g.pointer_event(5,screen(g,4),false,true,false)
+    check(g.capture.notes.size()==1 and g.capture.notes[0].time==3.0 and abs(int(g.capture.notes[0].lane)-4)==2,"Overdub moved aside aligns to an existing head and picks the nearest free lane")
+    g.recorder.cancel_covered=cancel_setting
     g.recorder.region=Vector2(4,8); g.capture.notes.clear(); g.capture.gestures.clear()
     g.document.load_notes([SynkChart.note(3.97,2)]); g.song_time=4.01
     g.pointer_event(4,screen(g,2),true,false,false); g.song_time=4.10; g.pointer_event(4,screen(g,2),false,true,false)

@@ -1112,6 +1112,41 @@ func refresh_play_aids() -> void:
 func rail_flare() -> void:
 	flare = 1.0
 
+# --- Go wild -----------------------------------------------------------------------------
+# A note marked "go wild" in the editor (note.wild) sets the stage off when it is hit, for
+# WILD_TIME seconds in step with the song's beat: a flash and a camera jolt, a rail flare and
+# hit bursts fired across the lanes from the middle outward, then on every
+# beat the rails strobe with colour running along them, a light wave races up the road, the
+# lanes flash in a checkerboard and the judgment bar flares (synk_horizon_floor.gdshader
+# wild), while searchlight beams sweep the sky behind (synk_stage_aura.gdshader wild).
+const WILD_TIME = 3.2
+const WILD_BURST_STEP = .07   # seconds between each pair of bursts, from the middle out (every other lane)
+var wild_age = -1.0
+var wild_bursts: Array = []
+func go_wild() -> void:
+	wild_age = 0.0
+	# (Not the combo's gold wave: a flat box across the whole stage, it pokes out past the Horizon
+	# road. The road's own wild waves run up it instead.)
+	rail_flare(); shake_on_miss()
+	wild_bursts.clear()
+	var middle = int(game.ssrg_lane_count / 2) if game.uses_ssrg_gameplay() else int(SynkChart.MAX_LANE / 2)
+	var lanes = (game.ssrg_lane_count if game.uses_ssrg_gameplay() else SynkChart.LANES)
+	for step in range(0, middle + 1, 2):
+		for lane in ([middle] if step == 0 else [middle - step, middle + step]):
+			if lane >= 0 and lane < lanes: wild_bursts.append({"at": step / 2 * WILD_BURST_STEP, "lane": float(lane)})
+# 0..1: full through the moment, easing out over its last second.
+func wild_level() -> float:
+	if wild_age < 0.0: return 0.0
+	return 1.0 - smoothstep(WILD_TIME - 1.0, WILD_TIME, wild_age)
+func update_wild(delta: float) -> void:
+	if wild_age < 0.0: return
+	if game.mode not in ["play", "paused"]: wild_age = -1.0; wild_bursts.clear(); return
+	if game.mode == "paused": return
+	wild_age += delta
+	while not wild_bursts.is_empty() and wild_age >= float(wild_bursts[0].at):
+		spawn_hit(float(wild_bursts.pop_front().lane), "tap")
+	if wild_age >= WILD_TIME: wild_age = -1.0
+
 # --- Combo multiplier effect -------------------------------------------------------------
 # Each time the score multiplier steps up (every 100 combo): a gold wave sweeps from the
 # judgement line to the horizon with a bright leading edge, the judgement bar glows gold,
@@ -2349,6 +2384,7 @@ func _process(delta: float) -> void:
 	update_recorder_channels(delta,recording_now and not game.uses_skd_recorder_surface())
 	update_play_aids(delta)
 	update_multiplier_wave(delta)
+	update_wild(delta)
 	animate_miss_shake(delta)
 	update_cover_backdrop()
 	laser_streaks.update()

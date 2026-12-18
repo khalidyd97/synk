@@ -122,6 +122,9 @@ func update(on: bool, delta: float) -> void:
 	# The Horizon road builds up the screen through the stage's entrance; the dark under it follows.
 	var intro = game.stage_intro
 	material.set_shader_parameter("road_build", intro.entrance_raw() if intro != null and intro.running() else 1.0)
+	# A "go wild" note just hit (highway_3d.gd go_wild).
+	material.set_shader_parameter("wild", world.wild_level())
+	material.set_shader_parameter("wild_t", maxf(world.wild_age, 0.0))
 	material.set_shader_parameter("style", int(game.SYNK_BACKDROP_STYLES.get(game.synk_backdrop_style, 6)))
 	# The song's background (set_cover keeps it, or the blurred album art, on the cover material),
 	# blended in under the stage; none in the recorder, which turns the song's artwork off.

@@ -9,6 +9,23 @@ var last_spacing_resolved=true
 var onset_bounds=Vector2(0,INF)
 const CHORD_WINDOW=.06
 
+# Recording setup "New notes over chart notes" (recorder_session.gd cancel_covered): a take note whose
+# body would lie on top of a note already in the chart (same moment and lane, its head on a chart
+# trail, or its own trail over a chart note's head) is cancelled instead of being moved aside.
+# Notes of the take itself still space out as chords. cover_gap: the lane distance at which two
+# notes' visible bodies stop overlapping (main.gd authoring_lane_gap).
+var cancel_covered=false
+var cover_gap=2.0
+# The last note ended was cancelled because a chart note lay under it.
+var last_covered=false
+func covered(n: Dictionary,fixed: Array) -> bool:
+	if not cancel_covered: return false
+	var start=float(n.time); var finish=start+float(n.duration)
+	for other in fixed:
+		if float(other.time)>finish+SynkNoteSpacing.SAME_LINE or float(other.time)+float(other.duration)<start-SynkNoteSpacing.SAME_LINE: continue
+		if SynkNoteSpacing.conflict(n,other,cover_gap): return true
+	return false
+
 # Lane assist (Settings > Editor preferences > Recording): while a staircase is being played,
 # a touch that lands between two lanes takes the one that continues it. A touch placed
 # clearly on a lane is never changed.
@@ -50,9 +67,11 @@ func begin(id: int, time: float, p: Vector2, tool = "auto",fixed: Array=[], allo
 	var n = SynkChart.note(time, note_lane)
 	n.path.append({"offset": 0.0, "lane": float(n.lane)})
 	var allowed = allowed_types.duplicate() if not allowed_types.is_empty() else (["tap", "hold", "slide"] if tool == "auto" else [tool])
-	gestures[id] = {"note": n, "tool": tool, "allowed": allowed, "start": p, "position": p, "max_delta": 0.0,"lane_shift":float(note_lane)-lane(p.x),"samples":n.path.duplicate(true),"raw_lane":note_lane,"fixed":fixed}
+	# Landing on a chart note: it will be cancelled when the finger lifts, so it is not moved aside.
+	var on_chart=covered(n,fixed)
+	gestures[id] = {"note": n, "tool": tool, "allowed": allowed, "start": p, "position": p, "max_delta": 0.0,"lane_shift":float(note_lane)-lane(p.x),"samples":n.path.duplicate(true),"raw_lane":note_lane,"fixed":fixed,"covered":on_chart}
 	chord_starts.append({"note":n,"id":id,"input_time":raw_time,"raw_lane":note_lane})
-	space_chord(n,fixed)
+	if not on_chart: space_chord(n,fixed)
 	return true
 
 func current_note(n: Dictionary) -> bool:
@@ -96,6 +115,7 @@ func end(id: int, time: float, p: Vector2, canceled = false) -> Dictionary:
 	if not gestures.has(id): return {}
 	move(id, time, p)
 	var g: Dictionary = gestures[id]; gestures.erase(id)
+	last_covered=false
 	if canceled: return {}
 	var n: Dictionary = g.note
 	n.kind = g.tool
@@ -126,6 +146,9 @@ func end(id: int, time: float, p: Vector2, canceled = false) -> Dictionary:
 			SynkChart.sync_connectors(n)
 			n.end_lane = int(n.path[-1].lane)
 	if n.kind!="slide":n.erase("ssrg_path");n.erase("checkpoints")
+	# Its head landed on a chart note, or its finished trail runs over one: not added.
+	if bool(g.get("covered",false)) or covered(n,g.get("fixed",[])):
+		last_covered=true; return {}
 	notes.append(n); space_chord(n,g.get("fixed",[])); return n
 
 # --- The shape of a recorded slide ----------------------------------------------------------
