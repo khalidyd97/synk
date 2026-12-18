@@ -44,10 +44,18 @@ const SYNK_SSRG_HITS = true
 # true: SYNK mode bends each flash to the road's slant, so outer lanes lean; false: upright, as SKD.
 const FLASH_ON_ROAD = false
 # SYNK mode with SSRG's hits: SSRG's per-channel Effect_A behaviour, as its IngameRenderer does.
-# SYNK mode's flash art: "" plays SSRG's own Effect_A exactly (the genuine 11-frame sequence, no
-# enlarged orb, swirl or oval haze); a set name instead loads a replica of the same 11 frames
-# (310 x 186, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png.
-const SYNK_HIT_SET = ""
+# SYNK mode's flash art: "" plays SSRG's own Effect_A exactly; a set name instead loads 11 frames of
+# the same rhythm (5:3, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png, played
+# by the same per-lane logic. Per set: scale, how much larger than SSRG's flash it is drawn (to cover
+# the same footprint), and extras, the replica embellishments (an oval haze, a swirl over the note,
+# opening on its brightest frame). gold_gem (warm gold, crystal shards) matches the Pill gems.
+const SYNK_HIT_SETS = {
+	"water_bloom_bright": {"scale": 1.35, "extras": true},
+	"gold_gem": {"scale": 1.5, "extras": false},
+}
+const SYNK_HIT_SET = "gold_gem"
+func synk_set_extras() -> bool: return bool(SYNK_HIT_SETS.get(synk_hit_set, {}).get("extras", true))
+func synk_set_scale() -> float: return float(SYNK_HIT_SETS.get(synk_hit_set, {}).get("scale", SYNK_SET_ORB_SCALE))
 var synk_hit_set = ""
 var synk_set_frames: Array[Texture2D] = []
 func use_synk_hit_set(set_name: String) -> void:
@@ -148,7 +156,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	h.material.set_shader_parameter("procedural", h.procedural)
 	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
 	# Replica sets fill their frame with haze: faded to an oval so the glow never ends in a box.
-	h.material.set_shader_parameter("oval_fade", 1.0 if frames == synk_set_frames and not frames.is_empty() else 0.0)
+	h.material.set_shader_parameter("oval_fade", 1.0 if frames == synk_set_frames and not frames.is_empty() and synk_set_extras() else 0.0)
 	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
@@ -186,8 +194,8 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# 1x), so the Hit effects size setting does not apply there; it still sizes SYNK's own charts and looks.
 	var size_setting = 1.0 if world.game.ssrg_imported_run() and world.game.uses_ssrg_gameplay() and not world.game.synk_art() else world.game.hit_size
 	h.node.scale = Vector3.ONE * size_setting * (1.0 if world.game.uses_ssrg_gameplay() else SYNK_HIGHWAY_SCALE) * (SYNK_HIT_SCALE if synk_hit_look() else 1.0)
-	# A replica flash set (water bloom and the rest): its orb drawn larger than SSRG's flash.
-	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= SYNK_SET_ORB_SCALE
+	# A flash set: drawn larger than SSRG's flash, to cover the same footprint.
+	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= synk_set_scale()
 	h.node.rotation = world.camera.rotation
 	# SKD draws every lane's coolbomb as the same upright sprite (IngameRenderer.RenderCoolbomb only
 	# plays def_c_N's clip; def_c_N, def_c_trans and def_c_sprite carry no rotation or skew, under an
@@ -215,7 +223,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# crossing a lane, where no note sits).
 	if h.style == "ssrg" and synk_hit_look() and NOTE_HIT_KEYS.has(kind): start_cover(h, kind, false)
 	# A replica flash set: the hit note is hidden under a swirl of its own size (ssrg_hit "swirl").
-	if h.style == "ssrg" and replica and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind):
+	if h.style == "ssrg" and replica and frames == synk_set_frames and not frames.is_empty() and NOTE_HIT_KEYS.has(kind) and synk_set_extras():
 		start_cover(h, kind, false); h.swirl = true
 		# The hit lands at full strength on the touch frame: the flash opens on its brightest
 		# frames instead of building up to them over the next few frames.
