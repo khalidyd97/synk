@@ -2204,7 +2204,15 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	if ssrg_playable_run:
 		preload("res://scripts/ssrg_presentation.gd").apply_events(sorted,song.get("ssrg_presentation",{}))
 		for n in sorted:
-			if n.kind=="slide": n.ssrg_path=true
+			if n.kind=="slide":
+				n.ssrg_path=true
+				# SYNK mode draws and judges its slides as smooth natural curves, not SSRG's sharp
+				# corners (imported SSRG songs keep their authentic corners). Head and tail stay
+				# anchored; only inner bends curve. Deliberate sharp points are placed as connectors.
+				if highway_style=="synk":
+					var p: Array=n.get("path",[])
+					for i in range(1,p.size()-1):
+						if not p[i].has("curve"): p[i]["curve"]=true
 			if n.kind=="flick" and int(n.direction)==2: n.direction=0
 	last_play_notes=sorted.duplicate(true)
 	# A section ends at its boundary, or once its last note (and hold tail) has passed.

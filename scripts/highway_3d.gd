@@ -1618,7 +1618,7 @@ func connector_sides(centers: Array) -> Array:
 # SYNK mode's beam width as a share of the 212-unit note sprite: a thin glass channel.
 const SYNK_BEAM_WIDTH = .24
 # With Pill notes the beam is the gold pill drawn out long, 75% as wide as the pill (whose body is .925 of its 212 px frame).
-const SYNK_PILL_BEAM_WIDTH = .70
+const SYNK_PILL_BEAM_WIDTH = .52
 const SYNK_THIN_LINE_WIDTH = .08   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
@@ -1903,7 +1903,7 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
 # a little wider than its thin beam.
 const SYNK_CONNECTOR_SCALE=1.6
-const SYNK_PILL_CONNECTOR_SCALE=1.5   # the collar frame is the tail's, so its band spans the pill beam exactly
+const SYNK_PILL_CONNECTOR_SCALE=1.12   # the collar frame is the tail's, so its band spans the pill beam exactly
 const SYNK_GLOW_BAR_CONNECTOR_SCALE=.75   # with Glow bar notes: a small bead on the thin line
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
