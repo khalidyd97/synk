@@ -38,6 +38,10 @@ var status: Label
 var percent: Label
 var tip: Label
 var bar: Control
+# The redesigned card: the artist under the title, the details as chips, a tip pill.
+var artist: Label
+var chip_row: HBoxContainer
+var tip_pill: Panel
 var chips: Array = []
 var loading_shadow = NAVY
 var accent = Color("a36aff")
@@ -95,11 +99,18 @@ func _ready() -> void:
 	var bold = FontVariation.new(); bold.base_font = ThemeDB.fallback_font; bold.variation_embolden = .8
 	var spaced = FontVariation.new(); spaced.base_font = ThemeDB.fallback_font; spaced.variation_embolden = .5; spaced.spacing_glyph = 5
 	eyebrow = caption(19,accent_2,spaced)
-	title = caption(66,Color("f6efff"),bold); title.add_theme_constant_override("outline_size",6)
+	title = caption(66,Color("fbf7ff"),bold)
+	title.max_lines_visible = 2
+	artist = caption(30,Color(1,1,1,.72))
 	meta_label = caption(21,Color("cbbcff")); meta_label.visible = false
+	chip_row = HBoxContainer.new(); add_child(chip_row); chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip_row.add_theme_constant_override("separation",12)
 	status = caption(17,Color("cfd6ff"),spaced)
-	percent = caption(17,Color("f6efff"),spaced); percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tip = caption(18,Color(.82,.84,.98,.8)); tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var heavy = FontVariation.new(); heavy.base_font = ThemeDB.fallback_font; heavy.variation_embolden = 1.0
+	percent = caption(17,Color("fbf7ff"),heavy); percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	tip_pill = Panel.new(); add_child(tip_pill); tip_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip = caption(18,Color(.82,.84,.98,.8)); tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bar = Control.new(); add_child(bar); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.draw.connect(draw_bar)
 	resized.connect(layout)
@@ -158,10 +169,15 @@ func begin(cover: Texture2D, tint: Color, song_title: String, details: String, s
 	tip.add_theme_color_override("font_color",Color(accent_2.lightened(.8),.8))
 	eyebrow.add_theme_color_override("font_color",accent_2.lightened(.25))
 	title.text = song_title.to_upper(); meta_label.text = details
+	artist.text = str(game.song.get("artist","")) if game and not game.song.is_empty() else ""
 	chips = []
 	for part in details.split("•"):
 		if part.strip_edges() != "": chips.append(part.strip_edges())
-	tip.text = "TIP  ·  " + TIPS[randi() % TIPS.size()]
+	build_chips()
+	var pill = StyleBoxFlat.new(); pill.bg_color = Color(0,0,0,.32); pill.set_corner_radius_all(40)
+	pill.border_color = Color(1,1,1,.08); pill.set_border_width_all(1)
+	tip_pill.add_theme_stylebox_override("panel",pill)
+	tip.text = "TIP   " + TIPS[randi() % TIPS.size()]
 	style_cover(cover,tint)
 	load_time = 0.0 if skip_loading else LOAD_TIME
 	elapsed = 0.0; visible = true
@@ -169,6 +185,22 @@ func begin(cover: Texture2D, tint: Color, song_title: String, details: String, s
 	arriving = arrive_from.has_area() and not skip_loading
 	layout(); animate()
 	if not arriving: arrive_from = Rect2()
+
+# The details (difficulty, BPM, section, Auto play) as chips: the first in the song's colour.
+func build_chips() -> void:
+	for old in chip_row.get_children(): old.queue_free()
+	for i in chips.size():
+		var chip = PanelContainer.new(); chip_row.add_child(chip); chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var look = StyleBoxFlat.new(); look.set_corner_radius_all(40)
+		look.content_margin_left = 22; look.content_margin_right = 22; look.content_margin_top = 8; look.content_margin_bottom = 8
+		if i == 0: look.bg_color = accent.darkened(.1); look.shadow_color = Color(accent,.35); look.shadow_size = 12
+		else: look.bg_color = Color(1,1,1,.07); look.border_color = Color(1,1,1,.16); look.set_border_width_all(1)
+		chip.add_theme_stylebox_override("panel",look)
+		var text = Label.new(); chip.add_child(text); text.text = str(chips[i])
+		var spaced = FontVariation.new(); spaced.base_font = ThemeDB.fallback_font; spaced.variation_embolden = .7; spaced.spacing_glyph = 2
+		text.add_theme_font_override("font",spaced)
+		text.add_theme_color_override("font_color",Color("0b0b10") if i == 0 and accent.get_luminance() > .55 else Color.WHITE)
+		text.set_meta("chip_text",true)
 
 func style_cover(cover: Texture2D, tint: Color) -> void:
 	# Glow behind the cover, and a light rim drawn over its rounded edge.
@@ -243,30 +275,44 @@ func reveal_part(start:float,finish:float) -> float:
 	var raw=clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0)
 	return smoothstep(start,finish,raw)
 
-func card_side() -> float: return minf(size.y*.55,size.x*.28)
+func card_side() -> float: return minf(size.y*.62,size.x*.30)
 
-func card_home() -> Vector2: return Vector2(size.x*.64,(size.y-card_side())*.42)
+# The cover sits right of centre, a little high; the record slides out from behind its right side.
+func card_home() -> Vector2:
+	var drift = sin(elapsed*1.3)*size.y*.006 if visible else 0.0
+	return Vector2(size.x*.555,(size.y-card_side())*.40+drift)
 
 func layout() -> void:
 	var side=card_side()
 	card.size=Vector2(side,side);card.pivot_offset=card.size*.5
 	card_art.material.set_shader_parameter("rect_size",card.size)
 	reflection.size=Vector2(side,side*.3)
-	info_x=size.x*.08;info_width=size.x*.49
-	var top=size.y*.20
-	for label in [eyebrow,title,status,percent]:label.position.x=info_x;label.size=Vector2(info_width,40)
-	eyebrow.position.y=top
-	title.position.y=top+size.y*.09;title.size.y=size.y*.23
+	info_x=size.x*.065;info_width=size.x*.455
+	var h=size.y
+	eyebrow.position=Vector2(info_x,h*.13);eyebrow.size=Vector2(info_width,h*.04)
+	eyebrow.add_theme_font_size_override("font_size",clampi(roundi(h*.024),13,22))
+	title.position=Vector2(info_x,h*.165);title.size=Vector2(info_width,h*.29)
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size",clampi(roundi(size.y*.085),28,66))
-	meta_label.visible=true;meta_label.position=Vector2(info_x,top+size.y*.34);meta_label.size=Vector2(info_width,40)
-	meta_label.add_theme_font_size_override("font_size",clampi(roundi(size.y*.029),14,21))
-	status.position=Vector2(info_x,size.y*.77);status.size=Vector2(size.x*.58,30)
-	percent.position=Vector2(size.x*.80,size.y*.77);percent.size=Vector2(size.x*.12,30)
-	bar.position=Vector2(info_x,size.y*.85);bar.size=Vector2(size.x*.84,4)
-	tip.position=Vector2(info_x,size.y*.90);tip.size=Vector2(size.x*.84,30)
-	tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	tip.add_theme_font_size_override("font_size",clampi(roundi(size.y*.025),12,18))
+	title.vertical_alignment=VERTICAL_ALIGNMENT_BOTTOM
+	title.add_theme_font_size_override("font_size",clampi(roundi(h*.086),30,84))
+	artist.position=Vector2(info_x,h*.465);artist.size=Vector2(info_width,h*.06)
+	artist.add_theme_font_size_override("font_size",clampi(roundi(h*.040),16,38))
+	chip_row.position=Vector2(info_x,h*.555)
+	for chip in chip_row.get_children():
+		for text in chip.get_children(): text.add_theme_font_size_override("font_size",clampi(roundi(h*.025),12,24))
+	meta_label.visible=false
+	# The loader runs under the text: status and a large percentage above a glowing bar.
+	var bar_right=info_x+info_width
+	status.position=Vector2(info_x,h*.765);status.size=Vector2(info_width,h*.04)
+	status.add_theme_font_size_override("font_size",clampi(roundi(h*.022),12,21))
+	percent.position=Vector2(bar_right-size.x*.2,h*.715);percent.size=Vector2(size.x*.2,h*.09)
+	percent.add_theme_font_size_override("font_size",clampi(roundi(h*.062),26,64))
+	bar.position=Vector2(info_x,h*.825);bar.size=Vector2(bar_right-info_x,maxf(6.0,h*.008))
+	var tip_h=h*.058
+	tip.add_theme_font_size_override("font_size",clampi(roundi(h*.022),12,20))
+	var tip_w=minf(bar.size.x,tip.get_theme_font("font").get_string_size(tip.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tip.get_theme_font_size("font_size")).x+tip_h*1.2)
+	tip_pill.position=Vector2(info_x,h*.885);tip_pill.size=Vector2(tip_w,tip_h)
+	tip.position=tip_pill.position+Vector2(tip_h*.6,0);tip.size=Vector2(tip_w-tip_h*1.2,tip_h)
 
 func vanishing_point() -> Vector2:
 	# Far end of the highway, converted from the stage's screen space into this control.
@@ -309,14 +355,17 @@ func animate() -> void:
 	var ui_alpha=0.0 if load_time<=0.0 else appear*(1.0-smoothstep(0.0,LOADING_UI_FADE_TIME,after_load))
 	var blur_start=LOADING_UI_FADE_TIME
 	var blur_progress=1.0 if load_time<=0.0 else smoothstep(blur_start,blur_start+BLUR_TIME,after_load)
-	backdrop_art.material.set_shader_parameter("blur_amount",blur_progress if blur_backdrop else 0.0)
+	# Softly out of focus from the start, so the card reads over any picture (the blur is the same as
+	# the gameplay backdrop's, so the hand-off below still matches).
+	backdrop_art.material.set_shader_parameter("blur_amount",1.0 if blur_backdrop else 0.0)
+	blur_progress=blur_progress
 	# Blur never changes brightness. Once it is fully resolved, crossfade to the
 	# identically blurred gameplay backdrop before any highway geometry enters.
 	var background_start=LOADING_UI_FADE_TIME+BLUR_TIME
 	var background_mix=1.0 if load_time<=0.0 else smoothstep(background_start,background_start+BACKGROUND_FADE_TIME,after_load)
 	var curtain_alpha=1.0-background_mix
 	backdrop.color=Color(loading_shadow,curtain_alpha)
-	backdrop_art.modulate.a=.52*appear*curtain_alpha
+	backdrop_art.modulate.a=.62*appear*curtain_alpha
 	backdrop_art.pivot_offset=size*.5;backdrop_art.scale=Vector2.ONE*1.06
 	if gliding: glide_card(appear)
 	else:
@@ -327,14 +376,32 @@ func animate() -> void:
 		card.scale=Vector2.ONE*lerpf(.96,1.0,appear)
 		card.modulate=Color(.9,.9,.9,ui_alpha if not arriving else 1.0-smoothstep(0.0,.8,e))
 	reflection.visible=false
-	for label in [eyebrow,title,meta_label]:
-		label.modulate.a=ui_alpha;label.position.x=info_x+(1.0-appear)*15
+	# The text comes in one line after another, sliding in from the left.
+	var parts=[eyebrow,title,artist,chip_row]
+	for i in parts.size():
+		var rise=smoothstep(.05+i*.07,.45+i*.07,elapsed) if load_time>0 else 1.0
+		var item: Control=parts[i]
+		item.modulate.a=ui_alpha*rise
+		item.position.x=info_x-(1.0-rise)*size.x*.02
 	for label in [status,percent,tip]:label.modulate.a=ui_alpha
+	tip_pill.modulate.a=ui_alpha
 	bar.modulate=Color(1,1,1,ui_alpha)
-	eyebrow.text="SYNK  /  ON STAGE"
-	status.text="PREPARING YOUR STAGE" if load_progress()<1 else "READY TO PLAY"
-	percent.text="%02d%%" % roundi(load_progress()*100)
+	eyebrow.text="UP NEXT"
+	var progress=load_progress()
+	status.text=stage_status(progress)
+	percent.text="%d%%" % roundi(progress*100)
+	# A gleam crosses the cover once, as loading completes.
+	var gleam=clampf((elapsed-load_time*.9)/.7,0.0,1.0) if load_time>0 else 1.0
+	card_art.material.set_shader_parameter("hit_glow",1.0 if gleam>0.0 and gleam<1.0 else 0.0)
+	card_art.material.set_shader_parameter("glare_progress",gleam)
 	bar.queue_redraw();fx.queue_redraw()
+
+# What the loader is doing, from the real work it waits for (build_progress).
+func stage_status(progress: float) -> String:
+	if progress>=1.0: return "READY TO PLAY"
+	if game and game.field and game.field.world.prebuild_progress()<1.0: return "BUILDING NOTES"
+	if game and game.field and game.field.world.warmup_progress()<1.0: return "PREPARING EFFECTS"
+	return "ALMOST READY"
 
 # The cover keeps full opacity and travels on an eased curve from the loading card to the
 # gameplay panel's rectangle, shrinking as it goes, so the hand-off has no visible jump.
@@ -360,24 +427,57 @@ func glide_card(appear: float) -> void:
 func draw_fx() -> void:
 	var after_load=maxf(0.0,elapsed-load_time)
 	var alpha=0.0 if load_time<=0.0 else (1.0-smoothstep(0.0,LOADING_UI_FADE_TIME,after_load))
-	if alpha<=0:return
 	var w=size.x;var h=size.y
-	# A quiet editorial stage card: oversized artwork, cropped orbital lines,
-	# and one luminous horizon instead of the former moving stripes/equalizer.
-	fx.draw_polygon(PackedVector2Array([Vector2(w*.57,0),Vector2(w,0),Vector2(w,h),Vector2(w*.48,h)]),PackedColorArray([Color(accent,.04*alpha),Color(accent,.16*alpha),Color(accent_2,.04*alpha),Color(accent_2,0)]))
-	var center=card_home()+Vector2.ONE*card_side()*.5
-	for i in 3:
-		var radius=card_side()*(.66+i*.09)
-		fx.draw_arc(center,radius,-PI*.95,PI*.65,96,Color(accent_2,(.16-i*.04)*alpha),1.0,true)
-	fx.draw_line(Vector2(w*.08,h*.12),Vector2(w*.92,h*.12),Color(1,1,1,.12*alpha),1,true)
-	fx.draw_string(ThemeDB.fallback_font,Vector2(w*.08,h*.10),"THE NEXT TRACK",HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(12,roundi(h*.022)),Color(1,1,1,.55*alpha))
-	var travel=fposmod(elapsed*.2,1.0)
-	fx.draw_circle(Vector2(w*.08+w*.84*travel,h*.12),2.5,Color(accent_2,alpha))
+	if alpha>0.0:
+		# Shade on the left for the text, and toward the bottom for the loader.
+		fx.draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*.62,0),Vector2(w*.62,h),Vector2(0,h)]),PackedColorArray([Color(0,0,0,.62*alpha),Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,.70*alpha)]))
+		fx.draw_polygon(PackedVector2Array([Vector2(0,h*.62),Vector2(w,h*.62),Vector2(w,h),Vector2(0,h)]),PackedColorArray([Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,.55*alpha),Color(0,0,0,.55*alpha)]))
+	# The record and the glow behind the cover follow the cover, also while it glides away.
+	var side=card.size.x
+	var center=card.position+card.size*.5
+	var cover_alpha=card.modulate.a
+	if alpha>0.0:
+		# A soft spotlight of the song's colour behind the cover.
+		for i in 18:
+			var k=float(i)/17.0
+			fx.draw_circle(center,side*(1.05-k*.6),Color(accent,.018*alpha))
+	# The record: out from behind the cover as loading runs, back in once it is done.
+	var out=smoothstep(.15,1.0,elapsed/maxf(.001,load_time*.75)) if load_time>0 else 0.0
+	out*=1.0-smoothstep(0.0,.35,after_load)
+	if out<=.001 or cover_alpha<=.01: return
+	var radius=side*.47
+	var disc=center+Vector2(side*.40*out,0)
+	var spin=elapsed*TAU*.55
+	var a=alpha*cover_alpha
+	fx.draw_circle(disc,radius,Color(.02,.02,.025,a))
+	# Grooves, and two sheens turning with it.
+	for i in 14:
+		var r=radius*(.40+.57*float(i)/13.0)
+		fx.draw_arc(disc,r,0,TAU,96,Color(1,1,1,(.035 if i%3 else .06)*a),1.0,true)
+	for side_sheen in [0.0,PI]:
+		fx.draw_arc(disc,radius*.72,spin+side_sheen,spin+side_sheen+.7,32,Color(1,1,1,.07*a),radius*.5,true)
+	fx.draw_arc(disc,radius*.995,0,TAU,128,Color(accent.lerp(Color.WHITE,.5),.18*a),1.5,true)
+	# The label in the song's colour, with a small hole.
+	fx.draw_circle(disc,radius*.33,Color(accent.darkened(.15),a))
+	fx.draw_arc(disc,radius*.25,spin,spin+2.2,32,Color(1,1,1,.22*a),radius*.04,true)
+	fx.draw_circle(disc,radius*.045,Color(.02,.02,.025,a))
 
 func draw_bar() -> void:
 	var width=bar.size.x;var height=bar.size.y;var fill=load_progress()
-	bar.draw_rect(Rect2(0,0,width,height),Color(1,1,1,.12))
+	var r=height*.5
+	bar.draw_style_box(rounded_box(Color(1,1,1,.10),r),Rect2(0,0,width,height))
 	if fill<=0:return
-	bar.draw_rect(Rect2(0,-4,width*fill,height+8),Color(accent_2,.10))
-	bar.draw_rect(Rect2(0,0,width*fill,height),accent_2.lerp(Color.WHITE,.4))
-	bar.draw_circle(Vector2(width*fill,height*.5),4,Color.WHITE)
+	var end=maxf(height,width*fill)
+	# Glow under the fill, then the fill in the song's colours, then a bright head.
+	bar.draw_style_box(rounded_box(Color(accent,.18),r*3.0),Rect2(0,-height,end,height*3.0))
+	var grad=PackedColorArray([accent.darkened(.05),accent_2.lerp(Color.WHITE,.25)])
+	var steps=24
+	for i in steps:
+		var x0=end*float(i)/steps;var x1=end*float(i+1)/steps
+		bar.draw_rect(Rect2(x0,height*.08,x1-x0+.5,height*.84),grad[0].lerp(grad[1],float(i)/steps))
+	bar.draw_circle(Vector2(end,r),r*1.25,Color.WHITE)
+	bar.draw_circle(Vector2(end,r),r*3.0,Color(accent_2.lerp(Color.WHITE,.5),.25))
+
+func rounded_box(color: Color, radius: float) -> StyleBoxFlat:
+	var box=StyleBoxFlat.new(); box.bg_color=color; box.set_corner_radius_all(roundi(radius)); box.anti_aliasing=true
+	return box
