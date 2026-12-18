@@ -1881,9 +1881,19 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			var halo = mesh_node(halo_mesh,parent,halo_material); halo.position = dot_position
 			var bead_mesh = SphereMesh.new(); bead_mesh.radius=.34*FIT; bead_mesh.height=.24*FIT; bead_mesh.radial_segments=16; bead_mesh.rings=6
 			var bead = mesh_node(bead_mesh,parent,dot_material); bead.position = dot_position+Vector3(0,.06,0)
-	var end_cap=make_tail_cap(parent,SynkChart.lane_at(note,note.time+duration),duration,palette,recording)
-	# SYNK mode ends its trail with the same round marker that marks a slide's bends.
-	if synk_beam: use_synk_connector(end_cap)
+	var end_lane=SynkChart.lane_at(note,note.time+duration)
+	var end_cap: MeshInstance3D
+	if synk_beam and game.synk_gem_notes():
+		# The slide/hold ends on a full gem, the same as its start note, instead of a thin collar.
+		end_cap=make_cap(parent,end_lane,duration,palette,recording)
+		end_cap.name="SustainEndCap"
+		# The end gem is not the head (which vanishes under the hit flash when the note is hit), so
+		# clear that mark: it stays shown the whole way down and covers the beam's end cleanly.
+		end_cap.set_meta("ssrg_long_start", false)
+	else:
+		end_cap=make_tail_cap(parent,end_lane,duration,palette,recording)
+		# SYNK mode ends its trail with the same round marker that marks a slide's bends.
+		if synk_beam: use_synk_connector(end_cap)
 	if solid:
 		end_cap.set_meta("solid_trail_joint",true); end_cap.set_meta("checkpoint_offset",duration)
 
