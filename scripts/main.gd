@@ -4395,7 +4395,9 @@ func begin_trail_bend(touch: Dictionary, n: Dictionary, offset: float) -> void :
 		index = n.path.size()
 		for i in n.path.size():
 			if float(n.path[i].offset) > offset: index = i;break
-		n.path.insert(index, {"offset": snappedf(offset, 0.001), "lane": lane})
+		# Dragging to shape a slide adds a smooth bend (a natural curve), not a sharp corner: the
+		# slide flows through it. A sharp cut is a deliberate connector the user places later.
+		n.path.insert(index, {"offset": snappedf(offset, 0.001), "lane": lane, "curve": true})
 	SynkChart.sync_connectors(n)
 	touch.bend_index = index;touch.bend_lane = float(n.path[index].lane);touch.bend_offset = float(n.path[index].offset);touch.changed = true
 
