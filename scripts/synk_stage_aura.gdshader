@@ -23,6 +23,13 @@ uniform float held_x = 0.5;   // the held trail's screen x
 uniform float slide = 0.0;    // 0..1, how fast the held slide is moving
 uniform float flow = 0.0;     // how far the slide's motion has pushed the ribbons along
 uniform float horizon = 0.0;  // 1 with the Horizon floor highway: a sunset glow where the road ends
+// The Horizon road's entrance (0..1, 1 once played): the road builds from the player up to its far
+// end, so the dark under it is drawn only where it has built (as synk_horizon_floor.gdshader).
+uniform float road_build = 1.0;
+float road_front(float b) {
+	float x = clamp((b - 0.12) / 0.40, 0.0, 1.0);
+	return mix(1.3, -0.02, 1.0 - pow(1.0 - x, 3.0));
+}
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // The song's gameplay background (or its blurred album art) under the stage, blended in: dimmed
 // and faded toward the road and the screen's edges so the notes stay clear, a touch less
@@ -337,12 +344,14 @@ void fragment() {
 	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
 	// road (no rails there), without darkening the stage beside it.
 	float mask = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask(at);
+	float unbuilt = horizon > 0.0 ? 1.0 - smoothstep(road_front(road_build) - 0.04, road_front(road_build) + 0.04, road_t(at)) : 0.0;
+	mask = max(mask, unbuilt);
 	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
 	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone);
 	if (photo_on) {
 		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a
 		// little dimmer there so the notes stay clear, and the stage's light is added over it.
-		float clear = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask_soft(at, 0.12);
+		float clear = max(horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask_soft(at, 0.12), unbuilt);
 		stage += backdrop_photo(at) * mix(PHOTO_UNDER_ROAD, 1.0, clear);
 	}
 	ALBEDO = stage * brightness;

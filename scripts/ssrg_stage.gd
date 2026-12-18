@@ -485,7 +485,9 @@ func update_entrance(world: Node3D) -> void:
 		# The judgment bar covers the notes: as tall as the chosen design, at the chosen Note size.
 		floor_mat.set_shader_parameter("bar_half",judgment_bar_half(world))
 		floor_mat.set_shader_parameter("edge",horizon_edge(world))
-		floor_mat.set_shader_parameter("reveal",minf(judgment_in,floor_in) if intro != null and intro.running() else 1.0)
+		# The Horizon road builds itself through the entrance (synk_horizon_floor.gdshader build).
+		floor_mat.set_shader_parameter("reveal",1.0)
+		floor_mat.set_shader_parameter("build",intro.entrance_raw() if intro != null and intro.running() else 1.0)
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.

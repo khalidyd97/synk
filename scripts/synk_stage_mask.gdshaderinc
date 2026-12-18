@@ -39,3 +39,8 @@ float road_mask_inner(vec2 uv, float soft) {
 	float inside = smoothstep(left - reach * 0.15, left + reach, uv.x) * smoothstep(right + reach * 0.15, right - reach, uv.x);
 	return 1.0 - inside;
 }
+
+// Where a point lies along the road: 0 at its far end, 1 on the judged line (more toward the player).
+float road_t(vec2 uv) {
+	return (uv.y - road_left.y) / max(0.001, road_left.w - road_left.y);
+}

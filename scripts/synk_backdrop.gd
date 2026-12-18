@@ -119,6 +119,9 @@ func update(on: bool, delta: float) -> void:
 	if game.uses_recorder_colors(): brightness = float(game.features.effects.get("Background brightness", 1.0))
 	material.set_shader_parameter("brightness", brightness)
 	material.set_shader_parameter("horizon", 1.0 if game.synk_highway_design == "horizon" else 0.0)
+	# The Horizon road builds up the screen through the stage's entrance; the dark under it follows.
+	var intro = game.stage_intro
+	material.set_shader_parameter("road_build", intro.entrance_raw() if intro != null and intro.running() else 1.0)
 	material.set_shader_parameter("style", int(game.SYNK_BACKDROP_STYLES.get(game.synk_backdrop_style, 6)))
 	# The song's background (set_cover keeps it, or the blurred album art, on the cover material),
 	# blended in under the stage; none in the recorder, which turns the song's artwork off.

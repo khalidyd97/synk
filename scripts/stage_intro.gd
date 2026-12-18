@@ -50,6 +50,8 @@ var play_cover: Control
 var gliding = false
 # Pressing Play: the cover starts where it sat in the song list and grows into the loading card.
 const ARRIVE_TIME = .55
+# Share of the entrance the cover takes to glide from the loading card to the road's far end.
+const COVER_LAND = .5
 var arrive_from = Rect2()
 var arriving = false
 # flow-9/-10/-13 (imported SSRG songs only): SKD's run start. The loading view (ssrg_skd_loading.gd, drawn
@@ -228,6 +230,12 @@ func entrance() -> float:
 	var e = clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0)
 	return e * e * (3.0 - 2.0 * e)
 
+# 0..1 straight through the stage's entrance (after the loading card has gone); 1 once it is over.
+func entrance_raw() -> float:
+	if not visible or skd: return 1.0
+	var background_wait=(LOADING_UI_FADE_TIME+BLUR_TIME+BACKGROUND_FADE_TIME) if load_time>0.0 else 0.0
+	return clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0)
+
 # Separate windows let the world assemble in readable layers without moving the camera.
 func reveal_part(start:float,finish:float) -> float:
 	if not visible or skd:return 1.0
@@ -331,8 +339,8 @@ func animate() -> void:
 # The cover keeps full opacity and travels on an eased curve from the loading card to the
 # gameplay panel's rectangle, shrinking as it goes, so the hand-off has no visible jump.
 func glide_card(appear: float) -> void:
-	var background_wait=(LOADING_UI_FADE_TIME+BLUR_TIME+BACKGROUND_FADE_TIME) if load_time>0.0 else 0.0
-	var raw=clampf((elapsed-load_time-background_wait)/maxf(.001,ENTER_TIME-background_wait),0.0,1.0) if visible else 1.0
+	# It lands as the Horizon road's rails meet at the far end (synk_horizon_floor.gdshader build).
+	var raw=clampf(entrance_raw()/COVER_LAND,0.0,1.0)
 	var t=raw*raw*raw*(raw*(raw*6.0-15.0)+10.0)
 	var flying=arriving
 	var start=home_rect(appear)

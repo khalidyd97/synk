@@ -26,6 +26,14 @@ uniform float bar_half = 0.88;         // half the judgment bar's depth on the f
 uniform float bow = 0.0;               // how far below the line the arc's ends dip, in world units
 uniform float pulse = 0.0;              // 0..1, a kick on the beat
 uniform float reveal = 1.0;             // 0..1 while the stage intro builds the highway
+// The entrance (stage_intro.gd entrance_raw; 1 once played): the floating rails race up from the
+// player to the far end with bright heads and the inner lines follow; the road builds in behind
+// them; the bar's rims draw out from its middle and its panel fades in; then a gold lock-in flash
+// on the rims and rails, and a wave of light runs from the bar up the road.
+uniform float build = 1.0;
+float ease3(float x) { x = clamp(x, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }
+// The road's built front (synk_stage_aura.gdshader road_front): shown where q is above it.
+float build_front(float b, float start, float span) { return mix(1.3, -0.02, ease3((b - start) / span)); }
 uniform float road_opacity = 1.0;       // the road's own darkness (ssrg_stage.gd SYNK_ROAD_OPACITY); its
                                         // lines, bar and rails stay as bright
 uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
@@ -91,6 +99,12 @@ void fragment() {
 	// its edges but where the black and its lane lines end.
 	// The road runs all the way up to its far end, softened only right at the tip.
 	float glass = smoothstep(edge + 0.12, edge - 0.12, side) * smoothstep(0.0, 0.03, q) * smoothstep(1.25, 0.95, q);
+	float road_front = build_front(build, 0.12, 0.40);
+	glass *= smoothstep(road_front - 0.04, road_front + 0.04, q);
+	float lock = exp(-pow((build - 0.80) / 0.045, 2.0));
+	float wave_t = clamp((build - 0.78) / 0.20, 0.0, 1.0);
+	float wave = (build > 0.78 && build < 1.0) ? exp(-pow((q - mix(1.0, 0.0, wave_t)) / 0.05, 2.0)) * (1.0 - wave_t) : 0.0;
+	col += CREAM * wave * 0.30 * glass;
 	// A slight white tint over the whole road, so it reads as a pale surface instead of pure black.
 	// Brightest near the player and down the middle, falling to black into the distance and
 	// toward the edges, so the surface has depth instead of a flat grey.
@@ -150,13 +164,22 @@ void fragment() {
 	float beat_left = 1.0 - fract(beat_now);
 	float fade_pulse = mix(1.0, 0.3 + 0.7 * pow(beat_left, 2.2), sweep);
 	float outer_halo = exp(-pow(up_px / 9.0, 2.0)) * 0.6 * pow(beat_left, 3.0) * sweep;
-	float rail_core = (outer * fade_pulse + outer_halo) * smoothstep(0.0, 0.03, q_up) + exp(-pow(rd_inner / (px * 0.95), 2.0)) * 0.8;
-	float rail_halo = exp(-pow(rd / 0.45, 2.0));
+	// Through the entrance each line shows only up to its racing head, the head itself a bright spark.
+	float outer_front = build_front(build, 0.0, 0.35);
+	float inner_front = build_front(build, 0.06, 0.35);
+	float outer_shown = smoothstep(outer_front - 0.012, outer_front + 0.012, q_up);
+	float inner_shown = smoothstep(inner_front - 0.012, inner_front + 0.012, q);
+	float racing = 1.0 - smoothstep(0.30, 0.42, build);
+	float head = exp(-pow((q_up - outer_front) / 0.025, 2.0)) * racing;
+	float inner_line = exp(-pow(rd_inner / (px * 0.95), 2.0)) * 0.8;
+	float rail_core = ((outer * fade_pulse + outer_halo) * outer_shown + (outer + exp(-pow(up_px / 10.0, 2.0)) * 0.8) * head * 1.6) * smoothstep(0.0, 0.03, q_up) + inner_line * inner_shown;
+	float rail_halo = exp(-pow(rd / 0.45, 2.0)) * inner_shown;
 	// The rails run at full strength all the way up the road too.
 	float rail_len = smoothstep(0.0, 0.03, q) * smoothstep(1.25, 0.95, q);
 	float spark = exp(-pow(bd / 0.06, 2.0)) * smoothstep(0.15, 0.6, q);
 	vec3 rail_col = mix(GOLD, CREAM, rise);
 	vec3 rail_light = rail_col * rail_len * (rail_core * (0.35 + 0.55 * rise + 0.6 * spark) + rail_halo * (0.05 + 0.10 * rise + 0.12 * spark) * (1.0 + 0.5 * pulse));
+	rail_light *= 1.0 + 1.6 * lock;
 	col += rail_light;
 
 	vec3 rgb = synk_turn(col, tone);
@@ -219,6 +242,15 @@ void fragment() {
 		float metal = use_bar_maps ? rim : smoothstep(0.30, 0.65, art_lum);
 		float throb = bar_hold * (0.35 + 0.65 * pow(1.0 - fract(beat_now), 2.0));
 		art.rgb += (RIM_LIGHT * metal * 1.2 + BAR_HOLD_LIGHT * (1.0 - metal) * face * 0.22) * throb * art.a;
+		// The entrance: the rims draw out from the bar's middle to both ends (a bright head leading),
+		// the panel fades in behind them, then the lock-in flash and the wave of light.
+		float drawn = ease3((build - 0.45) / 0.25);
+		float across_bar = abs(s) / bar_art_width;
+		float rim_shown = smoothstep(drawn + 0.012, drawn - 0.012, across_bar);
+		float panel_shown = smoothstep(0.50, 0.74, build);
+		float rim_head = exp(-pow((across_bar - drawn) / 0.02, 2.0)) * smoothstep(0.43, 0.47, build) * (1.0 - smoothstep(0.66, 0.74, build)) * metal;
+		art.rgb += RIM_LIGHT * (rim_head * 1.8 + metal * lock * 1.8) * art.a + BAR_HOLD_LIGHT * wave * 0.35 * face * art.a;
+		art.a *= mix(panel_shown, max(rim_shown * step(0.45, build), rim_head), metal);
 		// Over the road, untinted and exactly as painted (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);
