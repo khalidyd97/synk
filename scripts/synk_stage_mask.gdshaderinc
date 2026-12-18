@@ -27,3 +27,15 @@ float road_mask_soft(vec2 uv, float soft) {
 	float inside = smoothstep(left - reach, left + reach * 0.6, uv.x) * smoothstep(right + reach, right - reach * 0.6, uv.x);
 	return 1.0 - inside;
 }
+
+// Tight: the dark stays under the road. Its edge fades in over `soft` of the screen's width just
+// inside the road's edges, so it casts no dark halo out over the stage beside the highway.
+float road_mask_inner(vec2 uv, float soft) {
+	float t = (uv.y - road_left.y) / max(0.001, road_left.w - road_left.y);
+	if (t < 0.0) return 1.0;
+	float left = mix(road_left.x, road_left.z, t);
+	float right = mix(road_right.x, road_right.z, t);
+	float reach = soft * clamp(t * 1.5, 0.15, 1.0);
+	float inside = smoothstep(left - reach * 0.15, left + reach, uv.x) * smoothstep(right + reach * 0.15, right - reach, uv.x);
+	return 1.0 - inside;
+}

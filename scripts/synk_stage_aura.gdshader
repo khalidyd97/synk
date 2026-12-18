@@ -334,14 +334,15 @@ void fragment() {
 		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge
 		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + EMBER * sky * 0.18);
 	}
-	// Nothing is drawn under the highway.
-	float mask = horizon > 0.0 ? road_mask_soft(at, 0.09) : road_mask(at);
+	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
+	// road (no rails there), without darkening the stage beside it.
+	float mask = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask(at);
 	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
 	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone);
 	if (photo_on) {
 		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a
 		// little dimmer there so the notes stay clear, and the stage's light is added over it.
-		float clear = road_mask_soft(at, 0.12);
+		float clear = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask_soft(at, 0.12);
 		stage += backdrop_photo(at) * mix(PHOTO_UNDER_ROAD, 1.0, clear);
 	}
 	ALBEDO = stage * brightness;

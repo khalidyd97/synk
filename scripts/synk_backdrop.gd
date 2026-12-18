@@ -89,9 +89,19 @@ func update(on: bool, delta: float) -> void:
 	energy = lerpf(energy, target, 1.0 - exp(-delta * 3.0))
 	material.set_shader_parameter("vanish", vanish)
 	# The rails' lines on screen, so the stage never draws under the highway between them.
+	# The Horizon floor has no rails: its road ends at its own edge lines (ssrg_stage.gd horizon_edge),
+	# straight on the stage canvas, so take those, at the far end and on the judged line.
+	var stage = world.ssrg_theme.original_stage if world.ssrg_theme else null
+	var horizon_road: bool = game.synk_highway_design == "horizon" and stage != null
 	for side in [-1, 1]:
 		var far: Vector2 = world.camera.unproject_position(Vector3(side * 27.0 * world.SSRG_UNIT, 0, -492.0 * world.SSRG_UNIT)) / view
 		var near: Vector2 = world.camera.unproject_position(Vector3(side * 607.5 * world.SSRG_UNIT * (1.0 + world.road_spread), 0, 86.0 * world.SSRG_UNIT)) / view
+		if horizon_road:
+			var edge_x: float = side * stage.horizon_edge(world) * world.SSRG_STEP
+			var far_z: float = -492.0 * world.SSRG_UNIT
+			var far_q: float = 1.0 + far_z / world.SSRG_STAGE_DISTANCE
+			far = world.camera.unproject_position(Vector3(edge_x * world.width_at(far_q), 0, far_z)) / view
+			near = world.camera.unproject_position(Vector3(edge_x * world.width_at(1.0), 0, 0)) / view
 		material.set_shader_parameter("road_left" if side < 0 else "road_right", Vector4(far.x, far.y, near.x, near.y))
 	if full_stage:
 		# The road's top below the screen: nothing on screen counts as under it.
