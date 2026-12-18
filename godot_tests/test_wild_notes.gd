@@ -24,7 +24,7 @@ func run():
 			game.studio.set_wild(scene)
 			if SynkWildScenes.of(game.document.notes[0])!=scene: check(false,"The editor marks a %s note %s" % [kind,scene])
 		check(SynkWildScenes.of(game.document.notes[0])==SynkWildScenes.ORDER[-1],"The editor marks a %s note with each scene" % kind)
-		check(game.studio.wild_input.selected==SynkWildScenes.ORDER.size(),"The picker shows a %s note's scene" % kind)
+		check(game.studio.wild_button.text.ends_with(SynkWildScenes.NAMES[SynkWildScenes.ORDER[-1]]),"The Stage FX button shows a %s note's scene" % kind)
 		game.studio.set_wild("")
 		check(not game.document.notes[0].has("wild"),"The editor unmarks a %s note" % kind)
 
@@ -45,12 +45,38 @@ func run():
 	game.undo_record_note()
 	check(not game.capture.notes.is_empty() and not game.capture.notes[0].has("wild"),"Undo takes the mark off again")
 	game.arrange_selection={"note":game.document.notes[0],"document":true,"index":0}
-	game.toggle_arrange_wild()
-	check(SynkWildScenes.of(game.document.notes[0])!="" and game.document.dirty,"Correct mode marks a note of the chart")
-	for i in SynkWildScenes.ORDER.size()-1: game.toggle_arrange_wild()
-	game.toggle_arrange_wild()
-	check(not game.document.notes[0].has("wild"),"And unmarks it")
+	# The recorder's Stage FX button opens the same picker; picking marks the chart note.
+	game.open_stage_fx_picker(SynkWildScenes.of(game.document.notes[0]),game.set_arrange_wild)
+	check(game.stage_fx_picker!=null and is_instance_valid(game.stage_fx_picker),"Correct mode opens the Stage FX picker")
+	var taps_before=game.arrange_touches.size()
+	var tap=InputEventScreenTouch.new(); tap.pressed=true; tap.position=Vector2(400,300)
+	game._unhandled_input(tap)
+	check(game.arrange_touches.size()==taps_before,"A touch over the open picker does not reach the stage")
+	game.stage_fx_picker.choose("aurora")
+	await process_frame
+	check(SynkWildScenes.of(game.document.notes[0])=="aurora" and game.document.dirty,"Correct mode marks a note of the chart from the picker")
+	check(not is_instance_valid(game.stage_fx_picker),"And the picker closes")
+	game.set_arrange_wild("")
+	check(not game.document.notes[0].has("wild"),"Picking Off in Correct mode unmarks it")
 	game.arranging=false; game.set_mode("editor")
+
+	# The picker: every scene has its preview; picking a card marks the note and closes it.
+	for scene in SynkWildScenes.ORDER:
+		var strip=SynkWildScenes.preview(scene)
+		if strip==null or strip.get_width()!=SynkWildScenes.PREVIEW_SIZE.x*SynkWildScenes.PREVIEW_FRAMES: check(false,"%s has its preview strip" % scene)
+	check(true,"Every scene has its preview strip")
+	game.set_mode("editor")
+	game.document.notes=[SynkChart.note(5.0,6)]; game.document.selected=0; game.refresh_editor()
+	game.studio.wild_button.pressed.emit()
+	check(game.stage_fx_picker!=null and is_instance_valid(game.stage_fx_picker) and game.stage_fx_picker.cards.size()==SynkWildScenes.ORDER.size()+1,"STAGE FX opens the picker with Off and every scene")
+	game.stage_fx_picker.choose("bloom")
+	await process_frame
+	check(SynkWildScenes.of(game.document.notes[0])=="bloom","Picking a card marks the note with it")
+	check(not is_instance_valid(game.stage_fx_picker),"Picking closes the picker")
+	game.studio.wild_button.pressed.emit()
+	game.stage_fx_picker.choose("")
+	await process_frame
+	check(not game.document.notes[0].has("wild"),"Picking Off clears it")
 
 	# The mark survives saving and loading a chart file.
 	var marked=SynkChart.note(5.0,6,"tap"); marked.wild="dust"

@@ -72,8 +72,10 @@ func _ready() -> void:
 	add("lane_right", "Lane ▸", func(): game.nudge_arrange_note(0, 1))
 	for key in ["earlier", "later", "lane_left", "lane_right"]: buttons[key].caption_size = 14
 	# Stage FX: any note can be marked to set off a light show when it is hit (as in the editor).
-	add("wild", "Stage FX", game.toggle_arrange_wild)
-	buttons.wild.tooltip_text = "Stage FX: the light show this note sets off when it is hit. Tap to step through Glow, Pulse, Prism, Ripple, Gold dust and Spotlights"
+	add("wild", "Stage FX", func():
+		var note = selected_note()
+		if not note.is_empty(): game.open_stage_fx_picker(SynkWildScenes.of(note), game.set_arrange_wild))
+	buttons.wild.tooltip_text = "Stage FX: pick the light show this note sets off when it is hit"
 	buttons.earlier.tooltip_text = "Move the note one grid step earlier"
 	buttons.later.tooltip_text = "Move the note one grid step later"
 	add("copy", "Copy part", begin_copy)

@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
         if record_summary.text!=summary: record_summary.text=summary
 var overview: Control
 var group_move_button: Button
-var wild_input: OptionButton
+var wild_button: Button
 
 func place(node: Control,parent: Node,l: float,t: float,r: float,b: float) -> void: game.rect(node,safe_content if parent==self else parent,l,t,r,b)
 func caption(parent: Node,value: String,l: float,t: float,r: float,b: float,fs: int=17) -> Label: return game.label(safe_content if parent==self else parent,value,l,t,r,b,fs)
@@ -164,14 +164,10 @@ func _ready() -> void:
     action(selected_actions,"DUPLICATE",.06,.94,.48,1.05,game.duplicate_note)
     # Stage FX: any note can be marked to set off a light show when it is hit, one of the scenes
     # (wild_scenes.gd: Glow, Pulse, Prism, Supernova, Storm).
-    wild_input=OptionButton.new(); place(wild_input,selected_actions,.52,.94,.94,1.05); field_style(wild_input)
-    # Its own half of the row, whatever the longest scene's name.
-    wild_input.fit_to_longest_item=false; wild_input.clip_text=true
-    wild_input.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; wild_input.custom_minimum_size=Vector2.ZERO
-    wild_input.add_item("Stage FX: off")
-    for scene in SynkWildScenes.ORDER: wild_input.add_item(SynkWildScenes.label(scene))
-    wild_input.tooltip_text="Stage FX: the light show this note sets off when it is hit."
-    wild_input.item_selected.connect(func(index): if not updating: set_wild(SynkWildScenes.ORDER[index-1] if index>0 else ""))
+    wild_button=action(selected_actions,"STAGE FX",.52,.94,.94,1.05,func():
+        var n: Dictionary=game.document.selection()
+        if not n.is_empty(): game.open_stage_fx_picker(SynkWildScenes.of(n),set_wild))
+    wild_button.tooltip_text="Stage FX: pick the light show this note sets off when it is hit."
     range_panel=Control.new(); place(range_panel,inspector,0,.11,1,.88)
     range_info=caption(range_panel,"",.06,0,.94,.19,17)
     range_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -233,7 +229,10 @@ func refresh_inspector() -> void:
         direction_group.visible=false  # flicks are up-only; no left/right/up picker
         game.slide_tools.visible=n.kind=="slide"
         for key in direction_buttons: direction_buttons[key].set_selected(int(n.direction)==key)
-        if wild_input: wild_input.select(SynkWildScenes.ORDER.find(SynkWildScenes.of(n))+1)
+        if wild_button:
+            var scene=SynkWildScenes.of(n)
+            wild_button.text="✦ "+SynkWildScenes.NAMES[scene] if scene!="" else "STAGE FX"
+            wild_button.set_selected(scene!="")
     updating=false
 # Marks the selected note (any type) with a go-wild scene, or "" to unmark it.
 func set_wild(scene: String) -> void:

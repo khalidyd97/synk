@@ -29,7 +29,14 @@ uniform float road_build = 1.0;
 // "Go wild" (highway_3d.gd go_wild): wild 0..1 through the moment, wild_t seconds since it began.
 uniform float wild = 0.0;
 uniform float wild_t = 0.0;
-// Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights.
+// A vivid colour at hue h, a little short of fully saturated so it stays luminous.
+vec3 wild_hue(float h) {
+	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+	return mix(vec3(1.0), c, 0.78);
+}
+// Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
+// 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
+// 14 Neon grid, 15 Fireflies.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
@@ -76,10 +83,87 @@ vec2 wild_spots(vec2 uv, float aspect_ratio, float beats) {
 	}
 	return vec2(beam, pool);
 }
-// A vivid colour at hue h, a little short of fully saturated so it stays luminous.
-vec3 wild_hue(float h) {
-	vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-	return mix(vec3(1.0), c, 0.78);
+// The newer Stage FX scenes' shapes (aspect-corrected screen positions, y down).
+// Aurora: three wavy ribbons high on the screen with curtains hanging from them, green to violet.
+vec3 wild_aurora(vec2 uv, float t) {
+	vec3 c = vec3(0.0);
+	for (int i = 0; i < 3; i++) {
+		float fi = float(i);
+		float wave = sin(uv.x * (5.0 + fi * 2.0) + t * (0.6 + fi * 0.25) + fi * 2.1) * 0.06 + sin(uv.x * 13.0 - t * 0.9 + fi) * 0.02;
+		float band_y = 0.16 + fi * 0.09 + wave;
+		float band = exp(-pow((uv.y - band_y) / 0.035, 2.0));
+		float drape = smoothstep(band_y - 0.02, band_y + 0.01, uv.y) * exp(-(uv.y - band_y) * 4.0);
+		float folds = 0.7 + 0.3 * sin(uv.x * 22.0 + sin(uv.x * 5.0 + t) * 2.0 + t * 0.8 + fi * 3.0);
+		vec3 tint = mix(vec3(0.25, 1.0, 0.6), vec3(0.55, 0.45, 1.0), fi * 0.5 + 0.15 * sin(t * 0.4 + uv.x * 2.5));
+		c += tint * (band * 0.55 + drape * 0.5) * folds;
+	}
+	return c;
+}
+// Starfall: shooting stars, each streaking for about half a second at its own random moments.
+float wild_stars(vec2 uv, float aspect_ratio, float t) {
+	vec2 p = vec2(uv.x * aspect_ratio, uv.y);
+	float s = 0.0;
+	for (int i = 0; i < 7; i++) {
+		float fi = float(i);
+		float period = 1.3 + wild_hash(fi * 3.1) * 0.9;
+		float cycle = floor((t + fi * 0.37) / period);
+		float local = mod(t + fi * 0.37, period) / 0.55;
+		if (local > 1.0) continue;
+		float right = wild_hash(fi * 2.2 + cycle) > 0.5 ? 1.0 : -1.0;
+		vec2 start = vec2((0.08 + 0.84 * wild_hash(fi * 7.7 + cycle * 13.0)) * aspect_ratio, 0.03 + 0.3 * wild_hash(fi * 5.3 + cycle * 7.0));
+		vec2 dir = normalize(vec2(right, 0.55));
+		vec2 rel = p - (start + dir * local * 0.5);
+		float along = dot(rel, -dir);
+		float across = abs(dot(rel, vec2(-dir.y, dir.x)));
+		float trail = (along > 0.0 && along < 0.32) ? exp(-along * 7.0) : 0.0;
+		s += (exp(-pow(across / 0.004, 2.0)) * trail * 1.6 + exp(-dot(rel, rel) / 0.00018) * 1.5) * sin(local * 3.14159265);
+	}
+	return s;
+}
+// Bloom: a slowly turning eight-petal flower of light opening from a point, its heart pulsing.
+float wild_bloom(vec2 uv, float aspect_ratio, vec2 centre, float t, float beats) {
+	vec2 p = vec2((uv.x - centre.x) * aspect_ratio, (uv.y - centre.y) * 1.5);
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	float open = max(smoothstep(0.0, 0.9, t), 0.05);
+	float petals = pow(max(0.0, cos(a * 4.0 + t * 0.5)), 2.0);
+	float heart = 0.7 + 0.3 * pow(1.0 - fract(beats), 2.0);
+	return (petals * exp(-r * 2.2 / open) * 1.2 + exp(-r * r / 0.004) * 0.8 + exp(-r * 4.5) * 0.35) * heart;
+}
+// Equalizer: two banks of segmented bars beside the road, bouncing to the bass and the melody.
+vec3 wild_eq(vec2 uv, float low, float melody, float beats) {
+	float left = step(uv.x, 0.28); float right = step(0.72, uv.x);
+	if (left + right < 0.5) return vec3(0.0);
+	float local = left > 0.5 ? uv.x / 0.28 : (uv.x - 0.72) / 0.28;
+	float n = 11.0;
+	float idx = floor(local * n); float f = fract(local * n);
+	float gap = smoothstep(0.1, 0.18, f) * smoothstep(0.9, 0.82, f);
+	float level = 0.12 + 0.42 * mix(low, melody, idx / n) + 0.25 * pow(1.0 - fract(beats), 2.0) * wild_hash(idx + floor(beats) * 7.0 + left * 31.0);
+	float h = 1.0 - uv.y;
+	float segs = step(0.3, fract(h * 38.0));
+	vec3 colr = mix(vec3(0.4, 1.0, 0.55), vec3(1.0, 0.85, 0.3), smoothstep(0.15, 0.45, h));
+	colr = mix(colr, vec3(1.0, 0.4, 0.35), smoothstep(0.45, 0.65, h));
+	float cap = exp(-pow((h - level - 0.012) / 0.005, 2.0)) * gap;
+	return colr * (step(h, level) * gap * segs * 0.75 + cap * 1.2);
+}
+// Fireflies: soft orbs drifting up and swaying, each glowing and dimming at its own pace.
+float wild_fireflies(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		float scale = 5.0 + fl * 4.0;
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * scale;
+		p.y += t * (0.35 + fl * 0.2);
+		p.x += sin(p.y * 0.8 + t * 0.7 + fl) * 0.35;
+		vec2 cell = floor(p); vec2 f = fract(p);
+		float h = wild_hash(cell.x * 9.1 + cell.y * 27.3 + fl * 57.0);
+		if (h < 0.55) continue;
+		vec2 spot = vec2(0.25 + 0.5 * wild_hash(h * 17.0), 0.25 + 0.5 * wild_hash(h * 23.0));
+		float d2 = dot(f - spot, f - spot);
+		float glow = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (2.0 + 3.0 * h) + h * 30.0), 2.0);
+		total += (exp(-d2 / 0.012) * 0.45 + exp(-d2 / 0.0012)) * glow;
+	}
+	return total;
 }
 
 float road_front(float b) {
@@ -430,11 +514,40 @@ void fragment() {
 			// Gold dust: the same shower falling over the backdrop.
 			col += wild * vec3(1.0, 0.8, 0.45) * wild_dust(at, aspect, wild_t) * 0.9 * smoothstep(0.0, 0.4, wild_t);
 			col *= 1.0 + wild * 0.2 * pump;
-		} else {
+		} else if (wild_scene == 5) {
 			// Spotlights: the beams through the air above the stage, which dims a little around them.
 			vec2 spot = wild_spots(at, aspect, beats_total);
 			col *= 1.0 - wild * 0.25;
 			col += wild * vec3(1.0, 0.95, 0.85) * spot.x * 0.45;
+		} else if (wild_scene == 7) {
+			// Heartbeat: the stage thumps with it, a warm glow at the edges of the screen.
+			float fb = fract(beat);
+			float hb = exp(-fb * 9.0) + 0.7 * step(0.2, fb) * exp(-(fb - 0.2) * 9.0);
+			float edges = smoothstep(0.3, 0.9, length((at - vec2(0.5, 0.6)) * vec2(aspect * 0.6, 1.0)));
+			col *= 1.0 + wild * 0.8 * hb;
+			col += wild * vec3(1.0, 0.35, 0.3) * hb * 0.45 * edges;
+		} else if (wild_scene == 10) {
+			// Aurora: northern-lights curtains waving across the backdrop.
+			col += wild * wild_aurora(at, wild_t) * 0.8;
+		} else if (wild_scene == 11) {
+			// Starfall: shooting stars streaking across the sky (after the song's colours: they stay white).
+			post += wild * vec3(0.85, 0.9, 1.0) * wild_stars(at, aspect, wild_t);
+		} else if (wild_scene == 12) {
+			// Bloom: the same flower of light, spilling into the air above the bar.
+			col += wild * vec3(1.0, 0.8, 0.55) * wild_bloom(at, aspect, bar_screen, wild_t, beats_total) * 1.1;
+		} else if (wild_scene == 13) {
+			// Equalizer: bars beside the road bouncing to the bass and the melody.
+			post += wild * wild_eq(at, bass, mids, beats_total);
+		} else if (wild_scene == 14) {
+			// Neon grid: a darker stage with a magenta glow rising from the bottom and cyan at the top.
+			col *= 1.0 - wild * 0.3;
+			post += wild * (vec3(1.0, 0.3, 0.75) * exp(-pow((1.0 - at.y) / 0.22, 2.0)) * 0.3 + vec3(0.2, 0.8, 1.0) * exp(-pow(at.y / 0.2, 2.0)) * 0.15);
+		} else if (wild_scene == 15) {
+			// Fireflies: the same orbs drifting up over the backdrop.
+			col += wild * vec3(1.0, 0.95, 0.55) * wild_fireflies(at, aspect, wild_t) * 0.9;
+		} else {
+			// Shimmer, Lane chase and Comets: the stage brightens a little on the beat.
+			col *= 1.0 + wild * 0.25 * pump;
 		}
 	}
 	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the

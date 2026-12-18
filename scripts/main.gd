@@ -2020,6 +2020,26 @@ func step_entry_place(lane_value: float) -> void:
 
 # Correct mode's nudge buttons: the selected note one grid step earlier or later (landing on
 # the grid on the first press), or one lane left or right.
+# The Stage FX picker (stage_fx_picker.gd) over everything: on_pick gets the chosen scene ("" for Off).
+var stage_fx_picker: Control
+func open_stage_fx_picker(current: String, on_pick: Callable) -> void:
+	if stage_fx_picker and is_instance_valid(stage_fx_picker): return
+	var layer = CanvasLayer.new(); layer.layer = 90; add_child(layer)
+	stage_fx_picker = preload("res://scripts/stage_fx_picker.gd").new(); layer.add_child(stage_fx_picker)
+	stage_fx_picker.setup(current)
+	stage_fx_picker.picked.connect(on_pick)
+
+# Correct mode: gives the selected note (take or chart) a Stage FX scene, or "" to clear it.
+func set_arrange_wild(scene: String) -> void:
+	if not arranging or arrange_selection.is_empty(): return
+	var n: Dictionary = arrange_selection.note
+	if n.kind in recorder.locks() or SynkWildScenes.of(n) == scene: return
+	var in_document = bool(arrange_selection.get("document", false))
+	if in_document: document.checkpoint()
+	SynkWildScenes.apply(n, scene)
+	if in_document: document.dirty = true
+	refresh_arrange_controls();commit_take_history()
+
 # Correct mode: steps the selected note (take or chart) through the "go wild" scenes: none, Glow,
 # Pulse, Prism, Supernova, Storm, then none again (wild_scenes.gd).
 func toggle_arrange_wild() -> void:
@@ -3204,6 +3224,11 @@ func glow_reach(texture: Texture2D) -> Vector2:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if floating_text_input and floating_text_input.handle_input(event): return
+	# The Stage FX picker is open over the editor or recorder: nothing reaches the stage beneath it,
+	# and Escape (or Android Back) closes it.
+	if stage_fx_picker and is_instance_valid(stage_fx_picker):
+		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE: stage_fx_picker.close(false)
+		return
 	if (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device==-1: return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 		if recorder.setup:

@@ -1134,8 +1134,10 @@ func go_wild(scene: String = "prism", lane: float = -1.0) -> void:
 	var count: int = wild_lanes()[0]; var middle: int = wild_lanes()[1]
 	wild_lane = lane if lane >= 0.0 else float(middle)
 	match scene:
-		"glow", "dust", "spotlights":
+		"glow", "dust", "spotlights", "shimmer", "heartbeat", "lanechase", "comets", "bloom", "equalizer", "neongrid":
 			rail_flare()
+		"aurora", "starfall", "fireflies":
+			pass
 		"pulse":
 			rail_flare()
 			for burst in [middle, middle - 4, middle + 4]:
