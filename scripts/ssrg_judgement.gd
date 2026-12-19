@@ -22,69 +22,119 @@ var good_art: Texture2D = preload("res://assets/ssrg/imported/Text_good.png")
 var miss_art: Texture2D = preload("res://assets/ssrg/imported/Text_miss.png")
 var digit_art: Array[Texture2D] = []
 
-# SYNK mode's judgment and combo, drawn with the game's font in place of the SSRG art:
-# the grade in wide-spaced capitals, a large glowing combo count under it, and a thin
-# meter that fills toward every 50th combo.
-# Each grade: its word, its text colour and its glow colour.
-const SYNK_GRADES = {
-	"PERFECT": ["PERFECT+", Color("fff6e6"), Color("ff9a3c")],
-	"GREAT": ["PERFECT", Color("ffdca8"), Color("ff9a3c")],
-	"GOOD": ["GOOD", Color("bff0ff"), Color("3cd8ff")],
-	"MISS": ["MISS", Color("c9c2cf"), Color("ff3c5a")],
-}
-const SYNK_MILESTONE = 50
-func spaced_width(font: Font, text: String, px: int, gap: float) -> float:
-	var width = 0.0
-	for i in text.length(): width += font.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + gap
-	return width - gap
-# Wide-spaced text centred on `centre`, with a soft glow behind the letters.
-func spaced_glow(font: Font, centre: Vector2, text: String, px: int, gap: float, fill: Color, glow: Color) -> float:
-	var width = spaced_width(font, text, px, gap)
-	for layer in 2:
-		var x = centre.x - width * .5
-		for i in text.length():
-			var at = Vector2(x, centre.y + px * .36)
-			if layer == 0: draw_string_outline(font, at, text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(2, roundi(px * .28)), Color(glow, glow.a * .3))
-			else: draw_string(font, at, text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, fill)
-			x += font.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + gap
-	return width
+# SYNK mode's judgement and combo, from the flat art in assets/hud/combo (cut from
+# tools/art/combo_sheet.png by tools/slice_combo_sheet.py). It sits in the top right under
+# BEST, clear of the track: the grade word, the combo count, COMBO, and a thin bar that fills
+# toward the next milestone. A milestone sends a gold ring out from the count; a broken combo
+# leaves the old count as a red outline that drops away.
+const COMBO_ART = "res://assets/hud/combo/"
+const SYNK_WORDS = {"PERFECT": "perfect_plus", "GREAT": "perfect", "GOOD": "good", "MISS": "miss"}
+const SYNK_MILESTONES = [50, 100, 250, 500, 1000]
+const SYNK_RING_TIME = .6
+const SYNK_BREAK_TIME = 1.0
+const SYNK_BREAK_TINT = Color("d9786e")
+var synk_digits: Array[Texture2D] = []
+var synk_outline: Array[Texture2D] = []
+var synk_words: Dictionary = {}
+var synk_combo_word: Texture2D
+var synk_track: Texture2D
+var synk_fill: Texture2D
+var synk_ring: Texture2D
+var since_ring = 99.0
+var since_break = 99.0
+var broken_combo = 0
 
-# With adaptive colours SYNK mode's gold follows the song cover.
-func toned(gold: Color) -> Color:
-	return game.field.world.synk_toned("stage", gold)
+func load_synk_art() -> void:
+	for n in 10:
+		synk_digits.append(load(COMBO_ART + "digit_%d.png" % n))
+		synk_outline.append(load(COMBO_ART + "digit_outline_%d.png" % n))
+	for grade in SYNK_WORDS: synk_words[grade] = load(COMBO_ART + "word_%s.png" % SYNK_WORDS[grade])
+	synk_combo_word = load(COMBO_ART + "combo.png")
+	synk_track = load(COMBO_ART + "bar_track.png")
+	synk_fill = load(COMBO_ART + "bar_fill.png")
+	synk_ring = load(COMBO_ART + "ring.png")
+
+static func milestone_after(combo: int) -> int:
+	for m in SYNK_MILESTONES: if m > combo: return m
+	return (combo / 500 + 1) * 500
+static func milestone_before(combo: int) -> int:
+	var last = 0
+	for m in SYNK_MILESTONES: if m <= combo: last = m
+	return maxi(last, combo / 500 * 500) if combo >= 1000 else last
+static func is_milestone(combo: int) -> bool:
+	return combo > 0 and milestone_before(combo) == combo
+
+# Where the combo hangs: under BEST, right-aligned to it (ssrg_score_hud.gd records the spot).
+func synk_anchor() -> Dictionary:
+	var hud: Control = game.ssrg_score_hud
+	if hud and hud.best_unit > 0.0:
+		return {"right": get_global_transform_with_canvas().affine_inverse() * hud.best_anchor, "unit": hud.best_unit}
+	var unit = minf(size.x / 1280.0, size.y / 720.0)
+	return {"right": Vector2(size.x * .86, 47 * unit), "unit": unit}
+
+# Draws a texture by height, its right edge at x; returns the drawn rect.
+func art_right(art: Texture2D, right: float, top: float, height: float, tint: Color = Color.WHITE, scale: float = 1.0) -> Rect2:
+	var dimensions = Vector2(art.get_width() * height / art.get_height(), height) * scale
+	var rect = Rect2(Vector2(right - dimensions.x, top + height * .5 - dimensions.y * .5), dimensions)
+	draw_texture_rect(art, rect, false, tint)
+	return rect
+
+# A number from the digit art, right-aligned at x.
+func digits_right(art: Array[Texture2D], value: int, right: float, top: float, height: float, tint: Color, scale: float = 1.0) -> Rect2:
+	var text = str(value)
+	var h = height * scale
+	var gap = h * .005
+	var width = 0.0
+	for c in text: width += art[int(c)].get_width() * h / art[int(c)].get_height() + gap
+	width -= gap
+	var x = right - width
+	var y = top + height * .5 - h * .5
+	for c in text:
+		var tex: Texture2D = art[int(c)]
+		var w = tex.get_width() * h / tex.get_height()
+		draw_texture_rect(tex, Rect2(x, y, w, h), false, tint)
+		x += w + gap
+	return Rect2(right - width, y, width, h)
 
 func draw_synk() -> void:
-	var unit = minf(size.x / 1280.0, size.y / 720.0)
-	var font: Font = game.GAME_FONT
-	var centre = Vector2(size.x * .5, size.y * .34)
-	var grade = SYNK_GRADES.get(displayed_grade, null)
-	if grade != null:
-		# The word punches in, holds, then fades.
+	if synk_digits.is_empty(): load_synk_art()
+	var anchor = synk_anchor()
+	var unit: float = anchor.unit
+	var right: float = anchor.right.x
+	var top: float = anchor.right.y + 16 * unit
+	# The grade word punches in, holds, then fades.
+	var word_art: Texture2D = synk_words.get(displayed_grade, null)
+	if word_art:
 		var shown = clampf(1.0 - (since_hit - .5) / .3, 0.0, 1.0)
-		var px = roundi(30 * unit * (1.0 + .2 * pop))
-		# The two perfect grades wear the stage's gold, which follows the cover with adaptive colours.
-		var golden = displayed_grade in ["PERFECT", "GREAT"]
-		spaced_glow(font, centre, grade[0], px, 9 * unit, Color(toned(grade[1]) if golden else grade[1], shown), Color(toned(grade[2]) if golden else grade[2], shown))
-	if game.combo < 2: return
-	# The combo count.
-	var number = str(game.combo)
-	var count_px = roundi(104 * unit * (1.0 + .14 * pop))
-	var count_width = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px).x
-	var count_at = Vector2(size.x * .5 - count_width * .5, centre.y + 118 * unit)
-	var milestone = game.combo % SYNK_MILESTONE == 0
-	var glow_color: Color = toned(Color("ff9a3c") if not milestone else Color("ffe2b0"))
-	draw_string_outline(font, count_at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px, maxi(4, roundi(26 * unit)), Color(glow_color, .10 + .12 * pop))
-	draw_string_outline(font, count_at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px, maxi(2, roundi(10 * unit)), Color(glow_color, .22 + .2 * pop))
-	draw_string(font, count_at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px, Color(1, .98, .94))
-	# COMBO, and the meter toward the next milestone.
-	var label_at = Vector2(size.x * .5, centre.y + 142 * unit)
-	spaced_glow(font, label_at, "COMBO", maxi(10, roundi(14 * unit)), 8 * unit, toned(Color("ffb46a")), Color(0, 0, 0, 0))
-	var half = 86 * unit
-	var meter_y = label_at.y + 20 * unit
-	var filled = 1.0 if milestone else float(game.combo % SYNK_MILESTONE) / SYNK_MILESTONE
-	draw_line(Vector2(size.x * .5 - half, meter_y), Vector2(size.x * .5 + half, meter_y), Color(1, 1, 1, .14), maxf(1.0, 2.0 * unit), true)
-	var meter_color = toned(Color("fff6e6") if milestone else Color("ff9a3c"))
-	draw_line(Vector2(size.x * .5 - half * filled, meter_y), Vector2(size.x * .5 + half * filled, meter_y), meter_color, maxf(1.0, 2.4 * unit), true)
+		art_right(word_art, right, top, 19 * unit, Color(1, 1, 1, shown), 1.0 + .12 * pop)
+	var digits_top = top + 30 * unit
+	var digits_height = 58 * unit
+	if game.combo >= 2:
+		var milestone = is_milestone(game.combo)
+		# A milestone flashes the count gold while its ring spreads.
+		var flash = clampf(1.0 - since_ring / SYNK_RING_TIME, 0.0, 1.0)
+		var tint = Color.WHITE.lerp(Color("e8c77a"), flash * .8)
+		var rect = digits_right(synk_digits, game.combo, right, digits_top, digits_height, tint, 1.0 + .06 * pop)
+		if flash > 0.0:
+			var reach = lerpf(.8, 2.2, ease(1.0 - flash, .4)) * digits_height
+			var ring_rect = Rect2(rect.get_center() - Vector2.ONE * reach * .5, Vector2.ONE * reach)
+			draw_texture_rect(synk_ring, ring_rect, false, Color(1, 1, 1, flash))
+		# COMBO, then the bar toward the next milestone.
+		var label_top = digits_top + digits_height + 4 * unit
+		art_right(synk_combo_word, right, label_top, 10 * unit, Color(1, 1, 1, .9))
+		var bar_width = 132 * unit
+		var bar_height = 5 * unit
+		var bar_top = label_top + 18 * unit
+		var bar = Rect2(right - bar_width, bar_top, bar_width, bar_height)
+		draw_texture_rect(synk_track, bar, false)
+		var low = milestone_before(game.combo); var high = milestone_after(game.combo)
+		var filled = 1.0 if milestone else clampf(float(game.combo - low) / float(high - low), 0.0, 1.0)
+		if filled > 0.0:
+			draw_texture_rect_region(synk_fill, Rect2(bar.position, Vector2(bar_width * filled, bar_height)), Rect2(0, 0, synk_fill.get_width() * filled, synk_fill.get_height()))
+	elif since_break < SYNK_BREAK_TIME and broken_combo > 0:
+		# The broken count, as a red outline that drops and fades.
+		var t = since_break / SYNK_BREAK_TIME
+		digits_right(synk_outline, broken_combo, right, digits_top + 14 * unit * ease(t, 2.0), digits_height, Color(SYNK_BREAK_TINT, 1.0 - t))
 
 func _draw() -> void:
 	if not visible: return
@@ -194,6 +244,7 @@ func draw_source_combo(target:CanvasItem,back:bool) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	word = make_label(.36, .44, 44)
 	count = make_label(.44, .6, 72)
@@ -237,9 +288,12 @@ func _process(delta: float) -> void:
 		seen_judged = game.judged
 		seen_combo = game.combo
 		since_hit = 99.0
+		since_ring = 99.0; since_break = 99.0; broken_combo = 0
 		displayed_grade = ""
 		return
 	if game.judged != seen_judged or game.combo != seen_combo:
+		if game.combo < seen_combo and seen_combo >= 10: broken_combo = seen_combo; since_break = 0.0
+		if game.combo > seen_combo and is_milestone(game.combo): since_ring = 0.0
 		seen_combo = game.combo
 		seen_judged = game.judged; pop = 1.0; since_hit = 0.0
 		var grade = str(game.judgement)
@@ -251,6 +305,7 @@ func _process(delta: float) -> void:
 		count.add_theme_color_override("font_color", Color.WHITE.lerp(color, .25))
 	if game.mode == "play":
 		pop = maxf(0.0, pop - delta / POP_TIME); since_hit += delta
+		since_ring += delta; since_break += delta
 	count.text = str(game.combo) if game.combo > 0 else ""
 	count.visible = false
 	word.visible = grade_art(displayed_grade)==null

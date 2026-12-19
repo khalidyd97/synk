@@ -65,7 +65,7 @@ func _draw() -> void:
 func draw_horizontal() -> void:
     draw_rect(Rect2(Vector2.ZERO,size),Color(1,1,1,.07))
     var font=preload("res://scripts/arcade_style.gd").HEAD
-    draw_string(font,Vector2(5,size.y*.5+4),"ALL",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("d9d4ca"))
+    if not recorder_mode: draw_string(font,Vector2(5,size.y*.5+4),"ALL",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("d9d4ca"))
     var left=34.0;var span=maxf(1.0,size.x-42.0);var duration=maxf(.001,game.length())
     var peak=1
     for count in bins:peak=maxi(peak,count)

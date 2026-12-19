@@ -186,6 +186,8 @@ func spaced(font:Font,at:Vector2,text:String,px:int,gap:float,tint:Color) -> flo
 # SYNK mode's score: a small spaced label, a clean number with a soft amber glow, and a
 # thin amber rule under it that fades out to the left, and the best score in the top right.
 const SYNK_SCORE_AMBER=Color("ff9a3c")
+var best_anchor:=Vector2.ZERO   # BEST's right end and baseline, in canvas coordinates
+var best_unit:=0.0
 func draw_synk_score(presentation:Node,active:bool,origin:Vector2,unit:float,alpha:float) -> void:
 	var font:Font=game.GAME_FONT
 	var left=origin.x+85*unit
@@ -212,6 +214,8 @@ func draw_synk_score(presentation:Node,active:bool,origin:Vector2,unit:float,alp
 	var label_px=maxi(10,roundi(13*unit))
 	var label_width=font.get_string_size("BEST",HORIZONTAL_ALIGNMENT_LEFT,-1,label_px).x+3*5*unit
 	spaced(font,Vector2(edge-best_width-label_width-14*unit,46*unit),"BEST",label_px,5*unit,Color(toned(SYNK_SCORE_AMBER),.9*alpha))
+	# SYNK mode's combo (ssrg_judgement.gd) hangs under BEST, right-aligned to it.
+	best_anchor=get_global_transform_with_canvas()*Vector2(edge,47*unit); best_unit=unit
 
 func words(value:String,at:Vector2,font_size:int,tint:Color) -> void:
 	draw_string(ThemeDB.fallback_font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)

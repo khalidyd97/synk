@@ -821,7 +821,7 @@ func _ready() -> void:
 	add_child(ssrg_presentation)
 	ssrg_screens=preload("res://scripts/ssrg_screens.gd").new(); ssrg_screens.game=self
 	ui.add_child(ssrg_screens)
-	var ssrg_score=preload("res://scripts/ssrg_score_hud.gd").new(); ssrg_score.game=self
+	var ssrg_score=preload("res://scripts/ssrg_score_hud.gd").new(); ssrg_score.game=self; ssrg_score_hud=ssrg_score
 	safe_parent("SafeSSRGScoreHud").add_child(ssrg_score)
 	ui.move_child(ssrg_screens,-1)
 	app_login=preload("res://scripts/app_login.gd").new(); app_login.game=self; add_child(app_login)
@@ -1138,8 +1138,9 @@ func build_ui() -> void:
 	record_help.add_theme_color_override("font_color", Color("e6e1d7"))
 	record_help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .85)); record_help.add_theme_constant_override("shadow_outline_size", 6)
 
-	# Two columns of large buttons: every recording aid is a full-size touch target.
-	record_sidebar = recorder_plate(Rect2(0.5, 0.135, 0.375, 0.695))
+	# Recording aids, in four labelled rows of three: playback, what shows on the track,
+	# placement, and the song's marks with the take's setup. Every aid is a full-size touch target.
+	record_sidebar = recorder_plate(Rect2(0.315, 0.135, 0.56, 0.585))
 	aids_drawer = Control.new();rect(aids_drawer, record_tools, 0, 0, 1, 1);aids_drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A tap anywhere outside the panel closes it. In Correct mode the button that opened it is
 	# hidden while it is up, so without this (and Close) there was no way back.
@@ -1149,40 +1150,49 @@ func build_ui() -> void:
 			aids_outside.accept_event();toggle_record_aids())
 	record_sidebar.reparent(aids_drawer)
 	record_sidebar.mouse_filter = Control.MOUSE_FILTER_STOP
-	label(aids_drawer, "Recording aids", 0.515, 0.145, 0.78, 0.18, 16).add_theme_color_override("font_color", Color("bcb7ad"))
+	label(aids_drawer, "Recording aids", 0.33, 0.145, 0.78, 0.18, 16).add_theme_color_override("font_color", Color("bcb7ad"))
 	var aids_close = button(aids_drawer, "CLOSE", 0.79, 0.141, 0.868, 0.184, toggle_record_aids, "tool")
 	aids_close.caption_size = 15;aids_close.tooltip_text = "Close the recording aids"
-	var row = func(i: int) -> Array: return [0.51 + (i % 2) * 0.18, 0.19 + (i / 2) * 0.105, 0.685 + (i % 2) * 0.18, 0.288 + (i / 2) * 0.105]
-	var r = row.call(0);note_lines_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_note_lines);update_note_lines_button()
-
-	r = row.call(1);record_mark_buttons["verse2"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("verse2", song_time))
-	r = row.call(2);record_mark_buttons["bridge"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("bridge", song_time))
-	r = row.call(3);dots_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_dots_mode)
-	ghost_button = button(aids_drawer, "GHOST ON" if ghost_recording else "GHOST OFF", r[0], r[1], r[2], r[3], toggle_ghost_recording)
-	ghost_button.tooltip_text = "Show faded existing chart notes approaching the judgment line while recording a new layer."
-	r = row.call(4);button(aids_drawer, "TAKE SETUP", r[0], r[1], r[2], r[3], recorder.show_setup)
+	var group_top = func(g: int) -> float: return 0.195 + g * 0.128
+	for g in 4:
+		var heading = label(aids_drawer, ["Playback", "On the track", "Placement", "Song and take"][g], 0.333, group_top.call(g), 0.86, group_top.call(g) + 0.034, 14)
+		heading.add_theme_color_override("font_color", Color("9a968d"))
+	var cell = func(g: int, i: int) -> Array:
+		var top = group_top.call(g) + 0.038
+		return [0.33 + i * 0.18, top, 0.50 + i * 0.18, top + 0.08]
 	# Both speeds are steppers: minus and plus either side of the value (tapping the value still cycles).
-	var stepper = func(cell: Array, down: Callable, up: Callable) -> Array:
-		var minus = button(aids_drawer, "−", cell[0], cell[1], cell[0] + 0.045, cell[3], down)
-		var plus = button(aids_drawer, "+", cell[2] - 0.045, cell[1], cell[2], cell[3], up)
+	var stepper = func(c: Array, down: Callable, up: Callable) -> Array:
+		var minus = button(aids_drawer, "−", c[0], c[1], c[0] + 0.04, c[3], down)
+		var plus = button(aids_drawer, "+", c[2] - 0.04, c[1], c[2], c[3], up)
 		minus.caption_size = 26; plus.caption_size = 26
 		return [minus, plus]
-	r = row.call(5);recorder_note_speed_button = button(aids_drawer, "NOTES  %.1f×" % recorder_note_speed, r[0] + 0.05, r[1], r[2] - 0.05, r[3], cycle_recorder_note_speed)
+	# Playback: how fast the music and the notes go, and the vocals.
+	var r = cell.call(0, 0);record_speed_button = button(aids_drawer, "MUSIC  " + str(record_speed) + "×", r[0] + 0.043, r[1], r[2] - 0.043, r[3], cycle_record_speed)
+	record_speed_steps = stepper.call(r, func(): step_record_speed(-1), func(): step_record_speed(1))
+	record_speed_button.tooltip_text = "Recording playback speed: 1×, 0.75×, 0.5×, 0.25×, 1.25×, 1.5×"
+	r = cell.call(0, 1);recorder_note_speed_button = button(aids_drawer, "NOTES  %.1f×" % recorder_note_speed, r[0] + 0.043, r[1], r[2] - 0.043, r[3], cycle_recorder_note_speed)
 	note_speed_steps = stepper.call(r, func(): step_recorder_note_speed(-1), func(): step_recorder_note_speed(1))
 	recorder_note_speed_button.tooltip_text = "Note travel speed only. Music playback speed stays unchanged."
-	r = row.call(6);record_speed_button = button(aids_drawer, str(record_speed) + "× SPEED", r[0] + 0.05, r[1], r[2] - 0.05, r[3], cycle_record_speed)
-	record_speed_steps = stepper.call(r, func(): step_record_speed(-1), func(): step_record_speed(1))
 	refresh_speed_steppers()
-	record_speed_button.tooltip_text = "Recording playback speed: 1×, 0.75×, 0.5×, 0.25×, 1.25×, 1.5×"
-	r = row.call(7);mr.register_button(button(aids_drawer, "Vocals: on", r[0], r[1], r[2], r[3], mr.toggle))
-	r = row.call(8);record_aids_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_record_aids_display)
+	r = cell.call(0, 2);mr.register_button(button(aids_drawer, "Vocals: on", r[0], r[1], r[2], r[3], mr.toggle))
+	# On the track: lines, the beat grid and waveform, and connector dots (Correct) or ghosts (Record).
+	r = cell.call(1, 0);note_lines_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_note_lines);update_note_lines_button()
+	r = cell.call(1, 1);record_aids_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_record_aids_display)
 	update_record_aids_button()
-	r = row.call(9);space_chords_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_space_close_chords)
-	space_chords_button.tooltip_text = "Notes played together keep at least one empty lane between them: lanes 2 and 3 become 2 and 4."
-	update_space_chords_button()
-	r = row.call(10);snap_to_notes_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_snap_to_notes)
+	r = cell.call(1, 2);dots_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_dots_mode)
+	ghost_button = button(aids_drawer, "GHOST ON" if ghost_recording else "GHOST OFF", r[0], r[1], r[2], r[3], toggle_ghost_recording)
+	ghost_button.tooltip_text = "Show faded existing chart notes approaching the judgment line while recording a new layer."
+	# Placement: where moved and recorded notes land.
+	r = cell.call(2, 0);snap_to_notes_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_snap_to_notes)
 	snap_to_notes_button.tooltip_text = "On: a note you move near another note's row lands on it. Off: it stays exactly where you drop it."
 	update_snap_to_notes_button()
+	r = cell.call(2, 1);space_chords_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_space_close_chords)
+	space_chords_button.tooltip_text = "Notes played together keep at least one empty lane between them: lanes 2 and 3 become 2 and 4."
+	update_space_chords_button()
+	# Song and take: mark the song's parts at the playhead, and the next take's setup.
+	r = cell.call(3, 0);record_mark_buttons["verse2"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("verse2", song_time))
+	r = cell.call(3, 1);record_mark_buttons["bridge"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("bridge", song_time))
+	r = cell.call(3, 2);button(aids_drawer, "TAKE SETUP", r[0], r[1], r[2], r[3], recorder.show_setup)
 	aids_drawer.visible = false
 
 var aids_drawer: Control
@@ -1287,6 +1297,7 @@ var record_right_plate: Panel
 var record_left_plate: Panel
 var resume_record_button: Button
 var correct_bar: Control
+var ssrg_score_hud: Control   # SYNK mode's combo lines up under its BEST
 var recorder_angle_caption: Label
 # While a take is running (not correcting, aids closed) the recorder shows only what you need
 # to play: note types, Correct, Stop & review, status and the lanes. Setup-only controls
@@ -1306,8 +1317,8 @@ func update_recorder_focus() -> void:
 	for node in [record_left_plate, record_right_plate, aids_toggle, arrange_button, take_undo_button, take_redo_button, resume_record_button]:
 		if node.visible: node.visible = false
 	if record_types_caption:
-		record_types_caption.visible = true
-		record_types_caption.text = "Note type" if correcting else "Listen for"
+		record_types_caption.visible = not aids_drawer.visible
+		record_types_caption.text = "Change to" if correcting else "Listen for"
 	for node in correct_zoom_controls: node.visible = correcting
 	text_slides_button.visible = false; text_slides_field.visible = true
 	# Guidance until the first note lands; after that the lanes speak for themselves.
@@ -2546,7 +2557,7 @@ func cycle_record_speed() -> void:
 	apply_record_speed()
 func apply_record_speed() -> void:
 	if mode=="record" or (mode=="paused" and paused_mode=="record"): audio.pitch_scale=record_speed
-	record_speed_button.caption_text=str(record_speed)+"× SPEED"
+	record_speed_button.caption_text="MUSIC  "+str(record_speed)+"×"
 	record_speed_button.text=record_speed_button.caption_text
 	record_speed_button.caption.text=record_speed_button.caption_text
 	prefs.set_value("editor","record_speed",record_speed); prefs.save("user://preferences.cfg")

@@ -1,12 +1,13 @@
 extends Control
 # The recorder's buttons, in two columns beside the highway so nothing covers the track.
-# Record and Correct mode share one layout, so switching never moves a button:
-#   left, always:   All (record) / Delete (correct) · Tap Hold Slide Flick
-#                   (record: what to listen for; correct: the selected note's type)
-#   right, always:  Correct / Record · Undo Redo · Aids
-# Correct mode adds its tools under those: Earlier/Later and lane nudges for a note, or Type
-# text, Step entry, Copy and Stagger with nothing selected; Move Bend Connector More for a hold
-# or slide; the overlaps button when notes overlap.
+# Both columns stack up from the bottom of the screen, so the buttons used most sit lowest,
+# where thumbs rest, and never move when the column above them grows or shrinks:
+#   left:   note types (record: what to listen for; correct: change the selected note to)
+#           then Undo Redo, then Correct / Record at the very bottom.
+#   right:  correct mode's tools. A selected note: its shape tools, Stage FX, then the lane
+#           and timing nudges and Delete at the bottom. Nothing selected: saved sections,
+#           Copy and Stagger, then Type text and Step entry at the bottom.
+#   top:    Aids, beside Zoom and Snap (main.gd) on one plate.
 # Every button calls the recorder's existing actions; this file only decides what shows.
 
 const ACTION = preload("res://scripts/recorder_action.gd")
@@ -17,24 +18,26 @@ var buttons: Dictionary = {}
 var layout_key = ""
 const KINDS = ["tap", "hold", "slide", "flick"]
 const MODES = {"move": "Move", "shape": "Bend", "draw": "Draw", "points": "Connector"}
-# Column placement (fractions of the screen): the room left of and right of the highway,
-# below the top controls, where the track is still narrow.
-const COLUMN_TOP = .15
+# Column placement (fractions of the screen): the room left of and right of the highway.
+# Columns end at COLUMN_BOTTOM and grow upwards.
+const COLUMN_BOTTOM = .975
 const ROW = .072
 const LEFT_X = [.012, .115]
 const RIGHT_X = [.885, .988]
 const GROUP_GAP = .012
 # Which column a button lives in, top to bottom; "|" marks a gap between groups.
-# Two keys in one entry share a row.
-const LEFT_ORDER = ["all", "delete", "tap", "hold", "slide", "flick", "|", ["section", "paste_section"], "|", ["earlier", "later"], ["lane_left", "lane_right"], "wild", ["text", "step"], ["copy", "stagger"], "paste", ["back", "rest"], "start", "end", "up", "down", "zigzag", "alternate", "|", "cancel"]
-# The right column holds only what the selection can use (its edit modes and tools) and the
-# overlaps chip; it is hidden when there is none.
-const RIGHT_ORDER = ["move", "shape", "draw", "points", "more", "letter", "|", "overlaps"]
-# Record / Correct, Undo, Redo and Aids always sit in the top bar, between Snap and the status,
-# in the same places in Record and Correct mode (x ranges, as shares of the screen).
-const TOP_ORDER = ["mode", "undo", "redo", "aids"]
-const TOP_X = [[.462, .527], [.531, .581], [.585, .635], [.639, .689]]
+# Two keys in one entry share a row. The most used rows come last, so they sit lowest.
+const LEFT_ORDER = ["all", "tap", "hold", "slide", "flick", "|", ["undo", "redo"], "mode"]
+const RIGHT_ORDER = ["overlaps", "|", ["section", "paste_section"], "|",
+	["move", "shape"], ["draw", "points"], ["letter", "more"], "|",
+	["copy", "stagger"], "paste", "up", "down", "zigzag", "alternate", "|",
+	"wild", "|", "text", "step", ["back", "rest"],
+	["lane_left", "lane_right"], ["earlier", "later"], "start", "end", "delete", "cancel"]
+# Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
+const TOP_ORDER = ["aids"]
+const TOP_X = [[.462, .54]]
 const TOP_Y = [.03, .1]
+const TOP_LEFT_CORRECT = .114
 var right_plate: Panel
 var top_plate: Panel
 var sections: Control   # named sections: save one from a first and last note, paste it at a note
@@ -52,6 +55,7 @@ func _ready() -> void:
 	top_plate.add_theme_stylebox_override("panel", style)
 	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game; add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
+	buttons.mode.variant = "surface"
 	add("all", "All", game.select_all_record_types)
 	add("undo", "Undo", game.undo_record_note)
 	add("redo", "Redo", game.redo_record_note)
@@ -66,11 +70,12 @@ func _ready() -> void:
 	add("overlaps", "", func(): game.overlap_tools.toggle_open())
 	add("aids", "Aids", game.toggle_record_aids)
 	add("delete", "Delete", game.delete_arrange_note)
+	buttons.delete.variant = "danger"
 	add("earlier", "Earlier", func(): game.nudge_arrange_note(-1, 0))
 	add("later", "Later", func(): game.nudge_arrange_note(1, 0))
 	add("lane_left", "◂ Lane", func(): game.nudge_arrange_note(0, -1))
 	add("lane_right", "Lane ▸", func(): game.nudge_arrange_note(0, 1))
-	for key in ["earlier", "later", "lane_left", "lane_right"]: buttons[key].caption_size = 14
+	for key in ["earlier", "later", "lane_left", "lane_right", "undo", "redo"]: buttons[key].caption_size = 15
 	# Stage FX: any note can be marked to set off a light show when it is hit (as in the editor).
 	add("wild", "Stage FX", func():
 		var note = selected_note()
@@ -78,7 +83,7 @@ func _ready() -> void:
 	buttons.wild.tooltip_text = "Stage FX: pick the light show this note sets off when it is hit"
 	buttons.earlier.tooltip_text = "Move the note one grid step earlier"
 	buttons.later.tooltip_text = "Move the note one grid step later"
-	add("copy", "Copy part", begin_copy)
+	add("copy", "Copy", begin_copy)
 	add("start", "Start here", mark_start)
 	add("end", "End here", mark_end)
 	add("paste", "Paste here", paste_here)
@@ -92,7 +97,7 @@ func _ready() -> void:
 	buttons.back.tooltip_text = "Go back one grid step"
 	buttons.rest.tooltip_text = "Skip one grid step without a note"
 	# Stagger: keep the timing of a marked part and lay its notes out as a pattern.
-	add("stagger", "Stagger part", begin_stagger)
+	add("stagger", "Stagger", begin_stagger)
 	add("up", "Stairs up", func(): apply_pattern("up"))
 	add("down", "Stairs down", func(): apply_pattern("down"))
 	add("zigzag", "Zigzag", func(): apply_pattern("zigzag"))
@@ -107,10 +112,11 @@ func _ready() -> void:
 	buttons.more.tooltip_text = "Snap, curves, endpoints and one-tap shapes"
 	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
 	buttons.all.tooltip_text = "Listen for every note type"
-	for key in ["text", "step", "copy", "stagger"]: buttons[key].caption_size = 14
+	for key in ["copy", "stagger"]: buttons[key].caption_size = 15
+	for key in ["text", "step"]: buttons[key].caption_size = 15
 	add("section", "+ Section", func(): sections.begin())
 	add("paste_section", "Sections", func(): sections.open_list())
-	for key in ["section", "paste_section"]: buttons[key].caption_size = 14
+	for key in ["section", "paste_section"]: buttons[key].caption_size = 15
 	buttons.section.tooltip_text = "Tap the first note, then the last note, and name the part to keep it"
 	buttons.paste_section.tooltip_text = "Paste a saved section so its first note lands on the selected note"
 
@@ -129,7 +135,8 @@ func selected_note() -> Dictionary: return game.arrange_selection.get("note", {}
 # Which buttons show, in order; "|" marks a gap between groups.
 func wanted() -> Array:
 	# The fixed part: the same buttons in the same places in Record and Correct mode.
-	var keys: Array = ["mode", "undo", "redo", "aids", "delete" if game.arranging else "all"]
+	var keys: Array = ["mode", "undo", "redo", "aids"]
+	if not game.arranging: keys.append("all")
 	keys.append_array(KINDS)
 	if not game.arranging: return keys
 	var note = selected_note()
@@ -150,7 +157,7 @@ func wanted() -> Array:
 		if not clipboard.is_empty(): keys.append("paste")
 		if game.step_entry: keys.append_array(["back", "rest"])
 		return keys
-	keys.append_array(["earlier", "later", "lane_left", "lane_right", "wild"])
+	keys.append_array(["delete", "earlier", "later", "lane_left", "lane_right", "wild"])
 	if note.kind in ["hold", "slide"]:
 		if game.uses_skd_recorder_surface():
 			# SKD authors an ordered chain of discrete channel nodes. Freehand curves and
@@ -166,15 +173,23 @@ func _process(_delta: float) -> void:
 	if game.arranging: sections.watch_taps()
 	if not visible: return
 	var keys = wanted()
-	var key = ",".join(keys)
+	var key = ",".join(keys) + ("|c" if game.arranging else "")
 	if key != layout_key: layout_key = key; arrange(keys)
 	refresh()
 
 func arrange(keys: Array) -> void:
+	# Zoom and Snap (main.gd) sit on the top plate, so they must draw after it.
+	for node in game.correct_zoom_controls:
+		if node.get_parent() != self: node.reparent(self, false)
 	for b in buttons.values(): b.visible = false
-	column(keys, LEFT_ORDER, LEFT_X, plate)
+	var left_top = column(keys, LEFT_ORDER, LEFT_X, plate)
 	column(keys, RIGHT_ORDER, RIGHT_X, right_plate)
-	top_plate.anchor_left = TOP_X[0][0] - .006; top_plate.anchor_right = TOP_X[-1][1] + .006
+	# The column's caption ("Listen for" / "Change to") rides just above it.
+	var caption: Control = game.record_types_caption
+	if caption:
+		caption.anchor_top = left_top - .034; caption.anchor_bottom = left_top - .004
+		caption.offset_top = 0; caption.offset_bottom = 0
+	top_plate.anchor_left = (TOP_LEFT_CORRECT if game.arranging else TOP_X[0][0] - .006); top_plate.anchor_right = TOP_X[-1][1] + .006
 	top_plate.anchor_top = TOP_Y[0] - .006; top_plate.anchor_bottom = TOP_Y[1] + .006
 	top_plate.offset_left = 0; top_plate.offset_right = 0; top_plate.offset_top = 0; top_plate.offset_bottom = 0
 	for i in TOP_ORDER.size():
@@ -184,25 +199,38 @@ func arrange(keys: Array) -> void:
 		b.anchor_left = TOP_X[i][0]; b.anchor_right = TOP_X[i][1]; b.anchor_top = TOP_Y[0]; b.anchor_bottom = TOP_Y[1]
 		b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
 
-# Stacks the wanted buttons of one column and fits its plate around them.
-func column(keys: Array, order: Array, x: Array, panel: Panel) -> void:
-	var y = COLUMN_TOP + .008
-	var any = false; var gap = false
+# Stacks the wanted buttons of one column upwards from COLUMN_BOTTOM and fits its plate around
+# them. Returns the plate's top.
+func column(keys: Array, order: Array, x: Array, panel: Panel) -> float:
+	var rows: Array = []  # [keys in the row, gap above it, a pair left with one key]
+	var gap = false
 	for entry in order:
-		if entry is String and entry == "|": gap = any; continue
+		if entry is String and entry == "|": gap = not rows.is_empty(); continue
 		var row: Array = (entry if entry is Array else [entry]).filter(func(k): return k in keys)
 		if row.is_empty(): continue
-		if gap: y += GROUP_GAP; gap = false
+		var half = entry is Array and row.size() == 1
+		# Two pairs that each lost a key share one row (SKD's Connector and More).
+		if half and not gap and not rows.is_empty() and rows[-1][2]:
+			rows[-1][0].append(row[0]); rows[-1][2] = false; continue
+		rows.append([row, gap, half]); gap = false
+	var height = .008 + .004
+	for r in rows: height += ROW + (GROUP_GAP if r[1] else 0.0)
+	var top = COLUMN_BOTTOM - height
+	var y = top + .008
+	for r in rows:
+		var row: Array = r[0]
+		if r[1]: y += GROUP_GAP
 		var width = (x[1] - x[0] - .012) / row.size()
 		for i in row.size():
-			var b: Control = buttons[row[i]]; b.visible = true; any = true
+			var b: Control = buttons[row[i]]; b.visible = true
 			b.anchor_left = x[0] + .006 + width * i + (.002 if i > 0 else 0.0); b.anchor_right = x[0] + .006 + width * (i + 1) - (.002 if i < row.size() - 1 else 0.0)
 			b.anchor_top = y; b.anchor_bottom = y + ROW - .012
 			b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
 		y += ROW
-	panel.visible = any
-	panel.anchor_left = x[0]; panel.anchor_right = x[1]; panel.anchor_top = COLUMN_TOP; panel.anchor_bottom = y - .004
+	panel.visible = not rows.is_empty()
+	panel.anchor_left = x[0]; panel.anchor_right = x[1]; panel.anchor_top = top; panel.anchor_bottom = COLUMN_BOTTOM
 	panel.offset_left = 0; panel.offset_right = 0; panel.offset_top = 0; panel.offset_bottom = 0
+	return top
 
 # --- Copy a part and paste it somewhere else --------------------------------------------
 # Correct mode's line is "here": scroll so the start of the part is on the line and mark it,

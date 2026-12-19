@@ -36,6 +36,15 @@ func run():
 	shots.append(await shot(game,1))
 	game.arrange_selection={"note":hold,"document":false,"index":1}; game.refresh_arrange_controls()
 	shots.append(await shot(game,2))
+	# Extra states (not in the sheet): nothing selected with step entry on and a copied part, then the aids.
+	game.arrange_selection={}; game.correct_bar.clipboard=[SynkChart.note(0.0,3)]
+	if not game.step_entry: game.toggle_step_entry()
+	game.refresh_arrange_controls()
+	await shot(game,3)
+	if game.step_entry: game.toggle_step_entry()
+	game.toggle_record_aids()
+	await shot(game,4)
+	game.toggle_record_aids()
 	var w=shots[0].get_width()/2; var h=shots[0].get_height()/2
 	var sheet=Image.create(w,h*3,false,Image.FORMAT_RGB8)
 	for i in 3:
