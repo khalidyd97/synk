@@ -69,6 +69,26 @@ func run():
 	game.document.notes=[SynkChart.note(5.0,6)]; game.document.selected=0; game.refresh_editor()
 	game.studio.wild_button.pressed.emit()
 	check(game.stage_fx_picker!=null and is_instance_valid(game.stage_fx_picker) and game.stage_fx_picker.cards.size()==SynkWildScenes.ORDER.size()+1,"STAGE FX opens the picker with Off and every scene")
+	# Every scene sits in exactly one intensity section.
+	var grouped: Array = []
+	for group in SynkWildScenes.GROUPS: grouped.append_array(group[1])
+	var each_once = grouped.size()==SynkWildScenes.ORDER.size()
+	for scene in SynkWildScenes.ORDER: each_once = each_once and grouped.count(scene)==1
+	check(each_once,"Every scene is in one intensity section")
+	# Dragging over the cards scrolls the list and picks nothing (the app's opening splash, still up
+	# this early in a test, is put away first: it would own the input).
+	for m in root.get_tree().get_nodes_in_group("synk_input_modals"):
+		if m.get_script() and str(m.get_script().resource_path).ends_with("app_intro.gd"): m.visible=false
+	for i in 3: await process_frame
+	var list: ScrollContainer = game.stage_fx_picker.scroll
+	var from = list.get_global_rect().get_center()
+	var press=InputEventScreenTouch.new(); press.index=0; press.position=from; press.pressed=true; root.push_input(press,true); await process_frame
+	for k in 8:
+		var move=InputEventScreenDrag.new(); move.index=0; move.position=from-Vector2(0,30*(k+1)); move.relative=Vector2(0,-30); root.push_input(move,true); await process_frame
+	var lift=InputEventScreenTouch.new(); lift.index=0; lift.position=from-Vector2(0,240); lift.pressed=false; root.push_input(lift,true)
+	for i in 3: await process_frame
+	check(is_instance_valid(game.stage_fx_picker) and list.scroll_vertical>100,"Dragging over the cards scrolls the picker")
+	check(not game.document.notes[0].has("wild"),"And picks nothing")
 	game.stage_fx_picker.choose("bloom")
 	await process_frame
 	check(SynkWildScenes.of(game.document.notes[0])=="bloom","Picking a card marks the note with it")

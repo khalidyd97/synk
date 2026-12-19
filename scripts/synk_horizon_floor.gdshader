@@ -73,7 +73,8 @@ vec3 wild_hue(float h) {
 }
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
-// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze.
+// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze, 21 Breeze,
+// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
@@ -284,6 +285,87 @@ float wild_fireflies(vec2 uv, float aspect_ratio, float t) {
 		total += (exp(-d2 / 0.012) * 0.45 + exp(-d2 / 0.0012)) * glow;
 	}
 	return total;
+}
+// Breeze: soft bands of light drifting sideways, slightly wavy.
+float wild_breeze(vec2 uv, float aspect_ratio, float t) {
+	float u = uv.x * aspect_ratio * 1.1 - t * 0.22 + 0.12 * sin(uv.y * 5.0 + t * 0.6);
+	return pow(0.5 + 0.5 * sin(u * 6.2832), 8.0) * (0.65 + 0.35 * sin(uv.y * 3.0 - t * 0.4));
+}
+// Candlelight: a soft, uneven flicker (0..1).
+float wild_flicker(float t) {
+	return 0.55 * wild_vnoise(vec2(t * 5.0, 1.7)) + 0.30 * wild_vnoise(vec2(t * 11.0, 4.3)) + 0.15 * wild_vnoise(vec2(t * 23.0, 8.1));
+}
+// Sparkle: tiny four-pointed glints, each twinkling on its own clock (most cells have none).
+float wild_sparkle(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (7.0 + fl * 5.0) + fl * 13.7;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 17.0 + fl * 3.0);
+		if (h < 0.62) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 3.0), wild_cell_hash(cell + 9.0)) - 0.5) * 0.5;
+		float twinkle = pow(max(0.0, sin(t * (1.6 + 2.2 * h) + h * 40.0)), 6.0);
+		float core = exp(-dot(d, d) * 700.0);
+		float arms = exp(-abs(d.x) * 70.0 - abs(d.y) * 10.0) + exp(-abs(d.y) * 70.0 - abs(d.x) * 10.0);
+		total += (core * 1.6 + arms * 0.7) * twinkle;
+	}
+	return total;
+}
+// Halo: a soft ring of light round a point (the judgment bar), opening out and then breathing.
+float wild_halo(vec2 uv, float aspect_ratio, vec2 centre, float t) {
+	float r = length((uv - centre) * vec2(aspect_ratio, 2.4));
+	float radius = mix(0.12, 0.42, 1.0 - exp(-t * 2.2)) + 0.03 * sin(t * 2.4);
+	return exp(-pow((r - radius) / 0.025, 2.0)) * 0.55 + exp(-pow((r - radius) / 0.11, 2.0)) * 0.16;
+}
+// Petals: soft oval petals tumbling down and drifting sideways.
+float wild_petals(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (3.2 + fl * 2.2);
+		p.y -= t * (0.55 + 0.25 * fl);
+		p.x += sin(p.y * 0.9 + t * 0.6 + fl * 2.0) * 0.35;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 21.0 + fl * 7.0);
+		if (h < 0.62) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 4.0), wild_cell_hash(cell + 8.0)) - 0.5) * 0.3;
+		float a = t * (0.6 + h) + h * 20.0;
+		d = vec2(cos(a) * d.x - sin(a) * d.y, sin(a) * d.x + cos(a) * d.y);
+		float e = length(d / vec2(0.16, 0.075));
+		total += (smoothstep(1.0, 0.55, e) + exp(-e * e * 0.35) * 0.12) * (0.6 + 0.4 * h);
+	}
+	return total;
+}
+// Bubbles: thin rings of light rising and swaying, a bright fleck on each.
+float wild_bubbles(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (4.5 + fl * 3.0);
+		p.y += t * (0.55 + 0.3 * fl);
+		p.x += sin(p.y * 1.3 + t * 0.9 + fl) * 0.12;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 31.0 + fl * 5.0);
+		if (h < 0.68) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 6.0), wild_cell_hash(cell + 12.0)) - 0.5) * 0.3;
+		float radius = 0.07 + 0.08 * h;
+		float r = length(d);
+		float ring = exp(-pow((r - radius) / 0.012, 2.0)) + smoothstep(radius, 0.0, r) * 0.10;
+		float fleck = exp(-dot(d + radius * 0.45, d + radius * 0.45) / (radius * radius * 0.04));
+		total += (ring * 0.7 + fleck * 0.8) * (0.6 + 0.4 * h);
+	}
+	return total;
+}
+// Moonlight: a pale moon rising a little beside the far end, with a soft halo and faint markings.
+vec3 wild_moon(vec2 uv, float aspect_ratio, float t) {
+	vec2 centre = vec2(0.80, 0.27 - 0.06 * smoothstep(0.0, 3.0, t));
+	vec2 d = (uv - centre) * vec2(aspect_ratio, 1.0);
+	float r = length(d);
+	float disc = smoothstep(0.075, 0.062, r);
+	float marks = 0.85 + 0.15 * wild_vnoise(d * 40.0 + 3.0);
+	float halo = exp(-r / 0.12) * 0.30 + exp(-r / 0.35) * 0.10;
+	return vec3(0.86, 0.91, 1.0) * (disc * marks * 0.55 + halo);
 }
 const vec3 RIM_LIGHT = vec3(1.0, 0.88, 0.62);
 const vec3 BAR_HOLD_LIGHT = vec3(1.0, 0.70, 0.38);
@@ -541,9 +623,57 @@ void fragment() {
 			} else if (wild_scene == 19) {
 				// Lasers: thin beams fanning from the far end across the road, in the song's colours.
 				col += wild * mix(GOLD, CREAM, 0.3) * wild_lasers(SCREEN_UV, ar, vanish_screen, wild_t, beat_now);
-			} else {
+			} else if (wild_scene == 20) {
 				// Haze: a glowing fog drifting low across the road.
 				col += wild * mix(GOLD, CREAM, 0.5) * wild_haze(SCREEN_UV, ar, wild_t) * 0.6 * glass;
+			} else if (wild_scene == 21) {
+				// Breeze: soft bands of light drifting sideways over the road.
+				col += wild * CREAM * wild_breeze(SCREEN_UV, ar, wild_t) * 0.22 * glass;
+				rail_light += wild * rail_light * 0.25;
+			} else if (wild_scene == 22) {
+				// Candlelight: the road warms and flickers softly, the rails with it.
+				float flame = wild_flicker(wild_t);
+				col *= 1.0 + wild * 0.25 * flame;
+				col += wild * vec3(1.0, 0.68, 0.38) * (0.05 + 0.10 * flame) * (0.4 + 0.6 * rise) * glass;
+				rail_light += wild * rail_light * 0.6 * flame;
+			} else if (wild_scene == 23) {
+				// Moonlight: a cooler road with the moon's silver path shimmering down its middle.
+				float path_w = 0.35 + 1.6 * q;
+				float shimmer = 0.65 + 0.35 * sin(q * 55.0 - wild_t * 2.0) * sin(q * 17.0 + wild_t * 0.7);
+				float moon_path = exp(-pow(lane / path_w, 2.0)) * shimmer * smoothstep(0.0, 0.25, q);
+				col *= 1.0 - wild * 0.12;
+				post += wild * vec3(0.80, 0.87, 1.0) * moon_path * 0.16 * glass;
+				rail_light += wild * vec3(0.80, 0.87, 1.0) * rail_len * rail_core * 0.25;
+			} else if (wild_scene == 24) {
+				// Sparkle: tiny glints twinkling over the road.
+				col += wild * CREAM * wild_sparkle(SCREEN_UV, ar, wild_t) * 0.9 * glass;
+			} else if (wild_scene == 25) {
+				// Tide: a slow wash of light rolling up the road and back, a soft crest at its edge.
+				float reach = 1.0 - 0.85 * (0.5 - 0.5 * cos(wild_t * 1.4));
+				float crest = exp(-pow((q - reach) / 0.05, 2.0));
+				float wash = smoothstep(reach - 0.02, reach + 0.25, q);
+				col += wild * mix(GOLD, CREAM, 0.6) * (crest * 0.30 + wash * 0.07) * glass;
+				rail_light += wild * rail_light * crest * 1.5;
+			} else if (wild_scene == 26) {
+				// Halo: a soft ring of light breathing round the judgment bar.
+				col += wild * CREAM * wild_halo(SCREEN_UV, ar, bar_screen, wild_t) * glass;
+			} else if (wild_scene == 27) {
+				// Petals: soft pink petals drifting down over the road (after the song's colours).
+				post += wild * vec3(1.0, 0.70, 0.80) * wild_petals(SCREEN_UV, ar, wild_t) * 0.32;
+			} else if (wild_scene == 28) {
+				// Bubbles: rings of light rising over the road.
+				col += wild * mix(GOLD, CREAM, 0.7) * wild_bubbles(SCREEN_UV, ar, wild_t) * 0.55;
+			} else if (wild_scene == 29) {
+				// Afterglow: a faint rose warmth on the far part of the road.
+				post += wild * vec3(1.0, 0.50, 0.68) * 0.07 * glass * (1.0 - smoothstep(0.0, 0.8, q));
+			} else if (wild_scene == 30) {
+				// Echo: the hit note's lane glows, and soft pulses run up it from the bar, each fainter.
+				float lane_glow = exp(-pow((lane - wild_origin) / 0.7, 2.0));
+				float every = 1.1;
+				float pulse_q = 1.0 - fract(wild_t / every) * 1.05;
+				float fading = pow(0.6, floor(wild_t / every));
+				float echo = exp(-pow((q - pulse_q) / 0.06, 2.0)) * fading;
+				col += wild * CREAM * lane_glow * (echo * 0.55 + 0.10 * smoothstep(0.1, 1.0, q)) * glass;
 			}
 		}
 	}
@@ -630,6 +760,7 @@ void fragment() {
 			else if (wild_scene == 2) bar_flare = wild_hue(wild_t * 0.9) * (metal * (0.6 + 2.2 * wild_beat) + (1.0 - metal) * face * 0.35 * wild_beat);
 			else if (wild_scene == 3) bar_flare = rim_light * metal * (0.3 + 0.9 * wild_beat);
 			else if (wild_scene == 4) bar_flare = rim_light * metal * (0.4 + 1.4 * exp(-wild_t * 3.0));
+			else if (wild_scene >= 21) bar_flare = rim_light * metal * (0.15 + 0.30 * wild_beat);   // the subtle ones: a gentle shine
 			else bar_flare = rim_light * metal * (0.3 + 1.0 * wild_beat);
 			art.rgb += wild * bar_flare * art.a;
 		}

@@ -1153,7 +1153,8 @@ func go_wild(scene: String = "prism", lane: float = -1.0, entry: Dictionary = {}
 	match scene:
 		"glow", "dust", "spotlights", "shimmer", "heartbeat", "lanechase", "comets", "bloom", "equalizer", "neongrid", "lasers", "hyperspace":
 			rail_flare()
-		"aurora", "starfall", "fireflies", "sunrise", "rain", "haze":
+		"aurora", "starfall", "fireflies", "sunrise", "rain", "haze", "breeze", "candle", "moonlight", "sparkle",\
+				"tide", "halo", "petals", "bubbles", "afterglow", "echo":
 			pass
 		"pulse":
 			rail_flare()

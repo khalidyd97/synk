@@ -5,7 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 // the animation (style): the arc ribbons below, sun rings, light dust, aurora or ember skyline.
 //   - Arc ribbons: soft silk ribbons of amber light that flow in slow S-curves beside the
 //     rails, each a fine bright line with a veil trailing off one side.
-//   - Background vignette: a low amber glow in the bottom corners.
+//   - Background vignette: a low gray haze in the bottom corners.
 // Both sides share the shapes, mirrored, but run on their own clocks. The ribbons follow
 // the music: the bass swells and brightens them, the mids send a ripple along them, and
 // their bright crests catch on the beat. While a hold or slide is held they answer it: they
@@ -36,7 +36,8 @@ vec3 wild_hue(float h) {
 }
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
-// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze.
+// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze, 21 Breeze,
+// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
@@ -246,6 +247,87 @@ float wild_fireflies(vec2 uv, float aspect_ratio, float t) {
 	}
 	return total;
 }
+// Breeze: soft bands of light drifting sideways, slightly wavy.
+float wild_breeze(vec2 uv, float aspect_ratio, float t) {
+	float u = uv.x * aspect_ratio * 1.1 - t * 0.22 + 0.12 * sin(uv.y * 5.0 + t * 0.6);
+	return pow(0.5 + 0.5 * sin(u * 6.2832), 8.0) * (0.65 + 0.35 * sin(uv.y * 3.0 - t * 0.4));
+}
+// Candlelight: a soft, uneven flicker (0..1).
+float wild_flicker(float t) {
+	return 0.55 * wild_vnoise(vec2(t * 5.0, 1.7)) + 0.30 * wild_vnoise(vec2(t * 11.0, 4.3)) + 0.15 * wild_vnoise(vec2(t * 23.0, 8.1));
+}
+// Sparkle: tiny four-pointed glints, each twinkling on its own clock (most cells have none).
+float wild_sparkle(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (7.0 + fl * 5.0) + fl * 13.7;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 17.0 + fl * 3.0);
+		if (h < 0.62) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 3.0), wild_cell_hash(cell + 9.0)) - 0.5) * 0.5;
+		float twinkle = pow(max(0.0, sin(t * (1.6 + 2.2 * h) + h * 40.0)), 6.0);
+		float core = exp(-dot(d, d) * 700.0);
+		float arms = exp(-abs(d.x) * 70.0 - abs(d.y) * 10.0) + exp(-abs(d.y) * 70.0 - abs(d.x) * 10.0);
+		total += (core * 1.6 + arms * 0.7) * twinkle;
+	}
+	return total;
+}
+// Halo: a soft ring of light round a point (the judgment bar), opening out and then breathing.
+float wild_halo(vec2 uv, float aspect_ratio, vec2 centre, float t) {
+	float r = length((uv - centre) * vec2(aspect_ratio, 2.4));
+	float radius = mix(0.12, 0.42, 1.0 - exp(-t * 2.2)) + 0.03 * sin(t * 2.4);
+	return exp(-pow((r - radius) / 0.025, 2.0)) * 0.55 + exp(-pow((r - radius) / 0.11, 2.0)) * 0.16;
+}
+// Petals: soft oval petals tumbling down and drifting sideways.
+float wild_petals(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (3.2 + fl * 2.2);
+		p.y -= t * (0.55 + 0.25 * fl);
+		p.x += sin(p.y * 0.9 + t * 0.6 + fl * 2.0) * 0.35;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 21.0 + fl * 7.0);
+		if (h < 0.62) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 4.0), wild_cell_hash(cell + 8.0)) - 0.5) * 0.3;
+		float a = t * (0.6 + h) + h * 20.0;
+		d = vec2(cos(a) * d.x - sin(a) * d.y, sin(a) * d.x + cos(a) * d.y);
+		float e = length(d / vec2(0.16, 0.075));
+		total += (smoothstep(1.0, 0.55, e) + exp(-e * e * 0.35) * 0.12) * (0.6 + 0.4 * h);
+	}
+	return total;
+}
+// Bubbles: thin rings of light rising and swaying, a bright fleck on each.
+float wild_bubbles(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y) * (4.5 + fl * 3.0);
+		p.y += t * (0.55 + 0.3 * fl);
+		p.x += sin(p.y * 1.3 + t * 0.9 + fl) * 0.12;
+		vec2 cell = floor(p); vec2 f = fract(p) - 0.5;
+		float h = wild_cell_hash(cell + 31.0 + fl * 5.0);
+		if (h < 0.68) continue;
+		vec2 d = f - (vec2(wild_cell_hash(cell + 6.0), wild_cell_hash(cell + 12.0)) - 0.5) * 0.3;
+		float radius = 0.07 + 0.08 * h;
+		float r = length(d);
+		float ring = exp(-pow((r - radius) / 0.012, 2.0)) + smoothstep(radius, 0.0, r) * 0.10;
+		float fleck = exp(-dot(d + radius * 0.45, d + radius * 0.45) / (radius * radius * 0.04));
+		total += (ring * 0.7 + fleck * 0.8) * (0.6 + 0.4 * h);
+	}
+	return total;
+}
+// Moonlight: a pale moon rising a little beside the far end, with a soft halo and faint markings.
+vec3 wild_moon(vec2 uv, float aspect_ratio, float t) {
+	vec2 centre = vec2(0.80, 0.27 - 0.06 * smoothstep(0.0, 3.0, t));
+	vec2 d = (uv - centre) * vec2(aspect_ratio, 1.0);
+	float r = length(d);
+	float disc = smoothstep(0.075, 0.062, r);
+	float marks = 0.85 + 0.15 * wild_vnoise(d * 40.0 + 3.0);
+	float halo = exp(-r / 0.12) * 0.30 + exp(-r / 0.35) * 0.10;
+	return vec3(0.86, 0.91, 1.0) * (disc * marks * 0.55 + halo);
+}
 
 float road_front(float b) {
 	float x = clamp((b - 0.12) / 0.40, 0.0, 1.0);
@@ -289,6 +371,8 @@ global uniform float synk_time;
 
 const vec3 AMBER = vec3(1.0, 0.55, 0.18);
 const vec3 EMBER = vec3(0.80, 0.30, 0.08);
+// The horizon and corner haze: a neutral gray (not turned to the song's colours).
+const vec3 HAZE = vec3(0.15, 0.15, 0.16);
 const vec3 WARM = vec3(1.0, 0.86, 0.62);
 const int RIBBONS = 4;
 
@@ -637,9 +721,12 @@ void fragment() {
 	// 6 Dust only: nothing on the stage but the light dust, on black: no corner glow, no
 	// sunset on the horizon, no glow where the dust comes from.
 	bool bare = style == 6;
-	// Background vignette: amber rising from the bottom corners.
+	// The gray haze (added after the song's colours, so it stays neutral): along the horizon and
+	// rising from the bottom corners.
+	vec3 haze = vec3(0.0);
+	// Background vignette: a gray haze rising from the bottom corners.
 	float corner = length((at - vec2(side, 1.0)) * vec2(aspect * 0.8, 1.0));
-	if (!bare) col += EMBER * exp(-corner * 2.6) * (0.20 + 0.05 * kick + 0.08 * energy + 0.10 * react);
+	if (!bare) haze += HAZE * exp(-corner * 2.6) * (0.55 + 0.10 * kick + 0.15 * energy + 0.20 * react);
 
 	// Arc ribbons. Beside the classic highway they are mirrored on the two sides and lit along
 	// one stretch each. With the Horizon floor they run unbroken across the whole screen, from
@@ -711,7 +798,7 @@ void fragment() {
 			float shown = step(hash2(cell + 9.1), 0.45) * smoothstep(0.0, 0.25, z) * smoothstep(1.0, 0.8, z);
 			col += mix(EMBER, WARM, z) * speck * shown * lift * (0.7 + 0.6 * kick);
 		}
-		if (!bare) col += EMBER * exp(-length(p) / 0.3) * 0.10;
+		if (!bare) haze += HAZE * exp(-length(p) / 0.3) * 0.25;
 	}
 
 	// 3 Aurora: soft curtains of coral and amber light hang across the top of the screen and
@@ -755,20 +842,17 @@ void fragment() {
 	if (style >= 7 && style < 20) col += stage_piece(style, at, kick, lift);
 	if (style >= 20) col += calm_piece(style, at, kick);
 
-	// Horizon floor: a sunset glow along the horizon, the same height all the way across the
-	// screen. Above the horizon it covers the background completely (a glowing sky, a little
-	// deeper toward the top edge); below it, it fades softly down into the background, lifting the
-	// background's own light near the horizon so the two blend.
-	if (horizon > 0.0 && !bare) {
+	// The horizon haze, on both road designs: a gray haze the same height all the way across the
+	// screen. Above the road's far end it covers the background completely (a misty sky, a little
+	// darker toward the top edge); below, it fades softly down into the background, which rises out
+	// of it (no line, however bright the background is) a little lifted near the horizon.
+	if (!bare) {
 		float below = max(at.y - vanish.y, 0.0);
-		float sky = 1.0 - smoothstep(vanish.y - 0.012, vanish.y + 0.012, at.y);   // above the horizon
-		float halo = exp(-pow(below / 0.12, 1.4));   // rounded at its peak: no bright line
-		vec3 glow = AMBER * 0.30 + EMBER * 0.10;
-		vec3 sky_col = glow * mix(0.72, 1.0, smoothstep(0.0, vanish.y, at.y));
-		// The background rises out of the glow just under the horizon (no line, however bright it is).
-		col *= mix(1.0, smoothstep(0.0, 0.07, below), horizon) * (1.0 + horizon * halo * 1.2);
-		col += horizon * glow * halo * (0.9 + 0.12 * kick);
-		col = mix(col, sky_col * (0.9 + 0.12 * kick), horizon * sky);   // the glow on both sides of the join: no seam
+		float sky = 1.0 - smoothstep(vanish.y - 0.012, vanish.y + 0.012, at.y);
+		float band = exp(-pow(below / 0.13, 1.4));   // rounded at its peak: no bright line
+		col *= (1.0 - sky) * smoothstep(0.0, 0.07, below) * (1.0 + band * 0.6);
+		float level = mix(band, mix(0.65, 1.0, smoothstep(0.0, vanish.y, at.y)), sky);
+		haze += HAZE * level * (0.95 + 0.08 * kick);
 	}
 	// Go wild (wild_scene): the sky's part of each scene, on every style (bare too). (post: light
 	// added after the song's colours, none at present.)
@@ -850,6 +934,40 @@ void fragment() {
 		} else if (wild_scene == 20) {
 			// Haze: the fog drifting low across the stage.
 			col += wild * vec3(1.0, 0.85, 0.65) * wild_haze(at, aspect, wild_t) * 0.9;
+		} else if (wild_scene == 21) {
+			// Breeze: soft bands of light drifting sideways across the sky.
+			col += wild * vec3(0.92, 1.0, 0.97) * wild_breeze(at, aspect, wild_t) * 0.16;
+		} else if (wild_scene == 22) {
+			// Candlelight: the stage warms and flickers, a warm glow from below.
+			float flame = wild_flicker(wild_t);
+			col *= 1.0 + wild * 0.30 * flame;
+			col += wild * vec3(1.0, 0.62, 0.30) * (0.03 + 0.07 * flame) * smoothstep(0.25, 1.0, at.y);
+		} else if (wild_scene == 23) {
+			// Moonlight: a cooler stage and a pale moon rising beside the far end (after the song's colours).
+			col *= 1.0 - wild * 0.18;
+			post += wild * wild_moon(at, aspect, wild_t);
+		} else if (wild_scene == 24) {
+			// Sparkle: glints twinkling here and there (after the song's colours: they stay white).
+			post += wild * vec3(1.0, 0.97, 0.88) * wild_sparkle(at, aspect, wild_t) * 0.8;
+		} else if (wild_scene == 25) {
+			// Tide: the stage brightens and dims gently with the wash on the road.
+			col *= 1.0 + wild * 0.18 * (0.5 - 0.5 * cos(wild_t * 1.4));
+		} else if (wild_scene == 26) {
+			// Halo: the ring's part beside the road.
+			col += wild * vec3(1.0, 0.95, 0.85) * wild_halo(at, aspect, bar_screen, wild_t) * 0.8;
+		} else if (wild_scene == 27) {
+			// Petals: soft pink petals drifting down (after the song's colours).
+			post += wild * vec3(1.0, 0.70, 0.80) * wild_petals(at, aspect, wild_t) * 0.32;
+		} else if (wild_scene == 28) {
+			// Bubbles: rings of light rising beside the road.
+			col += wild * vec3(0.95, 1.0, 1.0) * wild_bubbles(at, aspect, wild_t) * 0.5;
+		} else if (wild_scene == 29) {
+			// Afterglow: the sky blushes rose near the horizon and violet lower down (after the song's colours).
+			float blush = smoothstep(0.0, 1.2, wild_t);
+			post += wild * blush * (vec3(1.0, 0.45, 0.62) * exp(-max(at.y - vanish.y, 0.0) / 0.30) * 0.20 + vec3(0.55, 0.35, 0.95) * smoothstep(0.35, 1.0, at.y) * 0.10);
+		} else if (wild_scene == 30) {
+			// Echo: the stage breathes very faintly with each echo.
+			col *= 1.0 + wild * 0.10 * pow(0.6, floor(wild_t / 1.1)) * (1.0 - fract(wild_t / 1.1));
 		} else {
 			// Shimmer, Lane chase and Comets: the stage brightens a little on the beat.
 			col *= 1.0 + wild * 0.25 * pump;
@@ -861,7 +979,7 @@ void fragment() {
 	float unbuilt = horizon > 0.0 ? 1.0 - smoothstep(road_front(road_build) - 0.04, road_front(road_build) + 0.04, road_t(at)) : 0.0;
 	mask = max(mask, unbuilt);
 	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
-	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone) + post * mask;
+	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone) + (post + haze) * mask;
 	if (photo_on) {
 		// The picture runs under the see-through road too (ssrg_stage.gd SYNK_ROAD_OPACITY), a
 		// little dimmer there so the notes stay clear, and the stage's light is added over it.

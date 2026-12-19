@@ -1,10 +1,14 @@
 extends Control
 # The Stage FX picker (editor inspector and recorder Correct mode): a card per scene with its looping
-# preview (wild_scenes.gd preview), its name and its feel, plus "Off". Tapping a card picks it and
-# closes the picker; the current choice is outlined. Opened by main.gd open_stage_fx_picker.
+# preview (wild_scenes.gd preview), its name and its feel, plus "Off", in sections by intensity
+# (wild_scenes.gd GROUPS). Tapping a card picks it and closes the picker; dragging scrolls the list;
+# the current choice is outlined. Opened by main.gd open_stage_fx_picker.
 
 signal picked(scene: String)
+const DRAG_SCROLL = preload("res://scripts/drag_scroll.gd")
+const MODAL = preload("res://scripts/modal_input.gd")
 const COLUMNS = 4
+var scroll: ScrollContainer
 const FPS = 6.0
 const GOLD = Color("ffd257")
 var current = ""
@@ -33,14 +37,30 @@ func setup(selected: String) -> void:
 	var close_button = Button.new(); panel.add_child(close_button); close_button.text = "✕"; close_button.flat = true
 	close_button.anchor_left = .93; close_button.anchor_right = .975; close_button.anchor_top = .03; close_button.anchor_bottom = .1
 	close_button.add_theme_font_size_override("font_size", 26); close_button.pressed.connect(func(): close(false))
-	var scroll = ScrollContainer.new(); panel.add_child(scroll)
+	scroll = ScrollContainer.new(); panel.add_child(scroll)
 	scroll.anchor_left = .03; scroll.anchor_right = .97; scroll.anchor_top = .175; scroll.anchor_bottom = .97
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var grid = GridContainer.new(); scroll.add_child(grid); grid.columns = COLUMNS
+	# Dragging anywhere on the list scrolls it, cards included (a drag never picks the card under it).
+	DRAG_SCROLL.attach(scroll)
+	MODAL.register(self)
+	var list = VBoxContainer.new(); scroll.add_child(list); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	add_card(add_section(list, ""), "")
+	# A section per intensity (wild_scenes.gd GROUPS), each with its scenes.
+	for group in SynkWildScenes.GROUPS:
+		var grid = add_section(list, group[0])
+		for scene in group[1]: add_card(grid, scene)
+
+# A section's heading (none for "") and the grid its cards go in.
+func add_section(list: VBoxContainer, heading: String) -> GridContainer:
+	if heading != "":
+		var label = Label.new(); list.add_child(label); label.text = heading.to_upper()
+		label.add_theme_font_size_override("font_size", 17); label.add_theme_color_override("font_color", GOLD)
+		label.custom_minimum_size = Vector2(0, 40); label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	var grid = GridContainer.new(); list.add_child(grid); grid.columns = COLUMNS
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 16); grid.add_theme_constant_override("v_separation", 16)
-	add_card(grid, "")
-	for scene in SynkWildScenes.ORDER: add_card(grid, scene)
+	return grid
 
 func add_card(grid: GridContainer, scene: String) -> void:
 	var card = Button.new(); grid.add_child(card)
@@ -85,7 +105,7 @@ func add_card(grid: GridContainer, scene: String) -> void:
 	feel.size_flags_horizontal = Control.SIZE_EXPAND_FILL; feel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	feel.add_theme_font_size_override("font_size", 14); feel.add_theme_color_override("font_color", Color(1, 1, 1, .45))
 	feel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.pressed.connect(func(): choose(scene))
+	card.pressed.connect(func(): if not DRAG_SCROLL.was_dragged(scroll): choose(scene))
 	cards.append({"scene": scene, "atlas": atlas, "card": card, "art": art})
 
 func _ready() -> void:
@@ -95,8 +115,7 @@ func _ready() -> void:
 # Cards keep the previews' shape whatever the screen size.
 func fit_cards() -> void:
 	if cards.is_empty(): return
-	var grid: GridContainer = cards[0].card.get_parent()
-	var width = (grid.get_parent().size.x - 16.0 * (COLUMNS - 1)) / COLUMNS
+	var width = (scroll.size.x - 16.0 * (COLUMNS - 1)) / COLUMNS
 	var art_h = width * SynkWildScenes.PREVIEW_SIZE.y / SynkWildScenes.PREVIEW_SIZE.x
 	for c in cards:
 		c.art.custom_minimum_size = Vector2(0, art_h - 20.0)

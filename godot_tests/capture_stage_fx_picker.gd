@@ -17,5 +17,10 @@ func run():
 		await create_timer(.6).timeout; await RenderingServer.frame_post_draw
 		var img=root.get_texture().get_image(); img.convert(Image.FORMAT_RGB8)
 		img.save_png("res://recordings/%s.png" % name)
+	# Further down the list (the Moderate and Intense sections).
+	game.stage_fx_picker.scroll.scroll_vertical = 1400
+	await create_timer(.4).timeout; await RenderingServer.frame_post_draw
+	var low=root.get_texture().get_image(); low.convert(Image.FORMAT_RGB8)
+	low.save_png("res://recordings/stage_fx_picker_scrolled.png")
 	print("captured picker ", game.stage_fx_picker != null)
 	quit(0)
