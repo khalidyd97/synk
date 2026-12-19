@@ -494,6 +494,7 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("wild_scene",SynkWildScenes.index(world.wild_scene))
 		floor_mat.set_shader_parameter("wild_origin",world.wild_origin())
 		floor_mat.set_shader_parameter("bar_screen",world.wild_bar_screen())
+		floor_mat.set_shader_parameter("vanish_screen",world.wild_vanish_screen())
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.

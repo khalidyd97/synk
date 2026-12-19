@@ -1151,9 +1151,9 @@ func go_wild(scene: String = "prism", lane: float = -1.0, entry: Dictionary = {}
 	var count: int = wild_lanes()[0]; var middle: int = wild_lanes()[1]
 	wild_lane = lane if lane >= 0.0 else float(middle)
 	match scene:
-		"glow", "dust", "spotlights", "shimmer", "heartbeat", "lanechase", "comets", "bloom", "equalizer", "neongrid":
+		"glow", "dust", "spotlights", "shimmer", "heartbeat", "lanechase", "comets", "bloom", "equalizer", "neongrid", "lasers", "hyperspace":
 			rail_flare()
-		"aurora", "starfall", "fireflies":
+		"aurora", "starfall", "fireflies", "sunrise", "rain", "haze":
 			pass
 		"pulse":
 			rail_flare()
@@ -1174,6 +1174,11 @@ func wild_level() -> float:
 	return 1.0 - smoothstep(wild_fade_from, wild_fade_from + wild_fade, wild_age)
 # Ripple's centre in the road shader's lane units (0 down the middle of the road).
 func wild_origin() -> float: return note_x(wild_lane) / SSRG_STEP if uses_projected_highway() else wild_lane - float(wild_lanes()[1])
+# Where the road's far end is on screen (0..1), where Sunrise, Hyperspace and Lasers start from.
+func wild_vanish_screen() -> Vector2:
+	var view = get_viewport().get_visible_rect().size
+	if view.x <= 0.0: return Vector2(.5, .05)
+	return camera.unproject_position(warp_point(Vector3(0, 0, -SSRG_STAGE_DISTANCE * .996))) / view
 # Where the judgment bar's middle is on screen (0..1), for Spotlights' aim.
 func wild_bar_screen() -> Vector2:
 	var view = get_viewport().get_visible_rect().size

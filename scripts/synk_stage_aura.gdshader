@@ -36,13 +36,21 @@ vec3 wild_hue(float h) {
 }
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
-// 14 Neon grid, 15 Fireflies.
+// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
 // Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
 uniform vec2 bar_screen = vec2(0.5, 0.85);
 float wild_hash(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
+// A hash of a grid cell without sin(): a cell and its neighbours always agree on their shared
+// corners (sin of large values can differ between two ways of computing the same input, which
+// leaves straight seams in noise built on it).
+float wild_cell_hash(vec2 cell) {
+	vec3 p3 = fract(vec3(cell.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 // Gold dust: three layers of specks falling and drifting down the screen, each twinkling.
 float wild_dust(vec2 uv, float aspect_ratio, float t) {
 	float total = 0.0;
@@ -146,6 +154,79 @@ vec3 wild_eq(vec2 uv, float low, float melody, float beats) {
 	float cap = exp(-pow((h - level - 0.012) / 0.005, 2.0)) * gap;
 	return colr * (step(h, level) * gap * segs * 0.75 + cap * 1.2);
 }
+// Soft value noise and a few octaves of it (Haze's fog).
+float wild_vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	float a = wild_cell_hash(i); float b = wild_cell_hash(i + vec2(1.0, 0.0));
+	float c = wild_cell_hash(i + vec2(0.0, 1.0)); float d = wild_cell_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float wild_fbm(vec2 p) {
+	float v = 0.0; float amp = 0.5;
+	for (int i = 0; i < 4; i++) { v += amp * wild_vnoise(p); p = p * 2.03 + vec2(17.0, 9.0); amp *= 0.5; }
+	return v;
+}
+// Haze: a fog bank drifting low across the screen.
+float wild_haze(vec2 uv, float aspect_ratio, float t) {
+	vec2 p = vec2(uv.x * aspect_ratio * 2.2 + t * 0.25, uv.y * 3.5 - t * 0.05);
+	float n = wild_fbm(p + vec2(wild_fbm(p * 0.7 + t * 0.1) * 1.5, 0.0));
+	return smoothstep(0.3, 0.75, n) * smoothstep(0.1, 0.75, uv.y);
+}
+// Rain: three layers of slanted streaks falling fast, brightest at their lower end.
+float wild_rain(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 3; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y);
+		p.x += p.y * 0.18;
+		p *= vec2(26.0 + fl * 12.0, 4.0 + fl);
+		p.y -= t * (9.0 + fl * 3.0);
+		vec2 cell = floor(p); vec2 f = fract(p);
+		float h = wild_hash(cell.x * 13.7 + cell.y * 71.3 + fl * 29.0);
+		if (h < 0.55) continue;
+		float x = 0.2 + 0.6 * wild_hash(h * 7.0);
+		float len = 0.35 + 0.4 * wild_hash(h * 11.0);
+		total += smoothstep(0.07, 0.0, abs(f.x - x)) * step(f.y, len) * (f.y / len) * (0.7 - fl * 0.15);
+	}
+	return total;
+}
+// Hyperspace: star streaks rushing outward from origin, speeding up as they go.
+float wild_warp(vec2 uv, float aspect_ratio, vec2 origin, float t) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float turn = (atan(d.y, d.x) + 3.14159265) / 6.2831853 * 140.0;
+	float h = wild_hash(floor(turn) * 3.7);
+	float across = abs(fract(turn) - 0.5);
+	float pos = fract(h * 5.0 + t * (0.5 + h) * 0.6);
+	float head = pos * pos * 1.8; float len = 0.05 + pos * 0.35;
+	float along = (r < head && r > head - len) ? (r - (head - len)) / len : 0.0;
+	return smoothstep(0.18, 0.0, across) * along * step(0.35, h) * smoothstep(0.02, 0.1, r);
+}
+// Lasers: six thin beams fanning down from origin, sweeping and flickering on the half beat.
+float wild_lasers(vec2 uv, float aspect_ratio, vec2 origin, float t, float beats) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float ang = atan(d.x, d.y);
+	float total = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float fi = float(i);
+		float aim = -1.25 + fi * 0.5 + 0.35 * sin(t * 1.6 + fi * 1.3);
+		float perp = abs(sin(ang - aim)) * r;
+		float beam = exp(-pow(perp / 0.0025, 2.0)) + exp(-pow(perp / 0.012, 2.0)) * 0.3;
+		float flicker = 0.55 + 0.45 * step(0.5, fract(beats * 2.0 + fi * 0.25));
+		total += beam * flicker * step(0.0, cos(ang - aim)) * smoothstep(0.0, 0.03, r) * exp(-r * 0.6);
+	}
+	return total;
+}
+// Sunrise: a warm sun rising at origin, rays fanning from it.
+vec3 wild_sunrise(vec2 uv, float aspect_ratio, vec2 origin, float t) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float up = smoothstep(0.0, 1.4, t);
+	float rays = pow(max(0.0, cos(atan(d.x, d.y) * 9.0 + 0.15 * sin(t * 0.7))), 10.0) * exp(-r * 1.3);
+	float glow = exp(-r * r / 0.02) * 1.2 + exp(-r * 2.2) * 0.6;
+	return mix(vec3(1.0, 0.55, 0.2), vec3(1.0, 0.85, 0.55), exp(-r * 3.0)) * (glow + rays * 0.5) * up;
+}
 // Fireflies: soft orbs drifting up and swaying, each glowing and dimming at its own pace.
 float wild_fireflies(vec2 uv, float aspect_ratio, float t) {
 	float total = 0.0;
@@ -230,6 +311,206 @@ float hash2(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453)
 //                       and fall with the bass and the melody, under a field of stars
 //   11 Cymatic Bloom    a vast mandala of standing waves (Chladni figures) blooms behind the
 //                       horizon, its pattern changing on every beat; hits ripple its petals
+
+// The calm backgrounds (styles 20 to 36, main.gd SYNK_BACKDROPS): quiet light that moves slowly and
+// answers the music only a little. Warm by default; the song's colours turn them (synk_turn).
+float calm_noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	float a = wild_cell_hash(i); float b = wild_cell_hash(i + vec2(1.0, 0.0));
+	float c = wild_cell_hash(i + vec2(0.0, 1.0)); float d = wild_cell_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float calm_fbm(vec2 p) {
+	float v = 0.0; float amp = 0.5;
+	for (int i = 0; i < 4; i++) { v += amp * calm_noise(p); p = p * 2.02 + vec2(11.0, 7.0); amp *= 0.5; }
+	return v;
+}
+vec3 calm_piece(int which, vec2 at, float kick) {
+	float t = synk_time;
+	vec2 p = vec2(at.x * aspect, at.y);
+	vec3 col = vec3(0.0);
+	if (which == 20) {
+		// Mist: soft fog drifting slowly, two layers at different speeds.
+		float m = calm_fbm(p * 1.6 + vec2(t * 0.03, t * 0.008));
+		float m2 = calm_fbm(p * 2.8 - vec2(t * 0.05, 0.0) + 5.0);
+		col += vec3(0.95, 0.62, 0.36) * (smoothstep(0.38, 0.8, m) * 0.26 + smoothstep(0.45, 0.85, m2) * 0.14) * (0.85 + 0.2 * bass);
+	} else if (which == 21) {
+		// Starfield: sparse stars twinkling, drifting slowly sideways, a faint haze behind them.
+		for (int layer = 0; layer < 2; layer++) {
+			float fl = float(layer);
+			vec2 s = p * (40.0 + fl * 30.0) + vec2(t * (0.4 + fl * 0.5), 0.0);
+			vec2 cell = floor(s); vec2 f = fract(s) - 0.5;
+			float h = hash2(cell + fl * 31.0);
+			if (h > 0.92) {
+				vec2 off = (vec2(hash2(cell + 3.0), hash2(cell + 9.0)) - 0.5) * 0.6;
+				float tw = 0.5 + 0.5 * sin(t * (1.0 + 3.0 * hash2(cell + 5.0)) + h * 40.0);
+				col += vec3(0.95, 0.92, 1.0) * exp(-dot(f - off, f - off) * 90.0) * (0.35 + 0.65 * tw) * (0.9 - fl * 0.35);
+			}
+		}
+		col += vec3(0.45, 0.4, 0.7) * smoothstep(0.55, 0.85, calm_fbm(p * 1.2 + t * 0.01)) * 0.1;
+	} else if (which == 22) {
+		// Embers: a few warm sparks rising slowly from below and fading as they climb.
+		vec2 s = p * 9.0 + vec2(0.0, t * 0.5);
+		s.x += sin(s.y * 0.7 + t * 0.4) * 0.3;
+		vec2 cell = floor(s); vec2 f = fract(s);
+		float h = hash2(cell);
+		if (h > 0.7) {
+			vec2 spot = vec2(0.3 + 0.4 * hash2(cell + 2.0), 0.3 + 0.4 * hash2(cell + 4.0));
+			float d2 = dot(f - spot, f - spot);
+			float flick = 0.6 + 0.4 * sin(t * (3.0 + 4.0 * h) + h * 20.0);
+			col += vec3(1.0, 0.55, 0.2) * (exp(-d2 * 900.0) + exp(-d2 * 120.0) * 0.25) * flick * smoothstep(0.0, 0.9, at.y);
+		}
+		col += vec3(0.6, 0.22, 0.06) * smoothstep(0.55, 1.0, at.y) * 0.12;
+	} else if (which == 23) {
+		// Silk: soft ribbons of light flowing slowly across the stage, each with a sheen along its fold,
+		// a little brighter on the beat.
+		for (int i = 0; i < 4; i++) {
+			float fi = float(i);
+			float y = 0.22 + fi * 0.19 + 0.07 * sin(p.x * (1.1 + fi * 0.3) + t * (0.15 + fi * 0.04) + fi * 1.7) + 0.03 * sin(p.x * 3.1 - t * 0.2 + fi);
+			float width = 0.05 + 0.025 * sin(p.x * 1.5 + t * 0.1 + fi * 2.0);
+			float band = exp(-pow((at.y - y) / width, 2.0));
+			float sheen = 0.55 + 0.45 * sin(p.x * 2.2 - t * 0.3 + fi * 2.4);
+			col += mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.88, 0.7), sheen) * band * sheen * 0.13 * (0.9 + 0.15 * kick);
+		}
+	} else if (which == 24) {
+		// Bokeh: big soft out-of-focus lights drifting slowly, pulsing faintly on the beat.
+		for (int i = 0; i < 12; i++) {
+			float fi = float(i);
+			vec2 c = vec2(fract(hash(fi) + t * (0.004 + 0.006 * hash(fi + 7.0))) * aspect, 0.1 + 0.85 * hash(fi + 3.0) + 0.03 * sin(t * 0.3 + fi));
+			float r = 0.05 + 0.08 * hash(fi + 11.0);
+			float d = length(p - c);
+			float disc = smoothstep(r, r * 0.85, d);
+			float rim = exp(-pow((d - r * 0.92) / (r * 0.08), 2.0));
+			vec3 tint = mix(vec3(1.0, 0.7, 0.4), vec3(1.0, 0.9, 0.7), hash(fi + 5.0));
+			col += tint * (disc * 0.07 + rim * 0.06) * (0.85 + 0.25 * kick);
+		}
+	} else if (which == 25) {
+		// Dusk: a calm sky from deep violet above to warm amber at the horizon, faint rays from it.
+		vec2 h = (at - vanish) * vec2(aspect, 1.0);
+		vec3 sky = mix(vec3(0.95, 0.5, 0.25), vec3(0.18, 0.1, 0.32), smoothstep(-0.05, 0.75, at.y - vanish.y));
+		col += sky * 0.17;
+		float rays = pow(max(0.0, cos(atan(h.x, h.y + 0.001) * 7.0 + 0.2 * sin(t * 0.1))), 14.0) * exp(-length(h) * 1.6);
+		col += vec3(1.0, 0.75, 0.45) * (rays * 0.05 + exp(-length(h) * 3.0) * 0.12) * (0.9 + 0.2 * bass);
+	} else if (which == 26) {
+		// Contours: faint topographic lines flowing slowly, like a map of the music.
+		float f = calm_fbm(p * 1.4 + vec2(t * 0.02, t * 0.01));
+		float v = f * 14.0;
+		float lines = 1.0 - smoothstep(0.0, max(fwidth(v) * 1.3, 0.02), 0.5 - abs(fract(v) - 0.5));
+		col += vec3(1.0, 0.78, 0.5) * lines * 0.16 * (0.85 + 0.2 * bass);
+	} else if (which == 27) {
+		// Nebula: a soft two-tone cloud swirling very slowly.
+		vec2 q = p * 1.3 + vec2(t * 0.015, -t * 0.01);
+		float warp = calm_fbm(q * 0.8 + t * 0.02);
+		float n = calm_fbm(q + warp * 1.4);
+		vec3 tint = mix(vec3(0.85, 0.35, 0.55), vec3(0.95, 0.65, 0.35), smoothstep(0.3, 0.7, warp));
+		col += tint * smoothstep(0.32, 0.8, n) * 0.45 * (0.9 + 0.15 * bass);
+	} else if (which == 28) {
+		// Waves: thin lines of sound flowing sideways, rising a little with the music.
+		for (int i = 0; i < 5; i++) {
+			float fi = float(i);
+			float y = 0.2 + fi * 0.15 + (0.02 + 0.03 * mids) * sin(p.x * (4.0 + fi) - t * (0.6 + fi * 0.15) + fi * 1.3);
+			col += vec3(1.0, 0.8, 0.55) * exp(-pow((at.y - y) / 0.004, 2.0)) * (0.16 - fi * 0.015);
+		}
+	} else if (which == 29) {
+		// Grid: a faint perspective grid floor fading into the distance, scrolling slowly toward you.
+		float below = at.y - vanish.y;
+		if (below > 0.02) {
+			float depth = 0.25 / below;
+			vec2 g = vec2((at.x - vanish.x) * aspect * depth * 5.0, depth * 2.5 + t * 0.6);
+			vec2 w = abs(fract(g) - 0.5);
+			// Lines about two pixels wide however far away; they fade before they crowd at the horizon.
+			vec2 fw = fwidth(g) * 2.0;
+			float line = max(smoothstep(0.5 - fw.x, 0.5, w.x), smoothstep(0.5 - fw.y, 0.5, w.y));
+			float crowd = 1.0 - smoothstep(0.08, 0.3, max(fw.x, fw.y));
+			col += vec3(1.0, 0.7, 0.45) * line * crowd * 0.3 * smoothstep(0.03, 0.35, below);
+		}
+	} else if (which == 30) {
+		// Rings: faint rings expanding slowly from the road's far end.
+		vec2 h = (at - vanish) * vec2(aspect, 1.0);
+		float r = length(h);
+		float wave = fract(r * 3.0 - t * 0.15);
+		col += vec3(1.0, 0.78, 0.5) * exp(-pow((wave - 0.5) / 0.03, 2.0)) * exp(-r * 1.2) * 0.2 * (0.9 + 0.2 * kick);
+	} else if (which == 31) {
+		// Petals: a few soft petals drifting down, swaying and turning.
+		vec2 s = p * 4.0 + vec2(sin(t * 0.3) * 0.5, -t * 0.35);
+		vec2 cell = floor(s); vec2 f = fract(s) - 0.5;
+		float h = wild_cell_hash(cell);
+		if (h > 0.62) {
+			float turn = t * (0.5 + h) + h * 20.0;
+			vec2 r = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * (f - (vec2(wild_cell_hash(cell + 3.0), wild_cell_hash(cell + 7.0)) - 0.5) * 0.4);
+			float petal = smoothstep(1.0, 0.55, length(r * vec2(5.0, 9.0)));
+			col += mix(vec3(1.0, 0.6, 0.7), vec3(1.0, 0.85, 0.75), h) * petal * 0.3;
+		}
+	} else if (which == 32) {
+		// Lanterns: warm lanterns floating slowly upward, flickering softly.
+		vec2 s = p * 4.0 + vec2(0.0, t * 0.12);
+		s.x += sin(s.y * 0.6 + t * 0.2) * 0.25;
+		vec2 cell = floor(s); vec2 f = fract(s) - 0.5;
+		float h = wild_cell_hash(cell + 11.0);
+		if (h > 0.55) {
+			// Kept near the cell's middle, with a glow that is gone before the cell's edge (no boxes).
+			vec2 off = (vec2(wild_cell_hash(cell + 2.0), wild_cell_hash(cell + 5.0)) - 0.5) * 0.3;
+			vec2 d = (f - off) * vec2(1.0, 0.8);
+			float body = smoothstep(0.13, 0.1, max(abs(d.x), abs(d.y) * 0.8));
+			float glow = exp(-dot(d, d) * 45.0);
+			float flicker = 0.8 + 0.2 * sin(t * (2.0 + 3.0 * h) + h * 30.0);
+			col += vec3(1.0, 0.6, 0.25) * (body * 0.35 + glow * 0.18) * flicker * smoothstep(0.05, 0.5, at.y);
+		}
+	} else if (which == 33) {
+		// Caustics: gentle ripples of light, as if through water.
+		// A web of bright threads that wobbles slowly (two warped grids of light, overlaid).
+		float c = 0.0;
+		for (int i = 0; i < 2; i++) {
+			float fi = float(i);
+			vec2 q = p * (3.5 + fi * 1.5);
+			q += vec2(sin(q.y * 1.7 + t * 0.4 + fi * 2.0), cos(q.x * 1.5 - t * 0.35 + fi)) * 0.5;
+			q += vec2(sin(q.y * 0.9 - t * 0.2), cos(q.x * 0.8 + t * 0.25)) * 0.4;
+			c += 1.0 / (1.0 + 40.0 * abs(sin(q.x * 3.14159) * sin(q.y * 3.14159)));
+		}
+		col += vec3(0.95, 0.82, 0.62) * c * 0.11 * (0.9 + 0.15 * bass);
+	} else if (which == 34) {
+		// Snow: light snowfall in two layers, drifting.
+		for (int layer = 0; layer < 2; layer++) {
+			float fl = float(layer);
+			vec2 s = p * (8.0 + fl * 6.0) + vec2(sin(t * 0.4 + fl) * 0.6, -t * (0.6 + fl * 0.4));
+			vec2 cell = floor(s); vec2 f = fract(s) - 0.5;
+			float h = wild_cell_hash(cell + fl * 19.0);
+			if (h > 0.72) {
+				vec2 off = (vec2(wild_cell_hash(cell + 4.0), wild_cell_hash(cell + 8.0)) - 0.5) * 0.6;
+				float d2 = dot(f - off, f - off);
+				col += vec3(0.95, 0.95, 1.0) * (exp(-d2 * 300.0) * 0.5 + exp(-d2 * 60.0) * 0.08) * (1.0 - fl * 0.35);
+			}
+		}
+	} else if (which == 35) {
+		// Curtains: soft vertical folds of light swaying slowly, like a theatre curtain lit from above.
+		float fold = sin(p.x * 9.0 + sin(at.y * 2.0 + t * 0.3) * 0.8 + sin(p.x * 2.0 + t * 0.15) * 2.0);
+		float light = pow(0.5 + 0.5 * fold, 3.0) * smoothstep(1.0, 0.0, at.y) * smoothstep(0.0, 0.15, at.y);
+		col += vec3(1.0, 0.7, 0.5) * light * 0.16 * (0.9 + 0.15 * kick);
+	} else if (which == 36) {
+		// Constellation: faint stars, each joined to a neighbour by a thin line, twinkling.
+		vec2 s = p * 5.0;
+		vec2 cell = floor(s);
+		float stars = 0.0; float lines = 0.0;
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 c = cell + vec2(float(i), float(j));
+				vec2 star = c + 0.2 + 0.6 * vec2(wild_cell_hash(c), wild_cell_hash(c + 9.0));
+				float tw = 0.5 + 0.5 * sin(t * (0.8 + wild_cell_hash(c + 3.0) * 2.0) + wild_cell_hash(c) * 30.0);
+				stars += exp(-dot(s - star, s - star) * 140.0) * (0.5 + 0.5 * tw);
+				// A line to the next star along, for some of them.
+				if (wild_cell_hash(c + 21.0) > 0.55) {
+					vec2 nc = c + vec2(1.0, wild_cell_hash(c + 5.0) > 0.5 ? 1.0 : 0.0);
+					vec2 other = nc + 0.2 + 0.6 * vec2(wild_cell_hash(nc), wild_cell_hash(nc + 9.0));
+					vec2 ab = other - star; vec2 ap = s - star;
+					float k = clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0);
+					lines += exp(-pow(length(ap - ab * k) / 0.012, 2.0)) * 0.35;
+				}
+			}
+		}
+		col += vec3(0.95, 0.88, 0.75) * (stars * 0.6 + lines * 0.2);
+	}
+	return col;
+}
 vec3 stage_piece(int which, vec2 at, float kick, float lift) {
 	vec3 col = vec3(0.0);
 	vec2 centre = which == 8 ? vec2(0.5, 1.08) : (which == 10 ? vec2(0.5, 0.56) : vec2(0.5, 0.42));
@@ -471,15 +752,23 @@ void fragment() {
 		col += EMBER * 0.08 * step(base, at.y) * exp(-(at.y - base) / 0.2);
 	}
 
-	if (style >= 7) col += stage_piece(style, at, kick, lift);
+	if (style >= 7 && style < 20) col += stage_piece(style, at, kick, lift);
+	if (style >= 20) col += calm_piece(style, at, kick);
 
-	// Horizon floor: a sunset glow on the horizon behind the road's far end (no line across
-	// the screen).
+	// Horizon floor: a sunset glow along the horizon, the same height all the way across the
+	// screen. Above the horizon it covers the background completely (a glowing sky, a little
+	// deeper toward the top edge); below it, it fades softly down into the background, lifting the
+	// background's own light near the horizon so the two blend.
 	if (horizon > 0.0 && !bare) {
-		vec2 h = (at - vanish) * vec2(aspect, 1.0);
-		float sun = exp(-pow(h.y / 0.10, 2.0)) * exp(-pow(h.x / 0.75, 2.0));
-		float sky = exp(-pow(max(-h.y, 0.0) / 0.28, 1.5)) * exp(-pow(h.x / 1.2, 2.0)) * exp(-pow(max(h.y, 0.0) / 0.06, 2.0));   // fades out below the horizon, no hard edge
-		col += horizon * (AMBER * sun * (0.55 + 0.10 * kick) + EMBER * sky * 0.18);
+		float below = max(at.y - vanish.y, 0.0);
+		float sky = 1.0 - smoothstep(vanish.y - 0.012, vanish.y + 0.012, at.y);   // above the horizon
+		float halo = exp(-pow(below / 0.12, 1.4));   // rounded at its peak: no bright line
+		vec3 glow = AMBER * 0.30 + EMBER * 0.10;
+		vec3 sky_col = glow * mix(0.72, 1.0, smoothstep(0.0, vanish.y, at.y));
+		// The background rises out of the glow just under the horizon (no line, however bright it is).
+		col *= mix(1.0, smoothstep(0.0, 0.07, below), horizon) * (1.0 + horizon * halo * 1.2);
+		col += horizon * glow * halo * (0.9 + 0.12 * kick);
+		col = mix(col, sky_col * (0.9 + 0.12 * kick), horizon * sky);   // the glow on both sides of the join: no seam
 	}
 	// Go wild (wild_scene): the sky's part of each scene, on every style (bare too). (post: light
 	// added after the song's colours, none at present.)
@@ -545,6 +834,22 @@ void fragment() {
 		} else if (wild_scene == 15) {
 			// Fireflies: the same orbs drifting up over the backdrop.
 			col += wild * vec3(1.0, 0.95, 0.55) * wild_fireflies(at, aspect, wild_t) * 0.9;
+		} else if (wild_scene == 16) {
+			// Sunrise: a warm sun rising at the road's far end, its rays fanning over the sky.
+			col += wild * wild_sunrise(at, aspect, vanish, wild_t) * 0.9;
+		} else if (wild_scene == 17) {
+			// Rain: a darker stage with rain streaking down over it.
+			col *= 1.0 - wild * 0.3;
+			col += wild * vec3(0.75, 0.85, 1.0) * wild_rain(at, aspect, wild_t) * 0.6;
+		} else if (wild_scene == 18) {
+			// Hyperspace: star streaks rushing out from the road's far end.
+			col += wild * vec3(0.9, 0.95, 1.0) * wild_warp(at, aspect, vanish, wild_t) * 1.1;
+		} else if (wild_scene == 19) {
+			// Lasers: the beams fanning from the road's far end over the stage.
+			col += wild * vec3(1.0, 0.75, 0.45) * wild_lasers(at, aspect, vanish, wild_t, beats_total);
+		} else if (wild_scene == 20) {
+			// Haze: the fog drifting low across the stage.
+			col += wild * vec3(1.0, 0.85, 0.65) * wild_haze(at, aspect, wild_t) * 0.9;
 		} else {
 			// Shimmer, Lane chase and Comets: the stage brightens a little on the beat.
 			col *= 1.0 + wild * 0.25 * pump;

@@ -428,9 +428,10 @@ var synk_rail_design = "kerb"
 const SYNK_HIGHWAY_DESIGNS = {"classic":"Classic","horizon":"Horizon floor"}
 var synk_highway_design = "classic"
 # SYNK mode's animated background behind the highway (synk_stage_aura.gdshader "style").
-const SYNK_BACKDROPS = {"dust_only":"Dust","dust":"Dust glow","aurora":"Aurora"}
+const SYNK_BACKDROPS = {"dust_only":"Dust","dust":"Dust glow","aurora":"Aurora","mist":"Mist","starfield":"Starfield","embers":"Embers","silk":"Silk","bokeh":"Bokeh","dusk":"Dusk","contours":"Contours","nebula":"Nebula","waves":"Waves","grid":"Grid","rings":"Rings","petals":"Petals","lanterns":"Lanterns","caustics":"Caustics","snow":"Snow","curtains":"Curtains","constellation":"Constellation"}
 # Each one's animation number in synk_stage_aura.gdshader "style".
-const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3}
+# The stage shader's style number for each (synk_stage_aura.gdshader; 20 and up are the calm ones).
+const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3,"mist":20,"starfield":21,"embers":22,"silk":23,"bokeh":24,"dusk":25,"contours":26,"nebula":27,"waves":28,"grid":29,"rings":30,"petals":31,"lanterns":32,"caustics":33,"snow":34,"curtains":35,"constellation":36}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
 const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass","champagne":"Champagne","pill":"Pill","circle":"Circle"}

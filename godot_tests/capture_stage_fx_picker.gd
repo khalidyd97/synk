@@ -10,7 +10,7 @@ func run():
 	for node in game.get_children(): if node.get_script() and str(node.get_script().resource_path).ends_with("app_login.gd"): node.visible=false
 	game.open_editor();game.open_chart(0)
 	for i in 5: await process_frame
-	var n=SynkChart.note(3.0,6); n.wild="ripple"
+	var n=SynkChart.note(3.0,6); n.wild="lasers"
 	game.document.notes=[n]; game.document.selected=0; game.refresh_editor()
 	game.studio.wild_button.pressed.emit()
 	for name in ["stage_fx_picker", "stage_fx_picker_b"]:

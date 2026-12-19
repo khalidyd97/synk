@@ -20,22 +20,32 @@ extends RefCounted
 #   equalizer  festive   bars beside the road bouncing to the music's bass and melody
 #   neongrid   retro     glowing synthwave lane and beat lines, flashing on the beat
 #   fireflies  calm      soft glowing orbs drifting up over the stage, pulsing gently
+#   sunrise    calm      a warm sun rising at the road's far end, rays fanning, light flooding down
+#   rain       moody     glowing rain streaking down over the stage, splash rings on the road
+#   hyperspace lively    star streaks rushing out from the horizon, speed lines down the lanes
+#   lasers     energetic thin concert lasers fanning from the far end, sweeping and flickering
+#   haze       dreamy    a soft glowing fog drifting low across the stage
 const ORDER = ["glow", "pulse", "prism", "ripple", "dust", "spotlights",
-	"shimmer", "heartbeat", "lanechase", "comets", "aurora", "starfall", "bloom", "equalizer", "neongrid", "fireflies"]
+	"shimmer", "heartbeat", "lanechase", "comets", "aurora", "starfall", "bloom", "equalizer", "neongrid", "fireflies",
+	"sunrise", "rain", "hyperspace", "lasers", "haze"]
 const NAMES = {"glow": "Glow", "pulse": "Pulse", "prism": "Prism", "ripple": "Ripple", "dust": "Gold dust", "spotlights": "Spotlights",
 	"shimmer": "Shimmer", "heartbeat": "Heartbeat", "lanechase": "Lane chase", "comets": "Comets", "aurora": "Aurora",
-	"starfall": "Starfall", "bloom": "Bloom", "equalizer": "Equalizer", "neongrid": "Neon grid", "fireflies": "Fireflies"}
+	"starfall": "Starfall", "bloom": "Bloom", "equalizer": "Equalizer", "neongrid": "Neon grid", "fireflies": "Fireflies",
+	"sunrise": "Sunrise", "rain": "Rain", "hyperspace": "Hyperspace", "lasers": "Lasers", "haze": "Haze"}
 const LEVELS = {"glow": "mild", "pulse": "moderate", "prism": "wild", "ripple": "flowing", "dust": "festive", "spotlights": "showtime",
 	"shimmer": "mild", "heartbeat": "moderate", "lanechase": "lively", "comets": "lively", "aurora": "calm",
-	"starfall": "calm", "bloom": "elegant", "equalizer": "festive", "neongrid": "retro", "fireflies": "calm"}
+	"starfall": "calm", "bloom": "elegant", "equalizer": "festive", "neongrid": "retro", "fireflies": "calm",
+	"sunrise": "calm", "rain": "moody", "hyperspace": "lively", "lasers": "energetic", "haze": "dreamy"}
 # Seconds each scene's preview covers (in play its length follows the note: highway_3d.gd go_wild).
 const TIMES = {"glow": 2.4, "pulse": 3.0, "prism": 3.2, "ripple": 3.0, "dust": 3.5, "spotlights": 3.5,
 	"shimmer": 2.8, "heartbeat": 3.0, "lanechase": 3.0, "comets": 3.0, "aurora": 4.0,
-	"starfall": 3.5, "bloom": 3.5, "equalizer": 3.5, "neongrid": 3.5, "fireflies": 4.0}
+	"starfall": 3.5, "bloom": 3.5, "equalizer": 3.5, "neongrid": 3.5, "fireflies": 4.0,
+	"sunrise": 3.5, "rain": 3.5, "hyperspace": 3.5, "lasers": 3.5, "haze": 3.5}
 # The colour of its star on the timeline and on recorder notes.
 const TINTS = {"glow": Color("fff0c8"), "pulse": Color("5fd8ff"), "prism": Color("ffd257"), "ripple": Color("8fe9ff"), "dust": Color("ffc94a"), "spotlights": Color("fff6e2"),
 	"shimmer": Color("f2f6ff"), "heartbeat": Color("ff6f7d"), "lanechase": Color("ffb347"), "comets": Color("ffe08a"), "aurora": Color("7dffc8"),
-	"starfall": Color("c9d4ff"), "bloom": Color("ffb6e0"), "equalizer": Color("9cff8a"), "neongrid": Color("ff5fd2"), "fireflies": Color("e8ff8a")}
+	"starfall": Color("c9d4ff"), "bloom": Color("ffb6e0"), "equalizer": Color("9cff8a"), "neongrid": Color("ff5fd2"), "fireflies": Color("e8ff8a"),
+	"sunrise": Color("ffb35c"), "rain": Color("9fc6ff"), "hyperspace": Color("d8e6ff"), "lasers": Color("c46bff"), "haze": Color("e6d2b8")}
 # Its animated preview for the picker (tools: godot_tests/make_stage_fx_previews.gd): PREVIEW_FRAMES
 # frames side by side, each PREVIEW_SIZE.
 const PREVIEW_DIR = "res://assets/synk_mode/stage_fx/"

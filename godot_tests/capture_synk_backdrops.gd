@@ -20,11 +20,16 @@ func hide_all_but_stage(g: Node) -> void:
 	for child in g.field.get_children():
 		if child is CanvasItem and not child.is_ancestor_of(world): child.visible=false
 func run() -> void:
+	var prefs_path = "user://preferences.cfg"
+	var saved = FileAccess.get_file_as_bytes(prefs_path) if FileAccess.file_exists(prefs_path) else PackedByteArray()
+	var only = OS.get_cmdline_user_args()   # keys after "--": capture just those
 	AudioServer.set_bus_mute(0,true)
 	root.size=Vector2i(1280,629)   # the cards' shape (352x173)
+	var full = OS.get_environment("SYNK_FULL_CARD") == "1"
 	var g=load("res://scenes/main.tscn").instantiate(); root.add_child(g)
 	await process_frame; await process_frame
 	for key in g.SYNK_BACKDROPS:
+		if not only.is_empty() and not key in only: continue
 		# One note far off, so none is on screen; the combo is set by hand so the stage glows as it
 		# does mid-song.
 		var notes=[SynkChart.note(60.0,6,"tap")]
@@ -41,8 +46,11 @@ func run() -> void:
 			hide_all_but_stage(g)
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var image: Image=root.get_texture().get_image()
+		# The stage's own view: none of the 2D HUD or panels over it, whatever is left showing.
+		var image: Image=g.field.viewport.get_texture().get_image(); image.convert(Image.FORMAT_RGB8)
+		if full: image.save_png("res://recordings/backdrop_full_%s.png" % key); print("captured ",key); continue
 		image.resize(SIZE.x,SIZE.y,Image.INTERPOLATE_LANCZOS)
 		image.save_png("res://assets/synk_mode/backdrops/%s.png" % key)
 		print("captured ",key)
+	var f = FileAccess.open(prefs_path, FileAccess.WRITE); f.store_buffer(saved); f.close()
 	quit(0)

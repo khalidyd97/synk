@@ -73,13 +73,23 @@ vec3 wild_hue(float h) {
 }
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
-// 14 Neon grid, 15 Fireflies.
+// 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
 // Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
 uniform vec2 bar_screen = vec2(0.5, 0.85);
+// Where the road's far end is on screen (0..1): Sunrise, Hyperspace and Lasers start from it.
+uniform vec2 vanish_screen = vec2(0.5, 0.05);
 float wild_hash(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
+// A hash of a grid cell without sin(): a cell and its neighbours always agree on their shared
+// corners (sin of large values can differ between two ways of computing the same input, which
+// leaves straight seams in noise built on it).
+float wild_cell_hash(vec2 cell) {
+	vec3 p3 = fract(vec3(cell.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 // Gold dust: three layers of specks falling and drifting down the screen, each twinkling.
 float wild_dust(vec2 uv, float aspect_ratio, float t) {
 	float total = 0.0;
@@ -182,6 +192,79 @@ vec3 wild_eq(vec2 uv, float low, float melody, float beats) {
 	colr = mix(colr, vec3(1.0, 0.4, 0.35), smoothstep(0.45, 0.65, h));
 	float cap = exp(-pow((h - level - 0.012) / 0.005, 2.0)) * gap;
 	return colr * (step(h, level) * gap * segs * 0.75 + cap * 1.2);
+}
+// Soft value noise and a few octaves of it (Haze's fog).
+float wild_vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	float a = wild_cell_hash(i); float b = wild_cell_hash(i + vec2(1.0, 0.0));
+	float c = wild_cell_hash(i + vec2(0.0, 1.0)); float d = wild_cell_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float wild_fbm(vec2 p) {
+	float v = 0.0; float amp = 0.5;
+	for (int i = 0; i < 4; i++) { v += amp * wild_vnoise(p); p = p * 2.03 + vec2(17.0, 9.0); amp *= 0.5; }
+	return v;
+}
+// Haze: a fog bank drifting low across the screen.
+float wild_haze(vec2 uv, float aspect_ratio, float t) {
+	vec2 p = vec2(uv.x * aspect_ratio * 2.2 + t * 0.25, uv.y * 3.5 - t * 0.05);
+	float n = wild_fbm(p + vec2(wild_fbm(p * 0.7 + t * 0.1) * 1.5, 0.0));
+	return smoothstep(0.3, 0.75, n) * smoothstep(0.1, 0.75, uv.y);
+}
+// Rain: three layers of slanted streaks falling fast, brightest at their lower end.
+float wild_rain(vec2 uv, float aspect_ratio, float t) {
+	float total = 0.0;
+	for (int layer = 0; layer < 3; layer++) {
+		float fl = float(layer);
+		vec2 p = vec2(uv.x * aspect_ratio, uv.y);
+		p.x += p.y * 0.18;
+		p *= vec2(26.0 + fl * 12.0, 4.0 + fl);
+		p.y -= t * (9.0 + fl * 3.0);
+		vec2 cell = floor(p); vec2 f = fract(p);
+		float h = wild_hash(cell.x * 13.7 + cell.y * 71.3 + fl * 29.0);
+		if (h < 0.55) continue;
+		float x = 0.2 + 0.6 * wild_hash(h * 7.0);
+		float len = 0.35 + 0.4 * wild_hash(h * 11.0);
+		total += smoothstep(0.07, 0.0, abs(f.x - x)) * step(f.y, len) * (f.y / len) * (0.7 - fl * 0.15);
+	}
+	return total;
+}
+// Hyperspace: star streaks rushing outward from origin, speeding up as they go.
+float wild_warp(vec2 uv, float aspect_ratio, vec2 origin, float t) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float turn = (atan(d.y, d.x) + 3.14159265) / 6.2831853 * 140.0;
+	float h = wild_hash(floor(turn) * 3.7);
+	float across = abs(fract(turn) - 0.5);
+	float pos = fract(h * 5.0 + t * (0.5 + h) * 0.6);
+	float head = pos * pos * 1.8; float len = 0.05 + pos * 0.35;
+	float along = (r < head && r > head - len) ? (r - (head - len)) / len : 0.0;
+	return smoothstep(0.18, 0.0, across) * along * step(0.35, h) * smoothstep(0.02, 0.1, r);
+}
+// Lasers: six thin beams fanning down from origin, sweeping and flickering on the half beat.
+float wild_lasers(vec2 uv, float aspect_ratio, vec2 origin, float t, float beats) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float ang = atan(d.x, d.y);
+	float total = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float fi = float(i);
+		float aim = -1.25 + fi * 0.5 + 0.35 * sin(t * 1.6 + fi * 1.3);
+		float perp = abs(sin(ang - aim)) * r;
+		float beam = exp(-pow(perp / 0.0025, 2.0)) + exp(-pow(perp / 0.012, 2.0)) * 0.3;
+		float flicker = 0.55 + 0.45 * step(0.5, fract(beats * 2.0 + fi * 0.25));
+		total += beam * flicker * step(0.0, cos(ang - aim)) * smoothstep(0.0, 0.03, r) * exp(-r * 0.6);
+	}
+	return total;
+}
+// Sunrise: a warm sun rising at origin, rays fanning from it.
+vec3 wild_sunrise(vec2 uv, float aspect_ratio, vec2 origin, float t) {
+	vec2 d = vec2((uv.x - origin.x) * aspect_ratio, uv.y - origin.y);
+	float r = length(d);
+	float up = smoothstep(0.0, 1.4, t);
+	float rays = pow(max(0.0, cos(atan(d.x, d.y) * 9.0 + 0.15 * sin(t * 0.7))), 10.0) * exp(-r * 1.3);
+	float glow = exp(-r * r / 0.02) * 1.2 + exp(-r * 2.2) * 0.6;
+	return mix(vec3(1.0, 0.55, 0.2), vec3(1.0, 0.85, 0.55), exp(-r * 3.0)) * (glow + rays * 0.5) * up;
 }
 // Fireflies: soft orbs drifting up and swaying, each glowing and dimming at its own pace.
 float wild_fireflies(vec2 uv, float aspect_ratio, float t) {
@@ -425,10 +508,43 @@ void fragment() {
 			float beat_line = 1.0 - smoothstep(0.0, max(fwidth(beat) * 1.5, 0.01), bd);
 			col *= 1.0 - wild * 0.3;
 			post += wild * (vec3(0.2, 0.9, 1.0) * lane_line * 0.5 + vec3(1.0, 0.3, 0.85) * beat_line * (0.45 + 0.55 * wild_beat)) * glass * smoothstep(0.02, 0.15, q) * step(side, edge);
-		} else {
+		} else if (wild_scene == 15) {
 			// Fireflies: soft orbs drifting up over the road.
 			vec2 view = VIEWPORT_SIZE;
 			col += wild * mix(GOLD, CREAM, 0.5) * wild_fireflies(SCREEN_UV, view.x / max(view.y, 1.0), wild_t) * 0.9;
+		} else {
+			vec2 view = VIEWPORT_SIZE;
+			float ar = view.x / max(view.y, 1.0);
+			if (wild_scene == 16) {
+				// Sunrise: the sun's glow over the far end, its light flooding down the road toward you.
+				float risen = smoothstep(0.0, 1.6, wild_t);
+				col += wild * wild_sunrise(SCREEN_UV, ar, vanish_screen, wild_t) * 0.35 * glass;
+				col += wild * GOLD * 0.32 * glass * smoothstep(risen * 1.1, risen * 1.1 - 0.35, q);
+				rail_light += wild * rail_light * 0.8 * risen;
+			} else if (wild_scene == 17) {
+				// Rain: a darker road, rain falling over it and splash rings rippling on it.
+				col *= 1.0 - wild * 0.25;
+				col += wild * vec3(0.75, 0.85, 1.0) * wild_rain(SCREEN_UV, ar, wild_t) * 0.5;
+				vec2 drop = vec2(lane * 0.9, q * 14.0);
+				float h = wild_hash(floor(drop.x) * 5.3 + floor(drop.y) * 17.9);
+				// Each splash somewhere in its cell, at its own moment; only some cells have one.
+				vec2 f = fract(drop) - 0.5 - (vec2(wild_hash(h * 3.1), wild_hash(h * 7.7)) - 0.5) * 0.5;
+				float phase = fract(wild_t * 1.1 + h * 3.0);
+				float splash = exp(-pow((length(f * vec2(1.0, 1.6)) - phase * 0.35) / 0.035, 2.0)) * (1.0 - phase) * step(0.72, h);
+				col += wild * CREAM * splash * 0.45 * glass * far_fade;
+			} else if (wild_scene == 18) {
+				// Hyperspace: streaks rushing out from the far end, dashes racing down the lanes.
+				col += wild * CREAM * wild_warp(SCREEN_UV, ar, vanish_screen, wild_t) * 0.9;
+				float lane_line = 1.0 - smoothstep(0.0, 0.08, abs(fract(lane + 0.5) - 0.5));
+				float dash = step(0.6, fract(q * 5.0 - wild_t * 3.0 + wild_hash(floor(lane + 0.5)) * 7.0));
+				col += wild * CREAM * lane_line * dash * 0.35 * glass * smoothstep(0.05, 0.5, q);
+			} else if (wild_scene == 19) {
+				// Lasers: thin beams fanning from the far end across the road, in the song's colours.
+				col += wild * mix(GOLD, CREAM, 0.3) * wild_lasers(SCREEN_UV, ar, vanish_screen, wild_t, beat_now);
+			} else {
+				// Haze: a glowing fog drifting low across the road.
+				col += wild * mix(GOLD, CREAM, 0.5) * wild_haze(SCREEN_UV, ar, wild_t) * 0.6 * glass;
+			}
 		}
 	}
 	col += rail_light;
