@@ -120,10 +120,13 @@ func touch_world_position(p: Vector2) -> Vector3:
 	var hit=Plane(Vector3.UP,.035).intersects_ray(world.camera.project_ray_origin(point),world.camera.project_ray_normal(point))
 	# Native miss shake moves the drawn objects, not calibrated channel rectangles.
 	if hit!=null and game.uses_ssrg_gameplay():hit.x+=world.ssrg_shake_x
-	# Bending road: the lanes have moved with the road, so measure the finger from the road.
-	if hit!=null: hit.x-=world.bend_at(1.0)
+	# Bending road (the song's bends, Stage FX Sway and Twang): the lanes have moved with the road, so
+	# measure the finger from the road where the finger is. The bend is 0 at the line itself, so a
+	# touch above the line has to use the bend at its own depth (q = 1 at the line, warped z).
+	var q=clampf(1.0+hit.z/world.SSRG_STAGE_DISTANCE,0.0,1.6) if hit!=null else 1.0
+	if hit!=null and world.uses_projected_highway(): hit.x-=world.bend_at(q)
 	# Horizon floor: the lanes spread wider toward the player, so measure across the road.
-	if hit!=null and world.road_spread>0.0: hit.x/=world.width_at(clampf(1.0+hit.z/world.SSRG_STAGE_DISTANCE,0.0,1.6))
+	if hit!=null and world.road_spread>0.0: hit.x/=world.width_at(q)
 	return hit if hit!=null else Vector3(0,.035,0)
 
 func input_position(p: Vector2) -> Vector2:

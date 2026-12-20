@@ -3109,6 +3109,14 @@ func _process(delta: float) -> void:
 			visual_song_time=song_time; visual_clock_ready=false
 		elif resume_countdown>0:
 			resume_countdown=maxf(0,resume_countdown-delta)
+			# Resume the music early by the device's output delay, as the song start does (gameplay_start_lead
+			# below), so it is heard exactly as the count ends. Starting it at the end leaves the audio clock
+			# that much behind the paused notes, and they would stop for it (about 0.15 s on iPhone).
+			var resume_head=output_latency()
+			if resume_countdown>0 and ssrg_playable_run and ssrg_resume_position>=0 and resume_head>0 and resume_countdown<=resume_head:
+				audio.stream_paused=false
+				audio.play(clampf(ssrg_resume_position+resume_head-resume_countdown,0,maxf(0,length()-.02)))
+				ssrg_resume_position=-1.0; visual_clock_ready=false
 			if resume_countdown==0:
 				if ssrg_playable_run and ssrg_resume_position>=0:
 					audio.play(ssrg_resume_position);ssrg_resume_position=-1.0
