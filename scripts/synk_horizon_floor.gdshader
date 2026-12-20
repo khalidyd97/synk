@@ -74,7 +74,12 @@ vec3 wild_hue(float h) {
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
 // 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze, 21 Breeze,
-// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo.
+// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo,
+// and the Note focus ones (synk_note_fx.gdshaderinc): 31 Blossom, 32 Starburst, 33 Shockwave,
+// 34 Fountain, 35 Lightning, 36 Vortex, 37 Pillar, 38 Firework, 39 Flare, 40 Laser fan, 41 Ring,
+// 42 Spotlight, 43 Throb, 44 Glitter, 45 Petal burst, 46 Fizz, 47 Confetti, 48 Radar, 49 Crystal,
+// 50 Flame, 51 Orbit, 52 Rocket, 53 Mandala, 54 Soundwave, 55 Hearts, 56 Rainbow, 57 Portal, 58 Shatter,
+// and the Highway ones (the road itself): 59 Sway, 60 Twang, 61 Swell, 62 Lane surge, 63 Dance floor.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
@@ -367,6 +372,9 @@ vec3 wild_moon(vec2 uv, float aspect_ratio, float t) {
 	float halo = exp(-r / 0.12) * 0.30 + exp(-r / 0.35) * 0.10;
 	return vec3(0.86, 0.91, 1.0) * (disc * marks * 0.55 + halo);
 }
+// The Note focus scenes (31 on): where the hit note is on screen (0..1, y down), which they start from.
+uniform vec2 note_screen = vec2(0.5, 0.85);
+#include "res://scripts/synk_note_fx.gdshaderinc"
 const vec3 RIM_LIGHT = vec3(1.0, 0.88, 0.62);
 const vec3 BAR_HOLD_LIGHT = vec3(1.0, 0.70, 0.38);
 
@@ -674,6 +682,53 @@ void fragment() {
 				float fading = pow(0.6, floor(wild_t / every));
 				float echo = exp(-pow((q - pulse_q) / 0.06, 2.0)) * fading;
 				col += wild * CREAM * lane_glow * (echo * 0.55 + 0.10 * smoothstep(0.1, 1.0, q)) * glass;
+			} else if (wild_scene >= 59) {
+				// Highway: the road itself moves (highway_3d.gd wild_bend / wild_spread) or is repainted,
+				// starting from the hit note's lane (wild_origin).
+				float near_note = exp(-pow((lane - wild_origin) / 2.5, 2.0));
+				if (wild_scene == 59 || wild_scene == 60) {
+					// Sway, Twang: the rails and the road catch the light where the road swings furthest.
+					float swing = abs(ssrg_bend_at(q)) / max(abs(ssrg_bend.x), 0.001);
+					rail_light += wild * rail_light * swing * (wild_scene == 59 ? 2.0 : 2.6);
+					col += wild * CREAM * swing * (0.10 + 0.12 * near_note) * glass * smoothstep(0.05, 0.4, q);
+				} else if (wild_scene == 61) {
+					// Swell: the rails flare as the road widens on the beat, a glow running up from the note.
+					rail_light += wild * rail_light * wild_beat * 1.8;
+					col += wild * CREAM * wave_up * (0.2 + 0.5 * near_note) * glass;
+				} else if (wild_scene == 62) {
+					// Lane surge: the note's lane lights first, then the lanes beside it one by one going
+					// out, a surge racing up each to the far end (again on every beat while a hold lasts).
+					float since_hit = wild_t < 1.0 / beats_per_second ? wild_t : fract(beat_now) / beats_per_second;
+					float since = since_hit - floor(abs(lane - wild_origin) + 0.5) * 0.06;
+					float in_lane = exp(-pow((fract(lane + 0.5) - 0.5) / 0.3, 2.0));
+					float column = since > 0.0 ? exp(-since * 2.5) : 0.0;
+					float surge = since > 0.0 ? exp(-pow((q - (1.0 - since * 2.2)) / 0.06, 2.0)) : 0.0;
+					col += wild * mix(GOLD, CREAM, 0.4) * (column * 0.35 + surge * 0.9) * in_lane * glass * step(side, edge) * smoothstep(0.02, 0.2, q);
+					rail_light += wild * rail_light * exp(-max(since_hit, 0.0) * 3.0) * 1.2;
+				} else {
+					// Dance floor: the road turns to tiles (a lane wide, half a beat long, running down with
+					// the notes), each its own colour, lighting up in a diamond wave from the note's tile
+					// and pulsing on the beat.
+					float tile_lane = floor(lane + 0.5);
+					float row = floor(beat * 2.0) - floor(beat_now * 2.0);
+					float dist = abs(tile_lane - floor(wild_origin + 0.5)) + max(row, 0.0);
+					float lit = step(dist, wild_t * 14.0);
+					float fl = fract(lane + 0.5); float fr = fract(beat * 2.0);
+					float tile = smoothstep(0.04, 0.12, fl) * smoothstep(0.96, 0.88, fl) * smoothstep(0.07, 0.18, fr) * smoothstep(0.93, 0.82, fr);
+					float pick = wild_hash(tile_lane * 7.0 + floor(beat * 2.0) * 13.0);
+					float glowing = 0.15 + 0.85 * step(0.45, pick) * (0.4 + 0.6 * wild_beat);
+					col *= 1.0 - wild * 0.25;
+					post += wild * wild_hue(pick * 3.0) * tile * lit * glowing * 0.42 * glass * step(side, edge) * smoothstep(0.03, 0.25, q);
+				}
+			} else if (wild_scene >= 31) {
+				// Note focus: the part over the road of a scene starting from the hit note (the rest is
+				// in the aura). The vivid ones keep their own colours (post).
+				col *= 1.0 - wild * note_focus_dim(wild_scene);
+				vec3 fx = wild * note_focus(wild_scene, SCREEN_UV, ar, note_screen, vanish_screen, wild_t, beat_now) * glass;
+				if (note_focus_vivid(wild_scene)) post += fx; else col += fx;
+				if (wild_scene == 33) rail_light += wild * rail_light * exp(-wild_t * 2.5) * 2.0;
+				else if (wild_scene == 35) rail_light += wild * rail_light * note_lightning_flash(wild_t) * 1.2;
+				else rail_light += wild * rail_light * 0.3;
 			}
 		}
 	}
@@ -760,6 +815,7 @@ void fragment() {
 			else if (wild_scene == 2) bar_flare = wild_hue(wild_t * 0.9) * (metal * (0.6 + 2.2 * wild_beat) + (1.0 - metal) * face * 0.35 * wild_beat);
 			else if (wild_scene == 3) bar_flare = rim_light * metal * (0.3 + 0.9 * wild_beat);
 			else if (wild_scene == 4) bar_flare = rim_light * metal * (0.4 + 1.4 * exp(-wild_t * 3.0));
+			else if (wild_scene == 33 || wild_scene == 35 || wild_scene == 38 || wild_scene == 58) bar_flare = rim_light * metal * (0.4 + 1.6 * exp(-wild_t * 3.0));
 			else if (wild_scene >= 21) bar_flare = rim_light * metal * (0.15 + 0.30 * wild_beat);   // the subtle ones: a gentle shine
 			else bar_flare = rim_light * metal * (0.3 + 1.0 * wild_beat);
 			art.rgb += wild * bar_flare * art.a;

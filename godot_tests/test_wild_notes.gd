@@ -75,6 +75,7 @@ func run():
 	var each_once = grouped.size()==SynkWildScenes.ORDER.size()
 	for scene in SynkWildScenes.ORDER: each_once = each_once and grouped.count(scene)==1
 	check(each_once,"Every scene is in one intensity section")
+	check(SynkWildScenes.GROUPS[0][0]=="Note focus" and SynkWildScenes.GROUPS[0][1].size()==30,"The picker opens with the thirty Note focus scenes")
 	# Dragging over the cards scrolls the list and picks nothing (the app's opening splash, still up
 	# this early in a test, is put away first: it would own the input).
 	for m in root.get_tree().get_nodes_in_group("synk_input_modals"):
@@ -130,6 +131,39 @@ func run():
 	world.update_wild(world.WILD_TAP_HOLD+.2)
 	check(world.wild_level()<1.0 and world.wild_level()>0.0,"It eases out right after")
 	world.wild_age=-1.0
+
+	# Note focus: the scene starts from the hit note's place on screen, and follows a held slide.
+	world.go_wild("shockwave",2.0)
+	var left_spot: Vector2=world.wild_note_screen()
+	world.go_wild("shockwave",10.0)
+	var right_spot: Vector2=world.wild_note_screen()
+	check(left_spot.x<world.wild_bar_screen().x-.05 and right_spot.x>world.wild_bar_screen().x+.05,"Note focus scenes start from the hit note's lane")
+	var glide=SynkChart.note(30.0,2,"slide"); glide.duration=2.0; glide.path=[{"offset":0.0,"lane":2},{"offset":2.0,"lane":10}]
+	var glide_entry={"note":glide,"started":true,"done":false}
+	world.go_wild("vortex",2.0,glide_entry)
+	var game_time=game.song_time
+	game.song_time=31.0
+	world.update_wild(.01)
+	check(world.wild_lane>4.0 and world.wild_lane<8.0,"A held slide carries the focus along with it")
+	game.song_time=game_time
+	world.wild_age=-1.0
+
+	# Highway scenes move the road itself, never the judgment line, and let it go when they end.
+	check(SynkWildScenes.GROUPS[1][0]=="Highway" and SynkWildScenes.GROUPS[1][1].size()==5,"The picker has the five Highway scenes")
+	if world.uses_projected_highway():
+		world.go_wild("sway",3.0); world.wild_age=.5; world.update_ssrg_warp()
+		var swung=false
+		for k in 20: swung=swung or absf(world.bend_at(float(k)/20.0))>.01
+		check(swung and is_zero_approx(world.bend_at(1.0)),"Sway swings the road, not the judgment line")
+		world.go_wild("twang",3.0); world.wild_age=.05; world.update_ssrg_warp()
+		check(absf(world.bend_at(.75))>.01 and is_zero_approx(world.bend_at(1.0)),"Twang shakes the road between the line and the far end")
+		var plain_width=world.width_at(1.0)
+		world.go_wild("swell",3.0); world.wild_age=.02; world.update_ssrg_warp()
+		check(world.width_at(1.0)>plain_width,"Swell widens the road")
+		world.wild_age=-1.0; world.update_ssrg_warp()
+		check(world.wild_bend().x==0.0 and is_equal_approx(world.road_spread,world.horizon_spread()),"The road settles back when the scene ends")
+	else:
+		check(false,"The play highway is projected (needed for the Highway scenes)")
 
 	# A hold or slide keeps it going as long as it is held, then eases out.
 	var hold=SynkChart.note(20.0,6,"hold"); hold.duration=3.0; hold.wild="aurora"

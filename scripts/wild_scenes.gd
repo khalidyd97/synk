@@ -35,27 +35,90 @@ extends RefCounted
 #   bubbles    light     soft bubbles of light rising and swaying
 #   afterglow  warm      the sky blushing rose and violet, a faint warmth on the road
 #   echo       soft      the hit note's lane glowing up the road, fading like an echo
+# Note focus: these start from the hit note itself, wherever it is on the bar (a slide's as it moves):
+#   blossom    elegant   a turning flower of light opening from the note
+#   starburst  lively    star streaks rushing out from the note in every direction
+#   shockwave  intense   one sharp ring blasting out from the note, its edge split into colours
+#   fountain   festive   sparks shooting up from the note, arcing out and falling back
+#   lightning  intense   forked bolts crackling from the note up into the sky
+#   vortex     hypnotic  spiral arms of light swirling into the note
+#   pillar     showtime  a column of light shooting up from the note, rings rising along it
+#   firework   festive   a shell launched from the note, bursting into colours overhead
+#   flare      warm      a sun flaring at the note, its rays fanning out
+#   laserfan   energetic green concert lasers fanning up from the note
+#   ring       soft      a ring of light opening round the note, then breathing
+#   spotlight  showtime  one stage spotlight landing on the note, the stage dimming round it
+#   throb      moderate  the note thumping twice per beat (lub-dub), a ring going out with each
+#   glitter    gentle    glints twinkling round the note, spreading wider
+#   petalburst gentle    petals bursting out of the note and drifting down
+#   fizz       light     bubbles fizzing up from the note
+#   confetti   festive   confetti bursting from the note, fluttering down in colours
+#   radar      retro     a radar sweep turning round the note, blips lighting as it passes
+#   crystal    elegant   ice crystal shards growing out of the note
+#   flame      warm      a flame rising from the note, flickering
+#   orbit      lively    three orbs circling the note with comet trails
+#   rocket     lively    a rocket shooting from the note up the road to its far end
+#   mandala    elegant   turning rings of geometric light round the note
+#   soundwave  energetic a waveform rippling out sideways from the note along the bar
+#   hearts     sweet     hearts floating up from the note
+#   rainbow    vivid     a fan of rainbow light rising from the note
+#   portal     mystic    a glowing portal opening at the note, swirling inside
+#   shatter    intense   the screen cracking like glass from the note
+# (ripple and echo above start from the note too, and are in this section of the picker.)
+# Highway: these move or repaint the road itself, starting from the hit note (notes, rails and touches
+# all move with the road, so judging is unchanged):
+#   sway       flowing   the road swings sideways, a wave running up it from the note toward its side
+#   twang      lively    the road quivers like a plucked string, ringing out after the hit
+#   swell      moderate  the road breathes wider on the beat, a glow rising from the note
+#   lanesurge  energetic the note's lane lights up to the far end, then the lanes beside it, one by one
+#   dancefloor festive   the road turns to coloured tiles, lighting up in a wave from the note
 # The shaders number the scenes by their place in ORDER, so new scenes go on the end.
 const ORDER = ["glow", "pulse", "prism", "ripple", "dust", "spotlights",
 	"shimmer", "heartbeat", "lanechase", "comets", "aurora", "starfall", "bloom", "equalizer", "neongrid", "fireflies",
 	"sunrise", "rain", "hyperspace", "lasers", "haze",
-	"breeze", "candle", "moonlight", "sparkle", "tide", "halo", "petals", "bubbles", "afterglow", "echo"]
+	"breeze", "candle", "moonlight", "sparkle", "tide", "halo", "petals", "bubbles", "afterglow", "echo",
+	"blossom", "starburst", "shockwave", "fountain", "lightning", "vortex", "pillar", "firework",
+	"flare", "laserfan", "ring", "spotlight", "throb", "glitter", "petalburst", "fizz",
+	"confetti", "radar", "crystal", "flame", "orbit", "rocket", "mandala", "soundwave", "hearts", "rainbow", "portal", "shatter",
+	"sway", "twang", "swell", "lanesurge", "dancefloor"]
+# The scenes that move or repaint the road itself (the picker's Highway section).
+const HIGHWAY = ["sway", "twang", "swell", "lanesurge", "dancefloor"]
+# The scenes that start from the hit note (the picker's Note focus section).
+const NOTE_FOCUS = ["ripple", "echo", "blossom", "starburst", "shockwave", "fountain", "lightning", "vortex", "pillar", "firework",
+	"flare", "laserfan", "ring", "spotlight", "throb", "glitter", "petalburst", "fizz",
+	"confetti", "radar", "crystal", "flame", "orbit", "rocket", "mandala", "soundwave", "hearts", "rainbow", "portal", "shatter"]
 const NAMES = {"glow": "Glow", "pulse": "Pulse", "prism": "Prism", "ripple": "Ripple", "dust": "Gold dust", "spotlights": "Spotlights",
 	"shimmer": "Shimmer", "heartbeat": "Heartbeat", "lanechase": "Lane chase", "comets": "Comets", "aurora": "Aurora",
 	"starfall": "Starfall", "bloom": "Bloom", "equalizer": "Equalizer", "neongrid": "Neon grid", "fireflies": "Fireflies",
 	"sunrise": "Sunrise", "rain": "Rain", "hyperspace": "Hyperspace", "lasers": "Lasers", "haze": "Haze",
 	"breeze": "Breeze", "candle": "Candlelight", "moonlight": "Moonlight", "sparkle": "Sparkle", "tide": "Tide",
-	"halo": "Halo", "petals": "Petals", "bubbles": "Bubbles", "afterglow": "Afterglow", "echo": "Echo"}
+	"halo": "Halo", "petals": "Petals", "bubbles": "Bubbles", "afterglow": "Afterglow", "echo": "Echo",
+	"blossom": "Blossom", "starburst": "Starburst", "shockwave": "Shockwave", "fountain": "Fountain",
+	"lightning": "Lightning", "vortex": "Vortex", "pillar": "Pillar", "firework": "Firework",
+	"flare": "Flare", "laserfan": "Laser fan", "ring": "Ring", "spotlight": "Spotlight", "throb": "Throb",
+	"glitter": "Glitter", "petalburst": "Petal burst", "fizz": "Fizz", "confetti": "Confetti", "radar": "Radar",
+	"crystal": "Crystal", "flame": "Flame", "orbit": "Orbit", "rocket": "Rocket", "mandala": "Mandala",
+	"soundwave": "Soundwave", "hearts": "Hearts", "rainbow": "Rainbow", "portal": "Portal", "shatter": "Shatter",
+	"sway": "Sway", "twang": "Twang", "swell": "Swell", "lanesurge": "Lane surge", "dancefloor": "Dance floor"}
 const LEVELS = {"glow": "mild", "pulse": "moderate", "prism": "wild", "ripple": "flowing", "dust": "festive", "spotlights": "showtime",
 	"shimmer": "mild", "heartbeat": "moderate", "lanechase": "lively", "comets": "lively", "aurora": "calm",
 	"starfall": "calm", "bloom": "elegant", "equalizer": "festive", "neongrid": "retro", "fireflies": "calm",
 	"sunrise": "calm", "rain": "moody", "hyperspace": "lively", "lasers": "energetic", "haze": "dreamy",
 	"breeze": "gentle", "candle": "warm", "moonlight": "calm", "sparkle": "gentle", "tide": "flowing",
-	"halo": "soft", "petals": "gentle", "bubbles": "light", "afterglow": "warm", "echo": "soft"}
-# The picker's sections, by how strong the scene is.
+	"halo": "soft", "petals": "gentle", "bubbles": "light", "afterglow": "warm", "echo": "soft",
+	"blossom": "elegant", "starburst": "lively", "shockwave": "intense", "fountain": "festive",
+	"lightning": "intense", "vortex": "hypnotic", "pillar": "showtime", "firework": "festive",
+	"flare": "warm", "laserfan": "energetic", "ring": "soft", "spotlight": "showtime", "throb": "moderate",
+	"glitter": "gentle", "petalburst": "gentle", "fizz": "light", "confetti": "festive", "radar": "retro",
+	"crystal": "elegant", "flame": "warm", "orbit": "lively", "rocket": "lively", "mandala": "elegant",
+	"soundwave": "energetic", "hearts": "sweet", "rainbow": "vivid", "portal": "mystic", "shatter": "intense",
+	"sway": "flowing", "twang": "lively", "swell": "moderate", "lanesurge": "energetic", "dancefloor": "festive"}
+# The picker's sections: the note-focused scenes, then the rest by how strong the scene is.
 const GROUPS = [
-	["Subtle", ["glow", "shimmer", "ripple", "aurora", "starfall", "fireflies", "sunrise", "haze",
-		"breeze", "candle", "moonlight", "sparkle", "tide", "halo", "petals", "bubbles", "afterglow", "echo"]],
+	["Note focus", NOTE_FOCUS],
+	["Highway", HIGHWAY],
+	["Subtle", ["glow", "shimmer", "aurora", "starfall", "fireflies", "sunrise", "haze",
+		"breeze", "candle", "moonlight", "sparkle", "tide", "halo", "petals", "bubbles", "afterglow"]],
 	["Moderate", ["bloom", "dust", "spotlights", "heartbeat", "rain", "comets", "lanechase", "equalizer"]],
 	["Intense", ["pulse", "neongrid", "hyperspace", "lasers", "prism"]]]
 # Seconds each scene's preview covers (in play its length follows the note: highway_3d.gd go_wild).
@@ -64,14 +127,28 @@ const TIMES = {"glow": 2.4, "pulse": 3.0, "prism": 3.2, "ripple": 3.0, "dust": 3
 	"starfall": 3.5, "bloom": 3.5, "equalizer": 3.5, "neongrid": 3.5, "fireflies": 4.0,
 	"sunrise": 3.5, "rain": 3.5, "hyperspace": 3.5, "lasers": 3.5, "haze": 3.5,
 	"breeze": 4.0, "candle": 3.5, "moonlight": 4.0, "sparkle": 3.5, "tide": 4.0,
-	"halo": 3.5, "petals": 4.0, "bubbles": 4.0, "afterglow": 4.0, "echo": 3.0}
+	"halo": 3.5, "petals": 4.0, "bubbles": 4.0, "afterglow": 4.0, "echo": 3.0,
+	"blossom": 3.5, "starburst": 3.0, "shockwave": 2.6, "fountain": 3.0,
+	"lightning": 3.0, "vortex": 3.5, "pillar": 3.0, "firework": 3.0,
+	"flare": 3.0, "laserfan": 3.0, "ring": 3.0, "spotlight": 3.0, "throb": 3.0,
+	"glitter": 3.0, "petalburst": 3.0, "fizz": 3.0, "confetti": 3.0, "radar": 3.0,
+	"crystal": 3.0, "flame": 3.0, "orbit": 3.0, "rocket": 3.0, "mandala": 3.5,
+	"soundwave": 3.0, "hearts": 3.0, "rainbow": 3.0, "portal": 3.0, "shatter": 2.6,
+	"sway": 3.0, "twang": 2.6, "swell": 3.0, "lanesurge": 3.0, "dancefloor": 3.5}
 # The colour of its star on the timeline and on recorder notes.
 const TINTS = {"glow": Color("fff0c8"), "pulse": Color("5fd8ff"), "prism": Color("ffd257"), "ripple": Color("8fe9ff"), "dust": Color("ffc94a"), "spotlights": Color("fff6e2"),
 	"shimmer": Color("f2f6ff"), "heartbeat": Color("ff6f7d"), "lanechase": Color("ffb347"), "comets": Color("ffe08a"), "aurora": Color("7dffc8"),
 	"starfall": Color("c9d4ff"), "bloom": Color("ffb6e0"), "equalizer": Color("9cff8a"), "neongrid": Color("ff5fd2"), "fireflies": Color("e8ff8a"),
 	"sunrise": Color("ffb35c"), "rain": Color("9fc6ff"), "hyperspace": Color("d8e6ff"), "lasers": Color("c46bff"), "haze": Color("e6d2b8"),
 	"breeze": Color("d6f5ef"), "candle": Color("ffc078"), "moonlight": Color("dfe8ff"), "sparkle": Color("fffbe0"), "tide": Color("9fe3e0"),
-	"halo": Color("fff2d6"), "petals": Color("ffc2d4"), "bubbles": Color("bfe9ff"), "afterglow": Color("f7a8c4"), "echo": Color("ffe7b0")}
+	"halo": Color("fff2d6"), "petals": Color("ffc2d4"), "bubbles": Color("bfe9ff"), "afterglow": Color("f7a8c4"), "echo": Color("ffe7b0"),
+	"blossom": Color("ffc8ea"), "starburst": Color("e4ecff"), "shockwave": Color("ff8ad8"), "fountain": Color("ffd37a"),
+	"lightning": Color("a8c8ff"), "vortex": Color("b58cff"), "pillar": Color("fff4c2"), "firework": Color("ff9f6b"),
+	"flare": Color("ffb35c"), "laserfan": Color("7dff9a"), "ring": Color("fff2d6"), "spotlight": Color("fff6e2"), "throb": Color("ff6f7d"),
+	"glitter": Color("fffbe0"), "petalburst": Color("ffc2d4"), "fizz": Color("bfe9ff"), "confetti": Color("ffd257"), "radar": Color("6dff9e"),
+	"crystal": Color("bdf4ff"), "flame": Color("ff8a3d"), "orbit": Color("8fd0ff"), "rocket": Color("ffe08a"), "mandala": Color("ffd98a"),
+	"soundwave": Color("7de8ff"), "hearts": Color("ff7aa8"), "rainbow": Color("c9a2ff"), "portal": Color("6fe3d6"), "shatter": Color("e8f2ff"),
+	"sway": Color("9fe3e0"), "twang": Color("ffe08a"), "swell": Color("fff0c8"), "lanesurge": Color("ffb347"), "dancefloor": Color("ff5fd2")}
 # Its animated preview for the picker (tools: godot_tests/make_stage_fx_previews.gd): PREVIEW_FRAMES
 # frames side by side, each PREVIEW_SIZE.
 const PREVIEW_DIR = "res://assets/synk_mode/stage_fx/"

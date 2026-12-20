@@ -41,7 +41,8 @@ func run() -> void:
 	for row in scenes.size():
 		var scene: String = scenes[row]
 		world.clear_hit_effects()
-		world.go_wild(scene, 6.0)
+		# The Note focus scenes start from the hit note: one off to the left, so that shows.
+		world.go_wild(scene, 3.0 if scene in SynkWildScenes.NOTE_FOCUS or scene in SynkWildScenes.HIGHWAY else 6.0)
 		world.wild_fade_from = -1.0   # full strength all through the preview (as a held note)
 		var run_time: float = float(SynkWildScenes.TIMES[scene]) - .9
 		var strip = Image.create(size.x * frames, size.y, false, Image.FORMAT_RGB8)
@@ -52,7 +53,7 @@ func run() -> void:
 			# The scene's hit bursts, as they would have fired by now.
 			while not world.wild_bursts.is_empty() and age >= float(world.wild_bursts[0].at):
 				world.spawn_hit(float(world.wild_bursts.pop_front().lane), "tap")
-			for _i in 2: world._process(0.0); world.ssrg_theme._process(0.0)
+			for _i in 2: world._process(0.0); world.ssrg_theme._process(0.0); world.update_ssrg_warp()
 			await process_frame; await RenderingServer.frame_post_draw
 			var img: Image = game.field.viewport.get_texture().get_image(); img.convert(Image.FORMAT_RGB8)
 			img.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS)

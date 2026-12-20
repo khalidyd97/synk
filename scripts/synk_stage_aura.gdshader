@@ -37,7 +37,12 @@ vec3 wild_hue(float h) {
 // Which scene (wild_scenes.gd ORDER): 0 Glow, 1 Pulse, 2 Prism, 3 Ripple, 4 Gold dust, 5 Spotlights,
 // 6 Shimmer, 7 Heartbeat, 8 Lane chase, 9 Comets, 10 Aurora, 11 Starfall, 12 Bloom, 13 Equalizer,
 // 14 Neon grid, 15 Fireflies, 16 Sunrise, 17 Rain, 18 Hyperspace, 19 Lasers, 20 Haze, 21 Breeze,
-// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo.
+// 22 Candlelight, 23 Moonlight, 24 Sparkle, 25 Tide, 26 Halo, 27 Petals, 28 Bubbles, 29 Afterglow, 30 Echo,
+// and the Note focus ones (synk_note_fx.gdshaderinc): 31 Blossom, 32 Starburst, 33 Shockwave,
+// 34 Fountain, 35 Lightning, 36 Vortex, 37 Pillar, 38 Firework, 39 Flare, 40 Laser fan, 41 Ring,
+// 42 Spotlight, 43 Throb, 44 Glitter, 45 Petal burst, 46 Fizz, 47 Confetti, 48 Radar, 49 Crystal,
+// 50 Flame, 51 Orbit, 52 Rocket, 53 Mandala, 54 Soundwave, 55 Hearts, 56 Rainbow, 57 Portal, 58 Shatter,
+// and the Highway ones (the road itself): 59 Sway, 60 Twang, 61 Swell, 62 Lane surge, 63 Dance floor.
 uniform int wild_scene = 2;
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
@@ -328,6 +333,9 @@ vec3 wild_moon(vec2 uv, float aspect_ratio, float t) {
 	float halo = exp(-r / 0.12) * 0.30 + exp(-r / 0.35) * 0.10;
 	return vec3(0.86, 0.91, 1.0) * (disc * marks * 0.55 + halo);
 }
+// The Note focus scenes (31 on): where the hit note is on screen (0..1, y down), which they start from.
+uniform vec2 note_screen = vec2(0.5, 0.85);
+#include "res://scripts/synk_note_fx.gdshaderinc"
 
 float road_front(float b) {
 	float x = clamp((b - 0.12) / 0.40, 0.0, 1.0);
@@ -968,6 +976,14 @@ void fragment() {
 		} else if (wild_scene == 30) {
 			// Echo: the stage breathes very faintly with each echo.
 			col *= 1.0 + wild * 0.10 * pow(0.6, floor(wild_t / 1.1)) * (1.0 - fract(wild_t / 1.1));
+		} else if (wild_scene >= 31) {
+			// Note focus: the part beside and above the road of a scene starting from the hit note.
+			// Lightning lights the whole stage with each strike; Shockwave with its blast.
+			if (wild_scene == 35) col *= 1.0 + wild * 0.6 * note_lightning_flash(wild_t);
+			else if (wild_scene == 33) col *= 1.0 + wild * 0.5 * exp(-wild_t * 4.0);
+			col *= 1.0 - wild * note_focus_dim(wild_scene);
+			vec3 fx = wild * note_focus(wild_scene, at, aspect, note_screen, vanish, wild_t, beats_total);
+			if (note_focus_vivid(wild_scene)) post += fx; else col += fx;
 		} else {
 			// Shimmer, Lane chase and Comets: the stage brightens a little on the beat.
 			col *= 1.0 + wild * 0.25 * pump;

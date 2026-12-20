@@ -222,12 +222,15 @@ func update_ssrg_warp() -> void:
 	RenderingServer.global_shader_parameter_set("ssrg_reveal_from",stage_reveal_from(reveal_progress()))
 	RenderingServer.global_shader_parameter_set("ssrg_even",EVEN_FAR_SCALE if even_view() and uses_projected_highway() else 0.0)
 	bend=bend_state()
+	# A Highway Stage FX scene swinging the road takes over from the bending road while it runs.
+	var wild_swing=wild_bend()
+	if wild_swing.x!=0.0: bend=wild_swing
 	RenderingServer.global_shader_parameter_set("ssrg_bend",bend)
 	road_flare=FLARE if curved_road_on() else 0.0
 	road_flare_far=FLARE_FAR
 	RenderingServer.global_shader_parameter_set("ssrg_flare",road_flare)
 	RenderingServer.global_shader_parameter_set("ssrg_flare_far",road_flare_far)
-	road_spread=horizon_spread()
+	road_spread=horizon_spread()+wild_spread()
 	RenderingServer.global_shader_parameter_set("ssrg_spread",road_spread)
 	var shift=bend_at(1.0)
 	if ssrg_theme:
@@ -1167,6 +1170,26 @@ func go_wild(scene: String = "prism", lane: float = -1.0, entry: Dictionary = {}
 					if burst >= 0 and burst < count: wild_bursts.append({"at": step / 2 * WILD_BURST_STEP, "lane": float(burst)})
 		"ripple":
 			wild_bursts.append({"at": 0.0, "lane": wild_lane})
+		# Note focus: everything starts from the hit note (wild_note_screen).
+		"blossom", "vortex", "ring", "glitter", "petalburst", "fizz", "mandala", "hearts", "portal", "throb", "flame", "crystal":
+			pass
+		"starburst", "fountain", "pillar", "flare", "laserfan", "spotlight", "confetti", "radar", "orbit", "rocket", "soundwave", "rainbow":
+			rail_flare()
+		"shockwave", "lightning", "shatter":
+			rail_flare(); shake_on_miss()
+			wild_bursts.append({"at": 0.0, "lane": wild_lane})
+			for side in [-1, 1]:
+				if wild_lane + side * 2 >= 0.0 and wild_lane + side * 2 < count: wild_bursts.append({"at": .09, "lane": wild_lane + side * 2})
+		"firework":
+			# The shell bursts overhead a moment after the hit (synk_horizon_floor.gdshader wild_firework).
+			rail_flare()
+			wild_bursts.append({"at": 0.0, "lane": wild_lane})
+		# Highway: the road itself moves (wild_bend, wild_spread) or is repainted (the road shader).
+		"sway", "swell", "lanesurge":
+			rail_flare()
+		"twang", "dancefloor":
+			rail_flare()
+			wild_bursts.append({"at": 0.0, "lane": wild_lane})
 	wild_bursts.sort_custom(func(a, b): return float(a.at) < float(b.at))
 # 0..1: full while it lasts, then easing out.
 func wild_level() -> float:
@@ -1185,11 +1208,58 @@ func wild_bar_screen() -> Vector2:
 	var view = get_viewport().get_visible_rect().size
 	if view.x <= 0.0: return Vector2(.5, .85)
 	return camera.unproject_position(warp_point(Vector3.ZERO)) / view
+# --- Highway scenes: the road itself moves ---
+# Sway: an S-swing (the bending road's shape, ssrg_bend) running up the road from the line to the far
+# end, toward the hit note's side first and the other way on the next pass, one pass every
+# SWAY_PASS seconds. Twang: the whole road quivers between the line and the far end like a plucked
+# string, ringing out (plucked again on every beat while a hold lasts). Both are held at the
+# line itself, so the judgment bar never moves. Swell: the road widens on every beat.
+const SWAY_PASS = 1.3
+const SWAY_WAVE = .9
+const SWAY_LANES = 1.6
+const TWANG_LANES = 1.4
+const TWANG_HZ = 3.2
+const SWELL_KICK = .16
+func wild_moves_road() -> bool:
+	return wild_age >= 0.0 and wild_scene in ["sway", "twang", "swell"] and game != null and game.mode in ["play", "paused"] \
+		and uses_projected_highway() and not even_view()
+func wild_beats() -> float: return (render_time() - game.chart_offset()) * game.chart_bpm() / 60.0
+func wild_bend() -> Vector4:
+	var none = Vector4(0, 0, 1, 1)
+	if not wild_moves_road(): return none
+	var level = wild_level()
+	if wild_scene == "sway":
+		var pass_index = floori(wild_age / SWAY_PASS)
+		var side = 1.0 if wild_lane >= float(wild_lanes()[1]) else -1.0
+		if pass_index % 2 == 1: side = -side
+		# It sets off just above the line (never over it) and swells in as it goes.
+		var into = fmod(wild_age, SWAY_PASS)
+		var travelled = into * BEND_SHOW / SWAY_PASS
+		return Vector4(SWAY_LANES * SSRG_STEP * side * level * smoothstep(0.0, .2, into), travelled, SWAY_WAVE, BEND_SHOW)
+	if wild_scene == "twang":
+		var ring = exp(-wild_age * 1.7)
+		if not wild_entry.is_empty(): ring = maxf(ring, .6 * exp(-fposmod(wild_beats(), 1.0) * 3.0))
+		var amount = TWANG_LANES * SSRG_STEP * sin(wild_age * TAU * TWANG_HZ) * ring * level
+		return Vector4(amount if absf(amount) > .0001 else .0001, 0.0, BEND_SHOW, BEND_SHOW)
+	return none
+func wild_spread() -> float:
+	if not wild_moves_road() or wild_scene != "swell": return 0.0
+	return (SWELL_KICK * pow(1.0 - fposmod(wild_beats(), 1.0), 3.0) + .06 * exp(-wild_age * 5.0)) * wild_level()
+# Where the hit note is on screen (0..1, y down): on the judgment line in its lane (a held slide's
+# lane as it moves, update_wild). The Note focus scenes start from here.
+func wild_note_screen() -> Vector2:
+	var view = get_viewport().get_visible_rect().size
+	if view.x <= 0.0: return Vector2(.5, .85)
+	return camera.unproject_position(warp_point(Vector3(note_x(wild_lane), 0, 0))) / view
 func update_wild(delta: float) -> void:
 	if wild_age < 0.0: return
 	if game.mode not in ["play", "paused"]: wild_age = -1.0; wild_bursts.clear(); return
 	if game.mode == "paused": return
 	wild_age += delta
+	# A held slide carries its scene's focus along with it.
+	var held_note: Dictionary = wild_entry.get("note", {})
+	if str(held_note.get("kind", "")) == "slide" and not bool(wild_entry.get("done", false)):
+		wild_lane = SynkChart.lane_at(held_note, game.song_time)
 	# A hold or slide: once it is done (held to its end, or let go early), ease out.
 	if wild_fade_from < 0.0 and (wild_entry.is_empty() or bool(wild_entry.get("done", false)) or wild_age >= wild_time - wild_fade):
 		wild_fade_from = wild_age; wild_time = wild_age + wild_fade

@@ -127,6 +127,7 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("wild_t", maxf(world.wild_age, 0.0))
 	material.set_shader_parameter("wild_scene", SynkWildScenes.index(world.wild_scene))
 	material.set_shader_parameter("bar_screen", world.wild_bar_screen())
+	material.set_shader_parameter("note_screen", world.wild_note_screen())
 	material.set_shader_parameter("style", int(game.SYNK_BACKDROP_STYLES.get(game.synk_backdrop_style, 6)))
 	# The song's background (set_cover keeps it, or the blurred album art, on the cover material),
 	# blended in under the stage; none in the recorder, which turns the song's artwork off.
