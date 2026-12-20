@@ -6,9 +6,11 @@ extends Control
 #           then Undo Redo, then Correct / Record at the very bottom.
 #   right:  correct mode's tools. A selected note: its shape tools, Stage FX, then the lane
 #           and timing nudges and Delete at the bottom. Nothing selected: saved sections,
-#           Copy and Stagger, then Type text and Step entry at the bottom.
+#           Copy and Stagger, then Type text and Number (a 0-9 drawn by at most two slides)
+#           and Step entry at the bottom.
 #   top:    Aids, beside Zoom and Snap (main.gd) on one plate, and ✦ with the number of Stage
-#           FX notes, which opens their list (recorder_fx_list.gd) to jump to any of them.
+#           FX (notes and timed), which opens their list (recorder_fx_list.gd): a Notes tab to
+#           jump to any of them, and a Timed tab for Stage FX that run from a start to an end.
 # Every button calls the recorder's existing actions; this file only decides what shows.
 
 const ACTION = preload("res://scripts/recorder_action.gd")
@@ -32,7 +34,7 @@ const LEFT_ORDER = ["all", "tap", "hold", "slide", "flick", "|", ["undo", "redo"
 const RIGHT_ORDER = ["overlaps", "|", ["section", "paste_section"], "|",
 	["move", "shape"], ["draw", "points"], ["letter", "more"], "|",
 	["copy", "stagger"], "paste", "up", "down", "zigzag", "alternate", "|",
-	"wild", "|", "text", "step", ["back", "rest"],
+	"wild", "|", ["text", "number"], "step", ["back", "rest"],
 	["lane_left", "lane_right"], ["earlier", "later"], "start", "end", "delete", "cancel"]
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
 const TOP_ORDER = ["aids", "fx"]
@@ -76,6 +78,7 @@ func _ready() -> void:
 	add("undo", "Undo", game.undo_record_note)
 	add("redo", "Redo", game.redo_record_note)
 	add("text", "Type text", game.open_text_slides)
+	add("number", "Number", game.open_number_picker)
 	# Record mode: listen for this type. Correct mode: turn the selected note into it.
 	for kind in KINDS: add(kind, kind.capitalize(), func():
 		if game.arranging: game.change_arrange_note_type(kind)
@@ -122,6 +125,7 @@ func _ready() -> void:
 	buttons.copy.tooltip_text = "Copy a part: mark its start and end at the line"
 	buttons.paste.tooltip_text = "Paste the copied part so it starts at the line"
 	buttons.text.tooltip_text = "Insert typed letters or numbers as shaped slides"
+	buttons.number.tooltip_text = "Insert a number (0-9) drawn by at most two slides"
 	buttons.letter.tooltip_text = "Turn this hold or slide into a letter or number"
 	buttons.shape.tooltip_text = "Drag the trail to bend or stretch it"
 	buttons.points.tooltip_text = "Tap the trail to add or remove a connector"
@@ -129,7 +133,7 @@ func _ready() -> void:
 	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
 	buttons.all.tooltip_text = "Listen for every note type"
 	for key in ["copy", "stagger"]: buttons[key].caption_size = 15
-	for key in ["text", "step"]: buttons[key].caption_size = 15
+	for key in ["text", "number", "step"]: buttons[key].caption_size = 15
 	add("section", "+ Section", func(): sections.begin())
 	add("paste_section", "Sections", func(): sections.open_list())
 	for key in ["section", "paste_section"]: buttons[key].caption_size = 15
@@ -138,7 +142,7 @@ func _ready() -> void:
 	buttons.paste_section.tooltip_text = "Paste a saved section so its first note lands on the selected note"
 	fx_list = preload("res://scripts/recorder_fx_list.gd").new(); fx_list.game = game
 	add("fx", "✦", func(): fx_list.toggle())
-	buttons.fx.tooltip_text = "Stage FX notes: jump to any note that sets off a light show"
+	buttons.fx.tooltip_text = "Stage FX: the notes that set off a light show, and timed Stage FX that run from a start to an end"
 	fx_list.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(fx_list)
 
 func add(key: String, text: String, action: Callable) -> void:
@@ -157,7 +161,8 @@ func selected_note() -> Dictionary: return game.arrange_selection.get("note", {}
 func wanted() -> Array:
 	# The fixed part: the same buttons in the same places in Record and Correct mode.
 	var keys: Array = ["mode", "undo", "redo", "aids"]
-	if fx_list.count() > 0: keys.append("fx")
+	# Always there: its Timed tab is where timed Stage FX are added.
+	fx_list.count(); keys.append("fx")
 	if not game.arranging: keys.append("all")
 	keys.append_array(KINDS)
 	if not game.arranging: return keys
@@ -175,7 +180,7 @@ func wanted() -> Array:
 		return keys
 	if not game.overlap_tools.groups.is_empty(): keys.append("overlaps")
 	if note.is_empty():
-		keys.append_array(["text", "step", "copy", "stagger"])
+		keys.append_array(["text", "number", "step", "copy", "stagger"])
 		if not clipboard.is_empty(): keys.append("paste")
 		if game.step_entry: keys.append_array(["back", "rest"])
 		return keys
@@ -369,12 +374,25 @@ func apply_pattern(kind: String) -> void:
 	game.refresh_arrange_controls()
 	game.tell("%d note%s laid out as %s." % [count, "" if count == 1 else "s", {"up": "stairs up", "down": "stairs down", "zigzag": "a zigzag", "alternate": "alternating lanes"}[kind]])
 
+# --- Timed Stage FX: marking where one starts and ends ---------------------------------------
+# From the Stage FX list's Timed tab (recorder_fx_list.gd): Start here, then End here, as for a
+# copy. index -1 adds a new one (the effect is picked next), else marks that one again.
+var timed_index = -1
+func begin_mark_timed(index: int) -> void:
+	if not game.arranging: game.seek_recording_to(here())
+	game.arrange_selection = {}
+	mark_purpose = "timed_fx"; timed_index = index; copy_stage = "start"; game.refresh_arrange_controls()
+
 func mark_start() -> void:
 	copy_start = here(); copy_stage = "end"; game.refresh_arrange_controls()
 
 func mark_end() -> void:
 	var from = minf(copy_start, here()); var to = maxf(copy_start, here())
 	if to - from < .05: game.tell("Scroll to the end of the part first."); return
+	if mark_purpose == "timed_fx":
+		copy_stage = ""; game.refresh_arrange_controls()
+		fx_list.timed_marked(timed_index, from, to)
+		return
 	if mark_purpose == "stagger":
 		stagger_notes = []
 		for note in game.capture.notes + game.document.notes:
@@ -423,6 +441,8 @@ func paste_here() -> void:
 func copy_help() -> String:
 	if sections.help() != "": return sections.help()
 	if copy_stage == "pattern": return "%d notes marked. Choose a pattern; their timing stays as recorded." % stagger_notes.size()
+	if mark_purpose == "timed_fx" and copy_stage == "start": return "Timed Stage FX: scroll to where it should start, then tap Start here."
+	if mark_purpose == "timed_fx" and copy_stage == "end": return "Starts at %.2f s. Scroll to where it should end, then tap End here." % copy_start
 	if copy_stage == "start": return "Scroll so the start of the part is on the line, then tap Start here."
 	if copy_stage == "end": return "Start at %.2f s. Scroll to the end of the part, then tap End here." % copy_start
 	return ""
@@ -432,7 +452,7 @@ func refresh() -> void:
 	buttons.undo.disabled = game.take_undo.is_empty()
 	buttons.redo.disabled = game.take_redo.is_empty()
 	buttons.aids.set_selected(game.aids_drawer.visible)
-	buttons.fx.text = "✦ %d" % fx_list.cached_count
+	buttons.fx.text = "✦ %d" % fx_list.cached_count if fx_list.cached_count > 0 else "✦ FX"
 	buttons.fx.set_selected(fx_list.card.visible)
 	buttons.step.set_selected(game.step_entry)
 	var locks = game.recorder.locks()
@@ -451,6 +471,7 @@ func refresh() -> void:
 	buttons.overlaps.set_selected(tools.open)
 	var note = selected_note()
 	buttons.paste_section.disabled = note.is_empty() or sections.sections().is_empty()
+	buttons.number.disabled = "slide" in locks or (pass_name != "all" and pass_name != "slide")
 	if note.is_empty():
 		# Nothing selected: the type buttons and Delete keep their places, waiting for a note.
 		for kind in KINDS: buttons[kind].set_selected(false); buttons[kind].disabled = true

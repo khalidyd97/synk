@@ -174,6 +174,33 @@ static func next(scene: String) -> String:
 	var i = ORDER.find(scene)
 	return ORDER[0] if i < 0 else ("" if i == ORDER.size() - 1 else ORDER[i + 1])
 
+# --- Timed Stage FX -----------------------------------------------------------------------------
+# A scene that runs for a stretch of the song, from its start to its end, whatever notes are played
+# (the chart's settings, key "stage_fx": [{scene, start, end}] in seconds). In play it runs as a
+# held scene and eases out at its end (main.gd update_timed_fx); a note's own Stage FX takes over
+# for its moment, then the timed one carries on.
+const MAX_TIMED = 64
+# The chart's timed Stage FX, in start order (copies).
+static func timed(config: Dictionary) -> Array:
+	var list: Array = config.get("stage_fx", [])
+	var result: Array = list.duplicate(true) if list is Array else []
+	result.sort_custom(func(a, b): return float(a.start) < float(b.start))
+	return result
+static func valid_timed(list: Variant, song_length: float) -> bool:
+	if not list is Array or list.size() > MAX_TIMED: return false
+	for period in list:
+		if not period is Dictionary or str(period.get("scene", "")) not in ORDER: return false
+		for key in ["start", "end"]:
+			if not (period.get(key) is float or period.get(key) is int) or not is_finite(float(period[key])): return false
+		if float(period.start) < 0.0 or float(period.end) <= float(period.start) or float(period.end) > song_length + .001: return false
+	return true
+# The timed Stage FX running at time t (the latest to start, if they overlap), or -1.
+static func timed_at(list: Array, t: float) -> int:
+	var found = -1
+	for i in list.size():
+		if t >= float(list[i].start) and t < float(list[i].end) and (found < 0 or float(list[i].start) >= float(list[found].start)): found = i
+	return found
+
 static func apply(n: Dictionary, scene: String) -> void:
 	if scene in ORDER: n.wild = scene
 	else: n.erase("wild")

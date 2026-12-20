@@ -165,6 +165,29 @@ func run():
 	else:
 		check(false,"The play highway is projected (needed for the Highway scenes)")
 
+	# Timed Stage FX: one runs from its start to its end in play, a note's own takes over for its
+	# moment, then the timed one carries on; at its end it eases out.
+	world.wild_age=-1.0
+	game.play_settings["stage_fx"]=[{"scene":"lasers","start":40.0,"end":44.0}]
+	var saved_countdown=game.countdown; game.countdown=0
+	var saved_time=game.song_time
+	game.song_time=39.0; game.update_timed_fx()
+	check(world.wild_age<0.0,"Nothing runs before a timed Stage FX's start")
+	game.song_time=40.5; game.update_timed_fx()
+	check(world.wild_age>=0.0 and world.wild_scene=="lasers" and is_equal_approx(world.wild_level(),1.0),"It runs once the song reaches its start")
+	world.update_wild(2.0)
+	check(world.wild_age>=0.0 and is_equal_approx(world.wild_level(),1.0),"It stays full through its stretch")
+	world.go_wild("shockwave",4.0)
+	world.update_wild(world.wild_time)
+	game.song_time=42.0; game.update_timed_fx()
+	check(world.wild_scene=="lasers" and world.wild_age>=0.0,"After a note's own Stage FX it carries on")
+	game.song_time=44.1; game.update_timed_fx()
+	world.update_wild(.01)
+	check(world.wild_fade_from>=0.0,"At its end it eases out")
+	world.update_wild(1.0)
+	check(world.wild_age<0.0,"And is gone a moment later")
+	game.play_settings.erase("stage_fx"); game.song_time=saved_time; game.countdown=saved_countdown
+
 	# A hold or slide keeps it going as long as it is held, then eases out.
 	var hold=SynkChart.note(20.0,6,"hold"); hold.duration=3.0; hold.wild="aurora"
 	var entry={"note":hold,"started":true,"done":false}

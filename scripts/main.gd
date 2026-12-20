@@ -1275,6 +1275,87 @@ func shape_selected_note(character: String) -> int:
 	judgement = "SHAPE %s · %d SLIDE%s" % [character, notes.size(), "" if notes.size() == 1 else "S"]; flash = 1
 	return notes.size()
 
+# --- Number slides: insert 0-9 drawn by at most two slides --------------------------------------
+# With nothing selected in Correct mode, Number opens a picker of the ten digits; the chosen one is
+# inserted into the take as its shape (slide_glyphs.gd SHAPES: at most two slides, every stroke
+# running forward in time, the second head never on top of the first), two beats tall
+# (number_height) and eight lanes wide in the middle of the highway, ending just before the current position so it is on
+# screen. The same shapes as Letter, which turns a recorded hold into one.
+const NUMBER_DIGITS = "0123456789"
+var number_picker: Control
+var number_keys: Array = []   # the picker's digit keys, 0-9
+func open_number_picker() -> void:
+	if not arranging: return
+	if "slide" in recorder.locks():
+		judgement = "SLIDES LOCKED"; flash = 1; return
+	if number_picker == null: build_number_picker()
+	number_picker.visible = true
+	UiMotion.screen(number_picker)
+
+func close_number_picker() -> void:
+	if number_picker: number_picker.visible = false
+
+func build_number_picker() -> void:
+	var A = preload("res://scripts/arcade_style.gd")
+	number_picker = Control.new(); rect(number_picker, record_tools, 0, 0, 1, 1)
+	number_picker.mouse_filter = Control.MOUSE_FILTER_STOP; number_picker.visible = false
+	var dim = ColorRect.new(); dim.color = Color(A.INK, .72); rect(dim, number_picker, 0, 0, 1, 1)
+	dim.gui_input.connect(func(event: InputEvent):
+		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: close_number_picker())
+	var card = Panel.new(); rect(card, number_picker, .12, .2, .88, .8)
+	# Full screen: the dim covers the whole display, the card fills the safe area.
+	preload("res://scripts/popup_fit.gd").attach(self, dim, card)
+	var box = StyleBoxFlat.new(); box.bg_color = Color(A.NIGHT, .96); box.set_corner_radius_all(roundi(A.CARD_RADIUS))
+	box.shadow_color = Color(0, 0, 0, .5); box.shadow_size = 24
+	card.add_theme_stylebox_override("panel", box)
+	var heading = label(card, "Insert a number", .04, .05, .7, .2, 42)
+	heading.add_theme_font_override("font", A.SERIF)
+	var hint = label(card, "Pick a number. It is drawn on the highway by at most two slides, ending just before the line.", .04, .22, .96, .36, 23)
+	hint.add_theme_color_override("font_color", A.MUTED); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var cancel = button(card, "Cancel", .8, .06, .96, .18, close_number_picker, "tool")
+	cancel.caption_size = 26
+	# The digits in two rows of five, big enough to tap and read.
+	for i in NUMBER_DIGITS.length():
+		var digit = NUMBER_DIGITS[i]
+		var col = i % 5; var row_index = i / 5
+		var x = .04 + col * (.92 / 5.0); var y = .40 + row_index * .28
+		var key = button(card, digit, x + .008, y, x + .92 / 5.0 - .008, y + .25, func(): insert_number_slides(digit))
+		key.caption_size = 56
+		number_keys.append(key)
+
+# Inserts the digit's slides into the take (see above); returns how many slides it added.
+func insert_number_slides(digit: String) -> int:
+	close_number_picker()
+	if not arranging or digit.length() != 1 or digit not in NUMBER_DIGITS: return 0
+	if "slide" in recorder.locks() or recorder.current_pass() not in ["all", "slide"]:
+		judgement = "SLIDES LOCKED"; flash = 1; return 0
+	var notes = preload("res://scripts/slide_glyphs.gd").shape_notes(digit, 0.0, number_height(), 6.0)
+	if notes.is_empty(): return 0
+	place_before_playhead(notes)
+	capture.notes.append_array(notes)
+	capture.notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
+	arrange_selection.clear()
+	commit_take_history(); refresh_arrange_controls()
+	judgement = "NUMBER %s · %d SLIDE%s" % [digit, notes.size(), "" if notes.size() == 1 else "S"]; flash = 1
+	return notes.size()
+
+# How long (tall) an inserted number is: two beats, kept between NUMBER_TIME.x and .y seconds, so
+# the whole digit fits on the road at once and its top is not squashed into the far end.
+const NUMBER_TIME = Vector2(.8, 1.1)
+func number_height() -> float:
+	return clampf(2.0 * 60.0 / maxf(30.0, float(chart_bpm())), NUMBER_TIME.x, NUMBER_TIME.y)
+
+# Moves notes built from time 0 so they end just before the current position (on screen, above
+# the line in Correct mode), inside the take's range and the song.
+func place_before_playhead(notes: Array) -> void:
+	var span = 0.0
+	for n in notes: span = maxf(span, float(n.time) + float(n.duration))
+	var start = maxf(0.0, song_time - span - .15)
+	if recorder.use_range and recorder.region.y > recorder.region.x:
+		start = clampf(start, recorder.region.x, maxf(recorder.region.x, recorder.region.y - span))
+	start = minf(start, maxf(0.0, length() - span - .02))
+	for n in notes: n.time = float(n.time) + start
+
 # Inserts the text as letter/number shaped slides into the take, ending just before the
 # current position so the new slides are on screen. Each character is three beats tall and
 # eight lanes wide, with a beat between characters.
@@ -1287,13 +1368,7 @@ func insert_text_slides(text: String) -> int:
 	var beat = 60.0 / maxf(30.0, float(chart_bpm()))
 	var notes = Glyphs.build(cleaned, 0.0, beat * 3.0, 6.0, 8.0, beat)
 	if notes.is_empty(): return 0
-	var span = 0.0
-	for n in notes: span = maxf(span, float(n.time) + float(n.duration))
-	var start = maxf(0.0, song_time - span - .15)
-	if recorder.use_range and recorder.region.y > recorder.region.x:
-		start = clampf(start, recorder.region.x, maxf(recorder.region.x, recorder.region.y - span))
-	start = minf(start, maxf(0.0, length() - span - .02))
-	for n in notes: n.time = float(n.time) + start
+	place_before_playhead(notes)
 	capture.notes.append_array(notes)
 	arrange_selection.clear()
 	commit_take_history(); refresh_arrange_controls()
@@ -2071,6 +2146,25 @@ func open_stage_fx_picker(current: String, on_pick: Callable) -> void:
 	stage_fx_picker.setup(current)
 	stage_fx_picker.picked.connect(on_pick)
 
+# Timed Stage FX (wild_scenes.gd timed, the chart's stage_fx): while a song plays, the one whose
+# stretch the song is in runs as a held scene (highway_3d.gd go_wild), easing out at its end. A
+# note's own Stage FX takes over for its moment; the timed one starts again once that has ended.
+var timed_fx_entry: Dictionary = {}
+func update_timed_fx() -> void:
+	if not field or not field.world: return
+	var world = field.world
+	var list: Array = SynkWildScenes.timed(chart_config())
+	var now: int = SynkWildScenes.timed_at(list, song_time) if countdown <= 0 else -1
+	# The running one has reached its end (or another has begun): let it ease out.
+	if not timed_fx_entry.is_empty() and (now < 0 or str(timed_fx_entry.period) != str(list[now])):
+		timed_fx_entry.done = true; timed_fx_entry = {}
+	if now < 0: return
+	var period: Dictionary = list[now]
+	if timed_fx_entry.is_empty(): timed_fx_entry = {"period": period, "done": false, "started": true}
+	if world.wild_age < 0.0:
+		timed_fx_entry.note = {"kind": "hold", "time": song_time, "duration": maxf(.05, float(period.end) - song_time), "lane": -1}
+		world.go_wild(str(period.scene), -1.0, timed_fx_entry)
+
 # Correct mode: gives the selected note (take or chart) a Stage FX scene, or "" to clear it.
 func set_arrange_wild(scene: String) -> void:
 	if not arranging or arrange_selection.is_empty(): return
@@ -2269,6 +2363,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	ssrg_touch_router.reset();ssrg_long_chains.clear()
 	ssrg_contact_ids.clear();ssrg_contact_serial=1000000
 	live_cursor=0; judgement_total_size=-1
+	timed_fx_entry={}
 	field.world.clear_hit_effects()
 	field.world.clear_notes()
 	auto_play=automated
@@ -2670,6 +2765,7 @@ func refresh_arrange_controls() -> void :
 	dots_button.visible = arranging
 	if text_slides_button: text_slides_button.text = "SHAPE" if shapeable_selection() else "TEXT"
 	if shape_picker and not shapeable_selection(): close_shape_picker()
+	if number_picker and not arranging: close_number_picker()
 	ghost_button.visible = not arranging;ghost_button.set_selected(ghost_recording)
 	dots_button.text = "●  CONNECTOR: ON" if dots_mode else "●  CONNECTOR: OFF"
 	dots_button.set_selected(dots_mode)
@@ -3080,6 +3176,7 @@ func _process(delta: float) -> void:
 	elif mode in ["play","record"] and resume_countdown>0:
 		resume_countdown=maxf(0,resume_countdown-delta)
 		if resume_countdown==0: resume_grace=.35
+	if mode=="play" and not finishing: update_timed_fx()
 	var intro_running=mode in ["play","paused"] and stage_intro.running()
 	var counting=mode in ["play","record"] and (countdown>0 or resume_countdown>0)
 	if ssrg_playable_run and field and field.world and field.world.ssrg_theme:

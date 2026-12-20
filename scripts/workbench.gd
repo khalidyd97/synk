@@ -58,7 +58,7 @@ func settings_from(data: Dictionary) -> Variant:
     if not config is Dictionary: return null
     config=config.duplicate(true)
     for key in config:
-        if key not in ["bpm","beat_offset","verse2","bridge","bookmarks"]: return null
+        if key not in ["bpm","beat_offset","verse2","bridge","bookmarks","stage_fx"]: return null
     for key in ["bpm","beat_offset","verse2","bridge"]:
         if not config.has(key): config[key]=data.get(key,game.song.get(key,128.0 if key=="bpm" else (0.0 if key=="beat_offset" else -1.0)))
         if not (config[key] is float or config[key] is int) or not is_finite(float(config[key])): return null
@@ -72,10 +72,12 @@ func settings_from(data: Dictionary) -> Variant:
         for key in ["start","end"]:
             if not (mark.get(key) is float or mark.get(key) is int) or not is_finite(float(mark[key])): return null
         if float(mark.start)<0 or float(mark.end)<float(mark.start) or float(mark.end)>game.length()+.001: return null
+    # Timed Stage FX (wild_scenes.gd timed): optional.
+    if config.has("stage_fx") and not SynkWildScenes.valid_timed(config.stage_fx,game.length()): return null
     return config
 
 func set_chart_value(key: String,value: Variant) -> bool:
-    if key not in ["bpm","beat_offset","verse2","bridge","bookmarks"]: return false
+    if key not in ["bpm","beat_offset","verse2","bridge","bookmarks","stage_fx"]: return false
     var candidate=game.document.settings.duplicate(true); candidate[key]=value
     var valid=settings_from({"chart_settings":candidate})
     if valid==null: return false
