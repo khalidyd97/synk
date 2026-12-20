@@ -23,7 +23,7 @@ func run() -> void:
 	check(SynkChart.lane_at(s, 1.25) > 4.2, "A curved bend rounds its segments")
 	var legacy = slide_note();legacy.erase("ssrg_path")
 	var curved_legacy = slide_note();curved_legacy.erase("ssrg_path");curved_legacy.path[1].curve = true
-	check(is_equal_approx(SynkChart.lane_at(legacy, 1.3), SynkChart.lane_at(curved_legacy, 1.3)), "Older SYNK slides keep their smooth curve")
+	check(is_equal_approx(SynkChart.lane_at(legacy, 1.3), SynkChart.lane_at(slide_note(), 1.3)) and not is_equal_approx(SynkChart.lane_at(legacy, 1.3), SynkChart.lane_at(curved_legacy, 1.3)), "Older SYNK slides bend at the same sharp SSRG corners as play")
 	# Editor actions on a selected slide.
 	var note = slide_note()
 	game.mode = "record";game.arranging = true

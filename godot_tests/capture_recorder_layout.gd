@@ -45,6 +45,13 @@ func run():
 	game.toggle_record_aids()
 	await shot(game,4)
 	game.toggle_record_aids()
+	# The Stage FX list (✦ in the top bar), then a jump to the first entry.
+	hold.wild="glow"; game.capture.notes[0].wild="dust"; game.correct_bar.fx_list.count_frames=0
+	for _i in 3: await process_frame
+	game.correct_bar.buttons.fx.pressed.emit()
+	await shot(game,5)
+	game.correct_bar.fx_list.list_box.get_child(0).pressed.emit()
+	await shot(game,6)
 	var w=shots[0].get_width()/2; var h=shots[0].get_height()/2
 	var sheet=Image.create(w,h*3,false,Image.FORMAT_RGB8)
 	for i in 3:

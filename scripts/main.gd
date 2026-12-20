@@ -546,6 +546,7 @@ var bluetooth_toggle: Button
 var bluetooth_latency_input: Control
 var primary: Button
 var pause_home: Button
+var pause_editor_here: Button
 var pause_settings: Button
 var pause_restart: Button
 var countdown_label: Label
@@ -1048,6 +1049,9 @@ func build_ui() -> void:
 	primary=pause_action(modal,"PLAY",.23,.88,.77,.97,primary_action,"primary")
 	pause_restart=pause_action(modal,"RESTART",.36,.88,.64,.97,restart_from_pause,"secondary")
 	pause_home=pause_action(modal,"HOME",.66,.88,.94,.97,return_home,"nav")
+	# Test from here only: shares the BACK TO EDITOR slot, stacked under it.
+	pause_editor_here=pause_action(modal,"EDITOR AT THIS POINT",.66,.88,.94,.97,editor_at_pause_point,"nav")
+	pause_editor_here.visible=false
 	pause_info=label(modal,"",.06,.20,.94,.30,22); pause_info.add_theme_color_override("font_color",Color("bcb7ad"))
 	pause_info.clip_text=true
 	pause_progress=Control.new(); rect(pause_progress,modal,.06,.31,.94,.335); pause_progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1231,6 +1235,8 @@ func build_shape_picker() -> void:
 	dim.gui_input.connect(func(event: InputEvent):
 		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: close_shape_picker())
 	var card = Panel.new(); rect(card, shape_picker, .12, .2, .88, .8)
+	# Full screen: the dim covers the whole display, the card fills the safe area.
+	preload("res://scripts/popup_fit.gd").attach(self, dim, card)
 	var box = StyleBoxFlat.new(); box.bg_color = Color(A.NIGHT, .96); box.set_corner_radius_all(roundi(A.CARD_RADIUS))
 	box.shadow_color = Color(0, 0, 0, .5); box.shadow_size = 24
 	card.add_theme_stylebox_override("panel", box)
@@ -1409,8 +1415,12 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 	pause_button.anchor_right=.095 if mode=="play" or large_pause else .08
 	pause_button.anchor_bottom=.125 if mode=="play" or large_pause else .105
 	pause_button.caption_size=22 if mode=="play" or large_pause else 17
-	modal.anchor_top=(.14 if large_pause else .22) if mode=="paused" else .11
-	modal.anchor_bottom=(.86 if large_pause else .78) if mode=="paused" else .89
+	# Paused, the card fills the safe area (less a small margin) over the full-screen backdrop.
+	var pause_margin=preload("res://scripts/popup_fit.gd").MARGIN*size.y/819.0 if mode=="paused" else 0.0
+	modal.anchor_left=0.0 if mode=="paused" else .19; modal.anchor_right=1.0 if mode=="paused" else .81
+	modal.anchor_top=0.0 if mode=="paused" else .11
+	modal.anchor_bottom=1.0 if mode=="paused" else .89
+	modal.offset_left=pause_margin; modal.offset_top=pause_margin; modal.offset_right=-pause_margin; modal.offset_bottom=-pause_margin
 	modal_title.anchor_top=(.05 if large_pause else .07) if mode=="paused" else .025
 	modal_title.anchor_bottom=(.20 if large_pause else .25) if mode=="paused" else .17
 	modal_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if mode=="paused" else HORIZONTAL_ALIGNMENT_CENTER
@@ -1423,11 +1433,21 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 	if large_pause:
 		pause_info.text=str(song.get("title",""))+"   ·   "+preload("res://scripts/chart_levels.gd").label(features.current_variant)
 		pause_speed.sync_value(pause_speed_setting())
-	var button_top=(.40 if large_pause else .50) if mode=="paused" else .88
-	var button_bottom=(.72 if large_pause else .90) if mode=="paused" else .97
+	# Both pause cards fill the screen; the recorder's actions stay a little smaller than gameplay's.
+	var button_top=(.40 if large_pause else .45) if mode=="paused" else .88
+	var button_bottom=(.72 if large_pause else .70) if mode=="paused" else .97
 	for action_button in [primary,pause_restart,pause_home]:
 		action_button.anchor_top=button_top; action_button.anchor_bottom=button_bottom
 		action_button.caption_size=23 if mode=="paused" else (19 if action_button==primary else 17)
+	# Test from here: BACK TO EDITOR (the test's start) above EDITOR AT THIS POINT (the pause point).
+	var editor_pair=mode=="paused" and editor_test and paused_mode!="record"
+	pause_editor_here.visible=editor_pair
+	if editor_pair:
+		var middle=(button_top+button_bottom)*.5
+		pause_home.anchor_bottom=middle-.008
+		pause_editor_here.anchor_left=.66; pause_editor_here.anchor_right=.94
+		pause_editor_here.anchor_top=middle+.008; pause_editor_here.anchor_bottom=button_bottom
+		pause_home.caption_size=19; pause_editor_here.caption_size=19
 	modal_body.anchor_bottom=.65 if mode=="paused" else .43
 	primary.anchor_left=.06 if mode=="paused" else .23
 	primary.anchor_right=.34 if mode=="paused" else .77
@@ -1681,6 +1701,16 @@ func change_note_sizing(key: String,value: float) -> void:
 
 # to_lobby: SKD's pause/game-over LOBBY (OnClickLobby, DoEvent(2) = Lobby scene) goes to the lobby; without it
 # an imported song returns to its game's song list (game-over MUSIC SELECT, OnClickSelectMusic DoEvent(3)).
+# Test from here's EDITOR AT THIS POINT: back to the editor with its playhead where the test was
+# paused, so the note just played is right there to fix (BACK TO EDITOR keeps the point the test
+# began). A pause before that point, in the lead-in, keeps it too.
+func editor_at_pause_point() -> void:
+	if mode!="paused" or not editor_test: return
+	var paused_at=song_time
+	var from=cursor
+	return_home()
+	if mode=="editor" and paused_at>from: seek_to(paused_at)
+
 func return_home(to_lobby: bool = false) -> void:
 	if mode!="paused": return
 	if paused_mode=="record":
@@ -2261,13 +2291,6 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 		for n in sorted:
 			if n.kind=="slide":
 				n.ssrg_path=true
-				# SYNK mode draws and judges its slides as smooth natural curves, not SSRG's sharp
-				# corners (imported SSRG songs keep their authentic corners). Head and tail stay
-				# anchored; only inner bends curve. Deliberate sharp points are placed as connectors.
-				if highway_style=="synk":
-					var p: Array=n.get("path",[])
-					for i in range(1,p.size()-1):
-						if not p[i].has("curve"): p[i]["curve"]=true
 			if n.kind=="flick" and int(n.direction)==2: n.direction=0
 	last_play_notes=sorted.duplicate(true)
 	# A section ends at its boundary, or once its last note (and hold tail) has passed.
@@ -2304,7 +2327,8 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	else: countdown=3; song_time=start_position-3; judgement="READY"; flash=1
 	post_countdown_flash=0.0; start_go_pending=ssrg_imported_run()
 	# SKD's shipped judgement config for imported songs; SYNK charts keep the earlier SSRG windows.
-	SsrgRules.use_skd_config(ssrg_imported_run())
+	# SSRG's shipped timing windows for imported songs and SYNK charts alike.
+	SsrgRules.use_skd_config(ssrg_playable_run)
 	# Back pauses a song instead of leaving the app. SKD paces 60 fps through the display; Godot's
 	# max_fps is a sleep timer that drifts against a 120 Hz screen (uneven frames, late taps), so
 	# imported songs keep the screen's own rate, like SYNK charts.
@@ -3476,7 +3500,7 @@ func prepare_ssrg_input() -> void:
 	for touch in pointers.values():
 		var point:Vector3=touch.ssrg_begin_world if touch.get("ssrg_pending_begin",false) and not touch.get("ssrg_canceled",false) else touch.world
 		touch.ssrg_ui=Vector2(point.x/field.world.SSRG_UNIT,-point.z/field.world.SSRG_UNIT-234.0)
-	ssrg_touch_router.skd_rules=ssrg_imported_run()
+	ssrg_touch_router.skd_rules=ssrg_playable_run   # SSRG release rules for imported songs and SYNK charts alike
 	ssrg_touch_router.route(pointers,candidates,ssrg_lane_count,Vector2i(Engine.get_process_frames(),roundi(song_time*1000000)))
 
 func ssrg_sustain_owner(entry:Dictionary) -> int:
@@ -3520,7 +3544,7 @@ func update_ssrg_sustain(entry: Dictionary) -> void:
 		# rectangle. Do not reject that same aim with a narrower raw lane recheck.
 		# SKD treats Canceled like Ended (UpdateInputParse 0x144290C-0x1442944; release flag 0x1445070):
 		# in imported runs a cancelled owner touch can complete the end like a lift (judgement-6).
-		own_release=contact.get("ssrg_ended",false) and (ssrg_imported_run() or not contact.get("ssrg_canceled",false)) and (ssrg_touch_lane(contact.world,lane) or aimed_here)
+		own_release=contact.get("ssrg_ended",false) and (ssrg_touch_lane(contact.world,lane) or aimed_here)
 		if own_release:state=SsrgSustain.TrackState.ENDED;chosen=release_owner
 	var was_contact=bool(entry.get("ssrg_contact",true))
 	entry.ssrg_contact=pointers.has(owner) and not pointers[owner].get("ssrg_ended",false) and (int(pointers[owner].get("ssrg_channel",-1))==channel or ssrg_touch_lane(pointers[owner].world,SynkChart.lane_at(entry.note,song_time)))
@@ -3562,20 +3586,13 @@ func advance_ssrg_sustain(entry:Dictionary) -> void:
 		prepare_ssrg_input()
 
 func update_ssrg_held_ticks(entry:Dictionary) -> void:
-	var imported=ssrg_imported_run()
-	if entry.note.has("ssrg_special") and not imported:return
 	var previous=float(entry.get("ssrg_tick_at",song_time))
 	entry.ssrg_tick_at=song_time
-	if not auto_play and imported:
+	if not auto_play:
 		# SKD UpdateLongTouch (0x14437C4, loop 0x1443834-0x14438A4) credits a chain while ANY touch sits
 		# on a BEGAN/MOVED/HELD track, not only the chain's own finger, and does not skip special notes
 		# (judgement-7). Imported ticks award nothing, so this only keeps the credit timing as in SKD.
 		if not ssrg_touch_on_active_track():return
-	elif not auto_play:
-		var owner=ssrg_sustain_owner(entry)
-		if not pointers.has(owner) or pointers[owner].get("ssrg_ended",false):return
-		var channel=int(pointers[owner].get("ssrg_channel",-1))
-		if channel<0 or ssrg_touch_router.track(channel).state not in [SsrgSustain.TrackState.BEGAN,SsrgSustain.TrackState.MOVED,SsrgSustain.TrackState.HELD]:return
 	# Native ComboDivision is seconds-per-beat / 6. Keep fractional credit
 	# per chain; these sustain ticks add combo/score, not new judgment grades.
 	var division=60.0/maxf(1,chart_bpm())/6.0
@@ -3586,11 +3603,8 @@ func update_ssrg_held_ticks(entry:Dictionary) -> void:
 	# ([sp+0x2c] from Note+0x4D at 0x14404E8), which Note.SetJudgement clears (0x2455124) on the note's
 	# first judgement. A held chain's ticks therefore add no combo, score, fever or life in SKD: combo
 	# grows only from judged nodes (each slide connector is judged on its own). The tick credit is kept
-	# so the timing stays as SKD's ComboDivision, but nothing is awarded for it. SYNK's own charts on
-	# SSRG rules keep their earlier tick combo and score.
-	if not ssrg_imported_run():
-		combo+=count;max_combo=maxi(combo,max_combo);combo_pulse=1.0
-		for i in count:add_points(str(entry.get("sustain_grade","GOOD")))
+	# so the timing stays as SKD's ComboDivision, but nothing is awarded for it. SYNK's own charts
+	# follow SSRG here too: holding adds no combo or score.
 
 # SKD UpdateLongTouch's touch test: some touch's channel (autoaim, else origin) is BEGAN/MOVED/HELD.
 func ssrg_touch_on_active_track() -> bool:
@@ -3732,8 +3746,10 @@ func update_game() -> void:
 	var imported=ssrg_imported_run()
 	if ssrg_playable_run:
 		prepare_ssrg_input()
+		# SYNK charts follow SSRG's long-note release rule too: once a hold or slide's finger lets go,
+		# the rest of that chain is GOOD.
+		flag_ssrg_released_chains()
 		if imported:
-			flag_ssrg_released_chains()
 			auto_judge_ssrg_specials()
 		process_ssrg_press_events()
 	var head_targets:Dictionary={}
@@ -3842,7 +3858,7 @@ func update_game() -> void:
 				if not ssrg_playable_run or ssrg_touch_lane(p.world,SynkChart.lane_at(n,hold_end)): judge(entry,tail_error(entry))
 				elif song_time>hold_end+SsrgRules.good_window():judge(entry,-1)
 
-	if imported:track_ssrg_long_chains()
+	if ssrg_playable_run:track_ssrg_long_chains()
 	if ssrg_playable_run:
 		for id in pointers.keys():
 			var touch:Dictionary=pointers[id]
@@ -4481,9 +4497,7 @@ func begin_trail_bend(touch: Dictionary, n: Dictionary, offset: float) -> void :
 		index = n.path.size()
 		for i in n.path.size():
 			if float(n.path[i].offset) > offset: index = i;break
-		# Dragging to shape a slide adds a smooth bend (a natural curve), not a sharp corner: the
-		# slide flows through it. A sharp cut is a deliberate connector the user places later.
-		n.path.insert(index, {"offset": snappedf(offset, 0.001), "lane": lane, "curve": true})
+		n.path.insert(index, {"offset": snappedf(offset, 0.001), "lane": lane})
 	SynkChart.sync_connectors(n)
 	touch.bend_index = index;touch.bend_lane = float(n.path[index].lane);touch.bend_offset = float(n.path[index].offset);touch.changed = true
 

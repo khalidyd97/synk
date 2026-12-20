@@ -1,6 +1,7 @@
 extends SceneTree
 ## SKD judgement and input batch (docs/ssrg-vs-skd-gameplay-differences.md judgement-2..9).
-## Imported SSRG songs follow SKD; SYNK's own charts on SSRG rules ("forced" runs) keep their rules.
+## Imported SSRG songs follow SKD. SYNK's own charts ("forced" runs) share SSRG's timing windows and
+## hold/slide release rules; they keep their nearest-note pickup and plain Bomb handling.
 const Rules=preload("res://scripts/ssrg_input_rules.gd")
 const Router=preload("res://scripts/ssrg_touch_router.gd")
 const State=preload("res://scripts/ssrg_sustain_rules.gd").TrackState
@@ -19,7 +20,7 @@ func freeze(node:Node) -> void:
 
 func use_run(forced:bool) -> void:
 	game.ssrg_forced_run=forced
-	Rules.use_skd_config(not forced)
+	Rules.use_skd_config(true)
 
 func start(notes:Array,at:float) -> Array:
 	game.pointers.clear();game.ssrg_touch_router.reset();game.ssrg_long_chains.clear();game.field.world.clear_hit_effects()
@@ -89,7 +90,7 @@ func run() -> void:
 	use_run(true)
 	chain=start([sustain("slide",[1.0])],1.0)[0]
 	press(1,1.0);lift(1,1.3);press(2,2.1);frame(2.1);frame(3.0)
-	check(chain.done and game.judgment_counts.PERFECT==3 and game.judgment_counts.GOOD==0 and not bool(chain.get("sustain_penalty",false)),"j2: SYNK charts keep the head grade after a regrab")
+	check(chain.done and game.judgment_counts.GOOD==2 and game.judgment_counts.PERFECT==1 and bool(chain.get("sustain_penalty",false)),"j2: SYNK charts, like SSRG, turn the rest of a released chain GOOD")
 
 	# --- judgement-3: which note a press takes ---------------------------------------------------
 	use_run(false)
@@ -171,10 +172,9 @@ func run() -> void:
 	chain=start([sustain("hold",[1.0])],1.0)[0]
 	press(1,1.0);frame(1.2)
 	game.song_time=1.5;game.pointer_event(1,outside,false,false,false);game.update_game()
+	check(game.ssrg_touch_router.track(6).state==State.HELD and not chain.done,"j5: a SYNK hold, like SSRG, keeps its lane HELD while the finger is outside")
 	frame(2.0)
-	check(int(chain.get("checks_done",0))==0,"j5: SYNK charts wait for the finger")
-	frame(2.21)
-	check(chain.done and game.judgment_counts.MISS==2,"j5: SYNK charts miss the node when the finger stays out")
+	check(int(chain.get("checks_done",0))==1 and game.judgment_counts.PERFECT==2 and game.judgment_counts.MISS==0,"j5: SYNK charts judge the next node with the chain grade, as SSRG does")
 
 	# --- judgement-6: cancelled touches ---------------------------------------------------------
 	router=Router.new();router.skd_rules=true
@@ -188,7 +188,7 @@ func run() -> void:
 	use_run(true)
 	chain=start([sustain("hold")],1.0)[0]
 	press(1,1.0);lift(1,2.855,true)
-	check(not chain.done and game.judgment_counts.GOOD==0,"j6: SYNK charts do not complete on a cancel")
+	check(chain.done and game.judgment_counts.PERFECT==2,"j6: a SYNK cancel in the end window completes the hold, as in SSRG")
 
 	# --- judgement-7: tick credit ---------------------------------------------------------------
 	for forced in [false,true]:
@@ -199,8 +199,7 @@ func run() -> void:
 		game.ssrg_touch_router.track(9).state=State.HELD
 		held.ssrg_tick_at=1.499;held.ssrg_tick_credit=0.0
 		game.update_ssrg_held_ticks(held)
-		if forced:check(is_zero_approx(float(held.ssrg_tick_credit)),"j7: SYNK charts give no credit without the chain's own finger (and skip specials)")
-		else:check(float(held.ssrg_tick_credit)>0 and game.combo==0,"j7: imported chains gain tick credit from any touch on an active track, specials included, awarding nothing")
+		check(float(held.ssrg_tick_credit)>0 and game.combo==0,("j7: SYNK" if forced else "j7: imported")+" chains gain tick credit from any touch on an active track, specials included, awarding nothing")
 
 	# --- judgement-9: no EARLY/LATE label -------------------------------------------------------
 	for forced in [false,true]:

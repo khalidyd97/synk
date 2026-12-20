@@ -317,6 +317,8 @@ func shell(title: String, narrow: bool = false) -> Dictionary:
 	var dim = ColorRect.new();root.add_child(dim);dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);dim.color = Color(0.0, 0.0, 0.0, 0.74)
 	var safe_content = game.safe_parent("SafeDialogControls", root)
 	var panel = Panel.new();game.rect(panel, safe_content, 0.55 if narrow else 0.14, 0.05, 0.98 if narrow else 0.86, 0.95)
+	# Full screen: the dim covers the whole display, the sheet fills the safe area.
+	preload("res://scripts/popup_fit.gd").attach(game, dim, panel)
 	var style = StyleBoxFlat.new();style.bg_color = Color(0.035, 0.035, 0.035, 0.96);style.border_color = Color(1, 1, 1, 0.1);style.set_border_width_all(1)
 	style.set_corner_radius_all(26);style.shadow_color = Color(0, 0, 0, 0.5);style.shadow_size = 24;panel.add_theme_stylebox_override("panel", style)
 	panel.set_meta("keep_caption_size", true)
@@ -428,6 +430,8 @@ func show_review() -> void :
 	review_dim.color = Color(0.007, 0.007, 0.007, 0.72)
 	var safe = game.safe_parent("SafeTakeReview", review)
 	review_panel = Panel.new();game.rect(review_panel, safe, 0.1, 0.07, 0.9, 0.95);review_panel.set_meta("keep_caption_size", true)
+	# Full screen: the dim covers the whole display, the review fills the safe area.
+	preload("res://scripts/popup_fit.gd").attach(game, review_dim, review_panel)
 	var plate = StyleBoxFlat.new();plate.bg_color = SHEET;plate.border_color = Color(1, 1, 1, 0.07)
 	plate.set_border_width_all(1);plate.set_corner_radius_all(26);plate.shadow_color = Color(0, 0, 0, 0.5);plate.shadow_size = 24
 	review_panel.add_theme_stylebox_override("panel", plate)

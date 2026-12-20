@@ -48,7 +48,9 @@ var confirm_title: Label
 var confirm_body: Label
 var confirm_chart_button: Button
 var confirm_song_button: Button
+var confirm_cancel_button: Button
 var pending_delete: Dictionary={}
+var popup_sheets: Array=[]
 var recent: Dictionary={}
 func box_style(fill: Color,edge: Color,radius: int=20) -> StyleBoxFlat:
     var s=StyleBoxFlat.new(); s.bg_color=fill; s.border_color=edge; s.set_corner_radius_all(radius); s.set_border_width_all(1); return s
@@ -154,6 +156,26 @@ func layout_cards() -> void:
     if not canvas: return
     var available=game.safe_rect_for(self)
     var k=maxf(.1,minf(available.size.x/1456.0,available.size.y/819.0)); canvas.position=available.position; canvas.scale=Vector2.ONE*k; canvas.size=available.size/k
+    for sheet in popup_sheets:
+        sheet.position=canvas.position; sheet.scale=canvas.scale; sheet.size=canvas.size
+
+# A popup takes the whole display: its shade reaches every edge (the notch and home-bar insets
+# too), and its sheet fills the safe area, laid out like the library itself. Returns [root, sheet].
+const POPUP_MARGIN=16.0   # design px between the safe area's edge and the popup card
+func popup_layer(shade: float) -> Array:
+    var root=Control.new(); add_child(root); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter=Control.MOUSE_FILTER_STOP; root.theme=canvas.theme
+    preload("res://scripts/modal_input.gd").register(root)
+    var dim=ColorRect.new(); root.add_child(dim); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    dim.name="Shade"; dim.color=Color(0.006,0.006,0.006,shade); dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var sheet=Control.new(); root.add_child(sheet); sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    popup_sheets.append(sheet); layout_cards()
+    return [root,sheet]
+# The popup's card: the whole sheet less a small margin, so it fills the screen inside the safe area.
+func popup_card(sheet: Control) -> Panel:
+    var card=Panel.new(); sheet.add_child(card); card.set_anchors_preset(Control.PRESET_FULL_RECT)
+    card.offset_left=POPUP_MARGIN; card.offset_top=POPUP_MARGIN; card.offset_right=-POPUP_MARGIN; card.offset_bottom=-POPUP_MARGIN
+    return card
 
 const Levels=preload("res://scripts/chart_levels.gd")
 func chart_file(id: String,variant: String) -> String:
@@ -345,10 +367,8 @@ var level_about: Label
 # New chart: the chosen level, large, with what that intensity means on the left; all thirty
 # levels on the right, one row per intensity band.
 func build_level_popup() -> void:
-    level_popup=Control.new(); fraction_place(level_popup,canvas,0,0,1,1); level_popup.mouse_filter=Control.MOUSE_FILTER_STOP
-    preload("res://scripts/modal_input.gd").register(level_popup)
-    var dim=ColorRect.new(); fraction_place(dim,level_popup,0,0,1,1); dim.color=Color(0.006,0.006,0.006,.78); dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var card=Panel.new(); fraction_place(card,level_popup,.06,.07,.94,.93)
+    var layer=popup_layer(.78); level_popup=layer[0]
+    var card=popup_card(layer[1])
     var style=StyleBoxFlat.new(); style.bg_color=Color("17181b"); style.border_color=Color(1,1,1,.08)
     style.set_border_width_all(1); style.set_corner_radius_all(26); style.shadow_color=Color(0,0,0,.55); style.shadow_size=24
     card.add_theme_stylebox_override("panel",style)
@@ -426,19 +446,17 @@ func fraction_button(parent: Control,value: String,l: float,t: float,r: float,b:
     return n
 func build_confirm() -> void:
     # Deleting is permanent, so it always asks first.
-    confirm=Control.new(); fraction_place(confirm,canvas,0,0,1,1); confirm.mouse_filter=Control.MOUSE_FILTER_STOP
-    preload("res://scripts/modal_input.gd").register(confirm)
-    var dim=ColorRect.new(); fraction_place(dim,confirm,0,0,1,1); dim.color=Color(0.006,0.006,0.006,.72); dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var panel=Panel.new(); fraction_place(panel,confirm,.27,.28,.73,.72)
-    var style=StyleBoxFlat.new(); style.bg_color=Color(.04,.04,.04,.97); style.border_color=Color(1,1,1,.12)
+    var layer=popup_layer(.72); confirm=layer[0]
+    var panel=popup_card(layer[1])
+    var style=StyleBoxFlat.new(); style.bg_color=Color(.04,.04,.04,1); style.border_color=Color(1,1,1,.12)
     style.set_border_width_all(1); style.set_corner_radius_all(24); style.shadow_color=Color(0,0,0,.55); style.shadow_size=24
     panel.add_theme_stylebox_override("panel",style)
-    confirm_title=fraction_label(panel,"",.06,.06,.94,.24,30); confirm_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    confirm_body=fraction_label(panel,"",.08,.24,.92,.58,18,Color("cfc6ea")); confirm_body.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    confirm_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    confirm_chart_button=fraction_button(panel,"DELETE CHART",.06,.60,.36,.84,func(): finish_delete(false),"danger")
-    confirm_song_button=fraction_button(panel,"DELETE SONG",.38,.60,.68,.84,func(): finish_delete(true),"danger")
-    fraction_button(panel,"CANCEL",.70,.60,.94,.84,func(): confirm.visible=false,"nav")
+    confirm_title=fraction_label(panel,"",.1,.22,.9,.36,40); confirm_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    confirm_body=fraction_label(panel,"",.2,.38,.8,.56,20,Color("cfc6ea")); confirm_body.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    confirm_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; confirm_body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    confirm_chart_button=fraction_button(panel,"DELETE CHART",.2,.62,.4,.74,func(): finish_delete(false),"danger")
+    confirm_song_button=fraction_button(panel,"DELETE SONG",.41,.62,.59,.74,func(): finish_delete(true),"danger")
+    confirm_cancel_button=fraction_button(panel,"CANCEL",.6,.62,.8,.74,func(): confirm.visible=false,"nav")
     confirm.visible=false
 
 func ask_delete(entry: Dictionary) -> void:
@@ -451,6 +469,9 @@ func ask_delete(entry: Dictionary) -> void:
     else: confirm_body.text="Delete chart removes only this version and its draft. Delete song removes the audio and all its chart versions. This can't be undone."
     confirm_chart_button.disabled=not has_chart
     confirm_song_button.visible=not built_in
+    # Without DELETE SONG the two remaining buttons sit side by side in the middle.
+    confirm_chart_button.anchor_left=.3 if built_in else .2; confirm_chart_button.anchor_right=.49 if built_in else .4
+    confirm_cancel_button.anchor_left=.51 if built_in else .6; confirm_cancel_button.anchor_right=.7 if built_in else .8
     confirm.visible=true
 
 func finish_delete(whole_song: bool) -> void:

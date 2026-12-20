@@ -1772,7 +1772,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var sides = trail_sides(centers)
 	var ordered_segments:Array=[]
 	var split_source=game.uses_ssrg_gameplay() and not recording and note.has("ssrg_orders")
-	if note.kind=="slide" and note.path.size()>1 and (source_visual or recording and note.get("ssrg_path",false)):
+	if note.kind=="slide" and note.path.size()>1 and (source_visual or recording):
 		centers=[]
 		var shape_points:Array=note.path.duplicate(true)
 		for offset_value in note.get("checkpoints",[]):
@@ -1805,7 +1805,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# Paths of sharp corners (SSRG's) run straight from bend marker to bend marker, each corner
 	# under its marker (make_solid_trail_joints), cut into short pieces.
 	if synk_beam and note.kind=="slide" and note.path.size()>1:
-		var sharp=bool(note.get("ssrg_path",false)) and not note.path.any(func(point): return bool(point.get("curve",false)))
+		var sharp=not note.path.any(func(point): return bool(point.get("curve",false)))
 		if sharp:
 			centers=finer_path(centers,SYNK_BEAM_PIECE)
 		else:

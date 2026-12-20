@@ -42,12 +42,12 @@ static func lane_at(n: Dictionary, time: float) -> float:
 			var span = maxf(.0001, t1 - t0)
 			var t = (elapsed - t0) / span
 			var l0 = float(path[i-1].lane); var l1 = float(path[i].lane)
-			# Each inner point is a sharp corner or a smooth curve ("curve" key). SSRG paths
-			# default to corners, older SYNK paths to curves. A segment between two corners
-			# is a straight line; a curved end rounds that side of the segment.
-			var ssrg = bool(n.get("ssrg_path",false))
-			var c0 = i - 1 > 0 and bool(path[i-1].get("curve", not ssrg))
-			var c1 = i < path.size() - 1 and bool(path[i].get("curve", not ssrg))
+			# Each inner point is a sharp corner or a smooth curve ("curve" key). Every slide
+			# bends at SSRG's sharp corners unless a point asks for a curve, so the recorder,
+			# Correct mode, Practice and play all draw and judge the same shape. A segment
+			# between two corners is a straight line; a curved end rounds that side of it.
+			var c0 = i - 1 > 0 and bool(path[i-1].get("curve", false))
+			var c1 = i < path.size() - 1 and bool(path[i].get("curve", false))
 			if not c0 and not c1: return lerpf(l0,l1,t)
 			var d1 = (l1 - l0) / span
 			var d0 = (l0 - float(path[i-2].lane)) / maxf(.0001, t0 - float(path[i-2].offset)) if i >= 2 else d1

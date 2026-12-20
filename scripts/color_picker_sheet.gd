@@ -53,8 +53,8 @@ static func open(host: Control, heading: String, start: Color, changed: Callable
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	preload("res://scripts/modal_input.gd").register(self)
-	var dim = ColorRect.new(); add_child(dim); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0,0,0,.55); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade = ColorRect.new(); add_child(shade); shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0,0,0,.55); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card = Panel.new(); add_child(card); card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var plate = StyleBoxFlat.new(); plate.bg_color = Color("1f1e24"); plate.set_corner_radius_all(26)
 	plate.set_border_width_all(1); plate.border_color = Color(1,1,1,.07)
@@ -94,7 +94,14 @@ func _init() -> void:
 	done.pressed.connect(close.bind(true))
 	resized.connect(layout)
 
+const PopupFit = preload("res://scripts/popup_fit.gd")
+var shade: ColorRect
+var fit_game: Control
+var fitted_area := Rect2()
 func _ready() -> void:
+	# Full screen: the shade covers the whole display and the card fills the safe area.
+	fit_game = palette_game if palette_game else PopupFit.find_game(self)
+	if fit_game: PopupFit.attach(fit_game, shade, null)
 	layout.call_deferred()
 	layout()
 	card.pivot_offset = card.size*.5; card.scale = Vector2.ONE*.94; modulate.a = 0.0
@@ -114,12 +121,19 @@ const HUE_SHADER = """shader_type canvas_item;
 vec3 hsv(float h){ return clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); }
 void fragment(){ COLOR = vec4(hsv(UV.x),1.0); }"""
 
-# Card centred on screen, sized for touch: square on the left, swatches and actions on the right.
+# The card fills the safe area less a small margin (the whole sheet, less 24 px, without the game).
+func card_area() -> Rect2:
+	if fit_game and is_inside_tree(): return PopupFit.to_parent(fit_game, card, PopupFit.safe_card_rect(fit_game))
+	return Rect2(Vector2(24,24),size-Vector2(48,48))
+func _process(_delta: float) -> void:
+	if card and card_area()!=fitted_area: layout()
+# Card filling the screen, sized for touch: square on the left, swatches and actions on the right.
 func layout() -> void:
 	if card == null: return
-	var w=minf(size.x-48,1020.0);var h=minf(size.y-48,640.0)
+	var area=card_area(); fitted_area=area
+	var w=area.size.x;var h=area.size.y
 	var compact=h<440
-	card.size=Vector2(w,h);card.position=(size-card.size)*.5;card.pivot_offset=card.size*.5
+	card.size=Vector2(w,h);card.position=area.position;card.pivot_offset=card.size*.5
 	var pad=20.0 if compact else 28.0
 	var heading_height=42.0 if compact else 52.0
 	var action_height=52.0 if compact else 74.0

@@ -7,7 +7,8 @@ extends Control
 #   right:  correct mode's tools. A selected note: its shape tools, Stage FX, then the lane
 #           and timing nudges and Delete at the bottom. Nothing selected: saved sections,
 #           Copy and Stagger, then Type text and Step entry at the bottom.
-#   top:    Aids, beside Zoom and Snap (main.gd) on one plate.
+#   top:    Aids, beside Zoom and Snap (main.gd) on one plate, and ✦ with the number of Stage
+#           FX notes, which opens their list (recorder_fx_list.gd) to jump to any of them.
 # Every button calls the recorder's existing actions; this file only decides what shows.
 
 const ACTION = preload("res://scripts/recorder_action.gd")
@@ -34,13 +35,23 @@ const RIGHT_ORDER = ["overlaps", "|", ["section", "paste_section"], "|",
 	"wild", "|", "text", "step", ["back", "rest"],
 	["lane_left", "lane_right"], ["earlier", "later"], "start", "end", "delete", "cancel"]
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
-const TOP_ORDER = ["aids"]
-const TOP_X = [[.462, .54]]
+const TOP_ORDER = ["aids", "fx"]
+const TOP_X = [[.462, .54], [.546, .616]]
 const TOP_Y = [.03, .1]
 const TOP_LEFT_CORRECT = .114
+# The columns never reach over the track: each ends above the point where the track's edge
+# (judgement bar and rails included) would pass under its inner side. How far that is depends
+# on the screen's shape, its safe area and the camera, so it is measured, not fixed.
+const OFF_TRACK_MARGIN = .4   # world units beyond the rail's outer edge (its glow)
+const LEFT_TOP_LIMIT = .17    # under the pause button, with room for the caption
+const RIGHT_TOP_LIMIT = .125  # under Stop & review
+var column_bottom = COLUMN_BOTTOM
+var bottom_frames = 0
 var right_plate: Panel
 var top_plate: Panel
 var sections: Control   # named sections: save one from a first and last note, paste it at a note
+var popup_layer: CanvasLayer
+var fx_list: Control    # every Stage FX note, to jump to
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,7 +64,12 @@ func _ready() -> void:
 	right_plate.add_theme_stylebox_override("panel", style)
 	top_plate = Panel.new(); add_child(top_plate); top_plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	top_plate.add_theme_stylebox_override("panel", style)
-	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game; add_child(sections)
+	# The full-screen popups (Sections list, Stage FX list) live on their own canvas layer, over every
+	# recorder control, and show only while the bar does.
+	popup_layer = CanvasLayer.new(); popup_layer.name = "RecorderPopups"; popup_layer.layer = 90; add_child(popup_layer)
+	visibility_changed.connect(func(): popup_layer.visible = is_visible_in_tree())
+	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game
+	sections.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
 	buttons.mode.variant = "surface"
 	add("all", "All", game.select_all_record_types)
@@ -117,8 +133,13 @@ func _ready() -> void:
 	add("section", "+ Section", func(): sections.begin())
 	add("paste_section", "Sections", func(): sections.open_list())
 	for key in ["section", "paste_section"]: buttons[key].caption_size = 15
+	for key in ["move", "shape", "draw", "points", "more", "letter"]: buttons[key].caption_size = 15
 	buttons.section.tooltip_text = "Tap the first note, then the last note, and name the part to keep it"
 	buttons.paste_section.tooltip_text = "Paste a saved section so its first note lands on the selected note"
+	fx_list = preload("res://scripts/recorder_fx_list.gd").new(); fx_list.game = game
+	add("fx", "✦", func(): fx_list.toggle())
+	buttons.fx.tooltip_text = "Stage FX notes: jump to any note that sets off a light show"
+	fx_list.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(fx_list)
 
 func add(key: String, text: String, action: Callable) -> void:
 	var b = ACTION.new(); b.text = text; b.caption_size = 17; b.compact = true; b.variant = "tool"
@@ -136,6 +157,7 @@ func selected_note() -> Dictionary: return game.arrange_selection.get("note", {}
 func wanted() -> Array:
 	# The fixed part: the same buttons in the same places in Record and Correct mode.
 	var keys: Array = ["mode", "undo", "redo", "aids"]
+	if fx_list.count() > 0: keys.append("fx")
 	if not game.arranging: keys.append("all")
 	keys.append_array(KINDS)
 	if not game.arranging: return keys
@@ -172,24 +194,56 @@ func _process(_delta: float) -> void:
 	if not game.arranging and sections.stage != "": sections.cancel()
 	if game.arranging: sections.watch_taps()
 	if not visible: return
+	bottom_frames -= 1
+	if bottom_frames <= 0:
+		bottom_frames = 20
+		var measured = clear_bottom()
+		if absf(measured - column_bottom) > .002: column_bottom = measured; layout_key = ""
 	var keys = wanted()
 	var key = ",".join(keys) + ("|c" if game.arranging else "")
 	if key != layout_key: layout_key = key; arrange(keys)
 	refresh()
+
+# The lowest column bottom (a share of this control's height) at which neither column reaches
+# the track. The rail's outer edge is sampled from the far end to past the judgement bar,
+# through the stage's own projection (SKD's warp bends it), and each column must end above the
+# highest point where that edge reaches its inner side.
+func clear_bottom() -> float:
+	var field: Control = game.field
+	if field == null or field.get("viewport") == null or field.world == null or field.world.camera == null: return COLUMN_BOTTOM
+	var world = field.world
+	var camera: Camera3D = world.camera
+	var view = Vector2(field.viewport.size)
+	var screen = field.get_global_rect()
+	var area = get_global_rect()
+	if view.x < 1 or screen.size.x < 1 or area.size.y < 1: return COLUMN_BOTTOM
+	var edge = world.HIGHWAY_HALF_WIDTH + world.RAIL_WIDTH + OFF_TRACK_MARGIN
+	var bottom = COLUMN_BOTTOM
+	for side in [-1.0, 1.0]:
+		var inner = area.position.x + (LEFT_X[1] if side < 0 else RIGHT_X[0]) * area.size.x
+		for i in 97:
+			var p = world.warp_point(Vector3(side * edge, 0.0, lerpf(-world.TRACK_LENGTH, 16.0, i / 96.0)))
+			if camera.is_position_behind(p): continue
+			var at = screen.position + camera.unproject_position(p) / view * screen.size
+			if (at.x <= inner) if side < 0 else (at.x >= inner):
+				bottom = minf(bottom, (at.y - area.position.y) / area.size.y - .015)
+	return clampf(bottom, .45, COLUMN_BOTTOM)
 
 func arrange(keys: Array) -> void:
 	# Zoom and Snap (main.gd) sit on the top plate, so they must draw after it.
 	for node in game.correct_zoom_controls:
 		if node.get_parent() != self: node.reparent(self, false)
 	for b in buttons.values(): b.visible = false
-	var left_top = column(keys, LEFT_ORDER, LEFT_X, plate)
-	column(keys, RIGHT_ORDER, RIGHT_X, right_plate)
+	var left_top = column(keys, LEFT_ORDER, LEFT_X, plate, LEFT_TOP_LIMIT)
+	column(keys, RIGHT_ORDER, RIGHT_X, right_plate, RIGHT_TOP_LIMIT)
 	# The column's caption ("Listen for" / "Change to") rides just above it.
 	var caption: Control = game.record_types_caption
 	if caption:
 		caption.anchor_top = left_top - .034; caption.anchor_bottom = left_top - .004
 		caption.offset_top = 0; caption.offset_bottom = 0
-	top_plate.anchor_left = (TOP_LEFT_CORRECT if game.arranging else TOP_X[0][0] - .006); top_plate.anchor_right = TOP_X[-1][1] + .006
+	var top_right = TOP_X[0][1]
+	for i in TOP_ORDER.size(): if TOP_ORDER[i] in keys: top_right = maxf(top_right, TOP_X[i][1])
+	top_plate.anchor_left = (TOP_LEFT_CORRECT if game.arranging else TOP_X[0][0] - .006); top_plate.anchor_right = top_right + .006
 	top_plate.anchor_top = TOP_Y[0] - .006; top_plate.anchor_bottom = TOP_Y[1] + .006
 	top_plate.offset_left = 0; top_plate.offset_right = 0; top_plate.offset_top = 0; top_plate.offset_bottom = 0
 	for i in TOP_ORDER.size():
@@ -199,9 +253,9 @@ func arrange(keys: Array) -> void:
 		b.anchor_left = TOP_X[i][0]; b.anchor_right = TOP_X[i][1]; b.anchor_top = TOP_Y[0]; b.anchor_bottom = TOP_Y[1]
 		b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
 
-# Stacks the wanted buttons of one column upwards from COLUMN_BOTTOM and fits its plate around
-# them. Returns the plate's top.
-func column(keys: Array, order: Array, x: Array, panel: Panel) -> float:
+# Stacks the wanted buttons of one column upwards from column_bottom and fits its plate around
+# them; rows get shorter if the column would rise past top_limit. Returns the plate's top.
+func column(keys: Array, order: Array, x: Array, panel: Panel, top_limit: float) -> float:
 	var rows: Array = []  # [keys in the row, gap above it, a pair left with one key]
 	var gap = false
 	for entry in order:
@@ -215,20 +269,23 @@ func column(keys: Array, order: Array, x: Array, panel: Panel) -> float:
 		rows.append([row, gap, half]); gap = false
 	var height = .008 + .004
 	for r in rows: height += ROW + (GROUP_GAP if r[1] else 0.0)
-	var top = COLUMN_BOTTOM - height
+	var fit = clampf((column_bottom - top_limit - .012) / maxf(.001, height - .012), .7, 1.0)
+	var row_height = ROW * fit
+	height = .012 + (height - .012) * fit
+	var top = column_bottom - height
 	var y = top + .008
 	for r in rows:
 		var row: Array = r[0]
-		if r[1]: y += GROUP_GAP
+		if r[1]: y += GROUP_GAP * fit
 		var width = (x[1] - x[0] - .012) / row.size()
 		for i in row.size():
 			var b: Control = buttons[row[i]]; b.visible = true
 			b.anchor_left = x[0] + .006 + width * i + (.002 if i > 0 else 0.0); b.anchor_right = x[0] + .006 + width * (i + 1) - (.002 if i < row.size() - 1 else 0.0)
-			b.anchor_top = y; b.anchor_bottom = y + ROW - .012
+			b.anchor_top = y; b.anchor_bottom = y + row_height - .012
 			b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
-		y += ROW
+		y += row_height
 	panel.visible = not rows.is_empty()
-	panel.anchor_left = x[0]; panel.anchor_right = x[1]; panel.anchor_top = top; panel.anchor_bottom = COLUMN_BOTTOM
+	panel.anchor_left = x[0]; panel.anchor_right = x[1]; panel.anchor_top = top; panel.anchor_bottom = column_bottom
 	panel.offset_left = 0; panel.offset_right = 0; panel.offset_top = 0; panel.offset_bottom = 0
 	return top
 
@@ -375,6 +432,8 @@ func refresh() -> void:
 	buttons.undo.disabled = game.take_undo.is_empty()
 	buttons.redo.disabled = game.take_redo.is_empty()
 	buttons.aids.set_selected(game.aids_drawer.visible)
+	buttons.fx.text = "✦ %d" % fx_list.cached_count
+	buttons.fx.set_selected(fx_list.card.visible)
 	buttons.step.set_selected(game.step_entry)
 	var locks = game.recorder.locks()
 	var pass_name = game.recorder.current_pass()

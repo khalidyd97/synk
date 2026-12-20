@@ -25,6 +25,9 @@ func setup(selected: String) -> void:
 	dim.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed: close(false))
 	var panel = Panel.new(); add_child(panel)
 	panel.anchor_left = .07; panel.anchor_right = .93; panel.anchor_top = .07; panel.anchor_bottom = .93
+	# Full screen: the dim covers the whole display, the card fills the safe area.
+	var fit_game = preload("res://scripts/popup_fit.gd").find_game(self)
+	if fit_game: preload("res://scripts/popup_fit.gd").attach(fit_game, dim, panel)
 	var look = StyleBoxFlat.new(); look.bg_color = Color(.07, .07, .085, .98); look.set_corner_radius_all(26)
 	look.border_color = Color(1, 1, 1, .08); look.set_border_width_all(1); look.shadow_color = Color(0, 0, 0, .55); look.shadow_size = 24
 	panel.add_theme_stylebox_override("panel", look)

@@ -198,7 +198,8 @@ func build_list() -> void:
 	dim.gui_input.connect(func(event: InputEvent):
 		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed: close_list())
 	var card = Panel.new(); list_card.add_child(card)
-	card.anchor_left = .22; card.anchor_right = .78; card.anchor_top = .14; card.anchor_bottom = .86
+	# Full screen: the dim covers the whole display, the card fills the safe area.
+	preload("res://scripts/popup_fit.gd").attach(game, dim, card)
 	var box = StyleBoxFlat.new(); box.bg_color = Color(A.NIGHT, .96); box.set_corner_radius_all(roundi(A.CARD_RADIUS))
 	box.shadow_color = Color(0, 0, 0, .5); box.shadow_size = 24
 	card.add_theme_stylebox_override("panel", box)

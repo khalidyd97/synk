@@ -387,7 +387,7 @@ static func inner_points(note: Dictionary) -> Array:
 	return result
 
 static func point_curved(note: Dictionary, index: int) -> bool:
-	return bool(note.path[index].get("curve", not bool(note.get("ssrg_path", false))))
+	return bool(note.path[index].get("curve", false))   # a sharp SSRG corner unless it asks for a curve
 
 func curved(note: Dictionary, inner: Array) -> bool:
 	if selected_point_index > 0 and selected_point_index < note.path.size() - 1: return point_curved(note, selected_point_index)

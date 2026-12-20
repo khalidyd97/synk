@@ -30,6 +30,24 @@ func run():
 	check(game.mode=="paused" and game.pause_home.text=="BACK TO EDITOR","Paused, the menu offers BACK TO EDITOR, not HOME")
 	game.return_home()
 	check(game.mode=="editor" and not game.editor_test,"BACK TO EDITOR returns to the editor")
+	check(is_equal_approx(game.cursor,9.5),"BACK TO EDITOR keeps the point the test started from")
+
+	# Paused part-way: BACK TO EDITOR goes to the test's start, EDITOR AT THIS POINT to the pause point.
+	start_test(game)
+	game.song_time=12.25
+	game.toggle_pause(); await process_frame
+	check(game.pause_editor_here.visible and game.pause_editor_here.text=="EDITOR AT THIS POINT","Paused, the menu also offers EDITOR AT THIS POINT")
+	game.return_home()
+	check(game.mode=="editor" and is_equal_approx(game.cursor,9.5),"BACK TO EDITOR still opens at the test's start (%.2f)"%game.cursor)
+	start_test(game)
+	game.song_time=12.25
+	game.toggle_pause(); await process_frame
+	game.editor_at_pause_point()
+	check(game.mode=="editor" and not game.editor_test and is_equal_approx(game.cursor,12.25),"EDITOR AT THIS POINT opens the editor where the test was paused (%.2f)"%game.cursor)
+	start_test(game)
+	game.toggle_pause(); await process_frame
+	game.editor_at_pause_point()
+	check(game.mode=="editor" and is_equal_approx(game.cursor,9.5),"Paused in the lead-in, EDITOR AT THIS POINT keeps the test's start")
 
 	# RESTART: again from the same point.
 	start_test(game)
@@ -56,7 +74,7 @@ func run():
 	game.start_game(notes,false,"full")
 	check(not game.editor_test,"A normal run is not a test run")
 	game.toggle_pause(); await process_frame
-	check(game.pause_home.text!="BACK TO EDITOR","A normal run's pause menu is unchanged")
+	check(game.pause_home.text!="BACK TO EDITOR" and not game.pause_editor_here.visible,"A normal run's pause menu is unchanged")
 
 	game.document.notes=original
 	print("Editor test exits: ","PASS" if failures==0 else str(failures)+" FAILED")

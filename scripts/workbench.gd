@@ -232,6 +232,8 @@ func open_tools(selected_tab: String="Drafts") -> void:
     var dim=ColorRect.new(); overlay.add_child(dim); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); dim.color=Color(0.006,0.006,0.006,.88)
     var safe_content=game.safe_parent("SafeDialogControls",overlay)
     var panel=Panel.new(); game.rect(panel,safe_content,.055,.06,.945,.94)
+    # Full screen: the dim covers the whole display, the card fills the safe area.
+    preload("res://scripts/popup_fit.gd").attach(game,dim,panel)
     var style=StyleBoxFlat.new(); style.bg_color=Color("16151a"); style.set_corner_radius_all(28); style.anti_aliasing=true
     style.shadow_color=Color(0,0,0,.45); style.shadow_size=28
     panel.add_theme_stylebox_override("panel",style)
