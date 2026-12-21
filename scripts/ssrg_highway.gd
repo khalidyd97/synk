@@ -76,9 +76,13 @@ func ssrg_exact() -> bool:
 # one flash per lane; a held note's flash rewinds to its start once past .3 of its run (0.1 s; the
 # legacy NoteCoolbomb clip is 12 frames over 0.333 s); it sits on the lane under the finger
 # (touch AutoAimChannelId, else the lane the touch began on); entering another lane restarts that
-# lane's flash while the old one plays out; letting go lets it play out where it is. Imported SSRG
-# songs always work this way (SYNK's own charts keep SYNK's flashes); SYNK mode does when SYNK_SSRG_HITS is on.
+# lane's flash while the old one plays out; letting go lets it play out where it is. Every SSRG-stage
+# run works this way: imported SSRG songs, SYNK's own songs and SYNK mode (its road hits keep their art).
 func skd_channel_hits() -> bool:
+	return ssrg_exact() or world.game.uses_ssrg_gameplay()
+# SKD's flash art and colour (Effect_A's own cyan for every note): imported songs and SYNK mode's
+# replica. SYNK's own songs keep their look (note colours), only the behaviour is SKD's.
+func skd_hit_look() -> bool:
 	return ssrg_exact() or (world.game.ssrg_imported_run() and world.game.uses_ssrg_gameplay() and not world.game.synk_art())
 func synk_hit_look() -> bool:
 	return world.game.synk_art() and not SYNK_SSRG_HITS
@@ -242,7 +246,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if h.style == "ssrg":
 		# A colour picked on the Hit effects page wins. Imported SSRG songs (like SKD) draw Effect_A's own
 		# cyan for every note; SYNK's own charts colour each flash by its note. Special notes keep Effect_B.
-		var recolor = world.game.hit_color != "" or (NOTE_HIT_KEYS.has(kind) and not exact)
+		var recolor = world.game.hit_color != "" or (NOTE_HIT_KEYS.has(kind) and not skd_hit_look())
 		# SSRG itself draws Effect_A's own cyan for every note; only a picked colour changes it.
 		h.material.set_shader_parameter("tint", hit_tint(kind) if recolor else Color.WHITE)
 		h.material.set_shader_parameter("recolor", recolor)
@@ -820,7 +824,9 @@ func poke_channel(channel: int, d: Dictionary, playing: bool) -> void:
 	elif playing and float(h.age) > HOLD_RETRIGGER + float(h.get("open_age", 0.0)):
 		h.age = float(h.get("open_age", 0.0))
 		var frame_index = int(float(h.age)*HIT_FPS)
-		if h.style == "lumen": h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
+		# A road hit redraws from its age (update_road_hit); sprite flashes need their frame now.
+		if h.road: pass
+		elif h.style == "lumen": h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
 		elif not h.frames.is_empty(): h.material.set_shader_parameter("atlas", h.frames[mini(h.frames.size()-1, frame_index)])
 	h.sustain_entry = d.entry; h.pointer_id = int(d.pointer)
 

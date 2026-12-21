@@ -42,21 +42,28 @@ func run() -> void:
 	game.paused_mode="play";game.set_mode("paused")
 	var age=float(hit.age);effect._process(.2)
 	check(is_equal_approx(hit.age,age),"Pause freezes sustain pulse")
-	# SYNK's own charts on SSRG rules (forced runs) keep the gliding flash and its back-and-forth pulse.
+	# SYNK's own charts on SSRG rules (forced runs) follow the same SKD coolbomb rules.
 	effect.clear_hits()
 	game.ssrg_forced_run=true;game.highway_style="ssrg"
+	game.paused_mode="play";game.set_mode("paused")
 	entry={"done":false,"note":slide}
 	effect.spawn(0,"slide",entry,-999)
-	hit=effect.hits[0]
 	effect._process(0)
-	check(hit.node.position.is_equal_approx(expected),"Forced: slide flash follows the displayed note position, on its nearest lane, including pause")
+	held=effect.hits.filter(func(h):return h.sustain_entry==entry)
+	check(held.size()==1 and held[0].node.position.is_equal_approx(expected),"Forced: slide flash sits on the displayed note's nearest lane, including pause")
 	game.set_mode("play");game.countdown=0;game.resume_countdown=0.0 # leaving pause starts a count; skip it
+	effect._process(0.0)
+	held=effect.hits.filter(func(h):return h.sustain_entry==entry)
+	hit=held[0] if held.size()==1 else effect.hits[0]
 	for fps in [30,60,120]:
 		hit.age=0.0
-		for frame in fps-1:effect._process(1.0/float(fps))
-		# SYNK's held flash keeps one steady clock and plays to its .3 point and back (loop_age), never restarting.
-		var shown=effect.loop_age(float(hit.age))
-		check(absf(float(hit.age)-(1.0-1.0/float(fps)))<.0001 and hit.get("looping",false) and shown>=1.0/effect.HIT_FPS-.0001 and shown<=effect.HOLD_RETRIGGER+.0001,"Forced: sustain pulse keeps equal cadence at %d FPS" % fps)
+		var rewinds=0;var longest=0.0
+		for frame in fps-1:
+			var before=float(hit.age)
+			effect._process(1.0/float(fps))
+			if float(hit.age)<before:rewinds+=1
+			longest=maxf(longest,float(hit.age))
+		check(rewinds>=7 and longest<=effect.HOLD_RETRIGGER+.0001,"Forced: held flash rewinds to its start every 0.1 s at %d FPS (%d rewinds)" % [fps,rewinds])
 	game.paused_mode="play";game.set_mode("paused")
 	age=float(hit.age);effect._process(.2)
 	check(is_equal_approx(hit.age,age),"Forced: pause freezes sustain pulse")

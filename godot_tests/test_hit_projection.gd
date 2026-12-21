@@ -84,21 +84,25 @@ func run():
 	slide.duration = 1.0
 	slide.end_lane = 12
 	slide.path = [{"offset":0.0,"lane":0},{"offset":1.0,"lane":12}]
+	# As in SSRG: one flash per lane, on the lane's centre. The held slide drives the lane under it
+	# (no touch here: the displayed note's nearest lane); each lane it enters gets its own flash.
 	fx.spawn(0,"slide",{"note":slide,"done":false,"pointer":-999},-999)
-	var live = fx.hits.back()
+	check(fx.hits.back().road and int(fx.hits.back().channel)==0,"Slide head lights its own lane")
+	var lit := {}
 	for i in range(1,10):
 		game.visual_song_time = t+i*.09
 		w.update_ssrg_warp()
 		fx.advance_hits(.09,true)
-		check_hit(w,live,SynkChart.lane_at(slide,game.visual_song_time))
-	check(live.looping and fx.hits.size()>1,"Slide loops and lights crossings")
-	var capacity = fx.hits.size()+fx.hit_pool.size()
-	for i in 5:
-		fx.emit_crossed_lane_hits(live,w.note_x(0 if i%2==0 else 12))
-	check(fx.hits.size()+fx.hit_pool.size()==capacity,"Dense slide reuses pooled nodes")
-	check(live.looping and not live.pulse,"Crossings preserve the held head")
-	for hit in fx.hits:
-		if hit.pulse: check(hit.material.get_shader_parameter("clocks").z==1.0,"Ripple on first frame")
+		var under = fx.flash_lane_index(w.note_x(SynkChart.lane_at(slide,game.visual_song_time)))
+		var on_lane = fx.hits.filter(func(h): return int(h.channel)==under)
+		check(on_lane.size()==1,"The lane under the slide has exactly one flash")
+		for h in fx.hits:
+			lit[int(h.channel)] = true
+			check_hit(w,h,fx.flash_lane_value(int(h.channel)))
+	check(lit.size()>3,"The slide lights a flash on every lane it enters")
+	var before = fx.hits.size()
+	fx.spawn(6,"tap",{},-999); fx.spawn(6,"tap",{},-999)
+	check(fx.hits.filter(func(h): return int(h.channel)==6).size()==1 and fx.hits.size()<=before+1,"A new hit restarts its lane's flash instead of adding one")
 	fx.advance_hits(1.0,true)
 	game.ssrg_forced_run = false
 	fx.spawn(12,"tap",{},-999)
