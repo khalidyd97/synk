@@ -480,6 +480,12 @@ void fragment() {
 	float rd_up = abs(abs(lane_up) - edge);
 	// The floating line is the thick one: RAIL_OUTER_PX wide, solid, with soft edges.
 	float up_px = rd_up / px_up;
+	// Away from the rails all their light is nil (its widest parts: the halo, under 0.45 lanes, and the
+	// floating line's glow, about 10 pixels, and the inner line, a pixel or so): most of the floor skips
+	// working it out.
+	float rail_core = 0.0;
+	float rail_halo = 0.0;
+	if (rd < 2.6 || up_px < 60.0 || rd_inner < 6.0 * px) {
 	float outer = 1.0 - smoothstep(RAIL_OUTER_PX * 0.5 - 0.8, RAIL_OUTER_PX * 0.5 + 0.8, up_px);
 	// It pulses with the music (while a song plays, sweep): full on the beat, fading smoothly to a
 	// dim glow by the next one, with a soft halo that fades with it.
@@ -494,8 +500,9 @@ void fragment() {
 	float racing = 1.0 - smoothstep(0.30, 0.42, build);
 	float head = exp(-pow((q_up - outer_front) / 0.025, 2.0)) * racing;
 	float inner_line = exp(-pow(rd_inner / (px * 0.95), 2.0)) * 0.8;
-	float rail_core = ((outer * fade_pulse + outer_halo) * outer_shown + (outer + exp(-pow(up_px / 10.0, 2.0)) * 0.8) * head * 1.6) * smoothstep(0.0, 0.03, q_up) + inner_line * inner_shown;
-	float rail_halo = exp(-pow(rd / 0.45, 2.0)) * inner_shown;
+	rail_core = ((outer * fade_pulse + outer_halo) * outer_shown + (outer + exp(-pow(up_px / 10.0, 2.0)) * 0.8) * head * 1.6) * smoothstep(0.0, 0.03, q_up) + inner_line * inner_shown;
+	rail_halo = exp(-pow(rd / 0.45, 2.0)) * inner_shown;
+	}
 	// The rails run at full strength all the way up the road too.
 	float rail_len = smoothstep(0.0, 0.03, q) * smoothstep(1.25, 0.95, q);
 	float spark = exp(-pow(bd / 0.06, 2.0)) * smoothstep(0.15, 0.6, q);
@@ -770,7 +777,13 @@ void fragment() {
 		}
 		// The bar stops a little inside the road's edges, so the rails run over its ends.
 		vec2 uv = vec2(0.5 + s / bar_art_width * (0.5 - left), v);
-		vec4 art = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? texture(bar_art, uv) : vec4(0.0);
+		// Off the art (most of the road) the bar adds nothing: everything below is multiplied by its
+		// alpha, 0 there. So only the bar's own pixels run it: it samples its maps nine times. The
+		// samples take the derivatives from here, outside the branch, as the whole road had them.
+		vec2 uv_dx = dFdx(uv);
+		vec2 uv_dy = dFdy(uv);
+		if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+		vec4 art = textureGrad(bar_art, uv, uv_dx, uv_dy);
 		// Its gold takes the song's colours like the road and rails (as painted with no cover palette).
 		art.rgb = synk_turn(art.rgb, tone);
 		vec3 rim_light = synk_turn(RIM_LIGHT, tone);
@@ -780,20 +793,20 @@ void fragment() {
 		float rim = 0.0;
 		if (use_bar_maps) {
 			vec2 ts = 1.0 / vec2(textureSize(bar_maps, 0));
-			vec4 mp = texture(bar_maps, uv);
+			vec4 mp = textureGrad(bar_maps, uv, uv_dx, uv_dy);
 			rim = mp.r;
 			float h = mp.g;
 			// The bevels: a normal from the height, lit from the far end of the road and above.
-			float hl = texture(bar_maps, uv - vec2(ts.x * 2.0, 0.0)).g;
-			float hr = texture(bar_maps, uv + vec2(ts.x * 2.0, 0.0)).g;
-			float hf = texture(bar_maps, uv - vec2(0.0, ts.y * 1.5)).g;
-			float hn = texture(bar_maps, uv + vec2(0.0, ts.y * 1.5)).g;
+			float hl = textureGrad(bar_maps, uv - vec2(ts.x * 2.0, 0.0), uv_dx, uv_dy).g;
+			float hr = textureGrad(bar_maps, uv + vec2(ts.x * 2.0, 0.0), uv_dx, uv_dy).g;
+			float hf = textureGrad(bar_maps, uv - vec2(0.0, ts.y * 1.5), uv_dx, uv_dy).g;
+			float hn = textureGrad(bar_maps, uv + vec2(0.0, ts.y * 1.5), uv_dx, uv_dy).g;
 			vec3 n = normalize(vec3((hl - hr) * 5.0, (hf - hn) * 5.0, 1.0));
 			vec3 sun = normalize(vec3(0.0, -0.55, 0.85));
 			float shade = clamp(dot(n, sun) / sun.z, 0.35, 1.7);
 			// The recess: the rim beside the panel shades it, most from the far side.
-			float far_rim = max(texture(bar_maps, uv - vec2(0.0, ts.y * 7.0)).g, texture(bar_maps, uv - vec2(0.0, ts.y * 14.0)).g);
-			float side_rim = max(texture(bar_maps, uv - vec2(ts.x * 14.0, 0.0)).g, texture(bar_maps, uv + vec2(ts.x * 14.0, 0.0)).g);
+			float far_rim = max(textureGrad(bar_maps, uv - vec2(0.0, ts.y * 7.0), uv_dx, uv_dy).g, textureGrad(bar_maps, uv - vec2(0.0, ts.y * 14.0), uv_dx, uv_dy).g);
+			float side_rim = max(textureGrad(bar_maps, uv - vec2(ts.x * 14.0, 0.0), uv_dx, uv_dy).g, textureGrad(bar_maps, uv + vec2(ts.x * 14.0, 0.0), uv_dx, uv_dy).g);
 			float hollow = smoothstep(0.03, 0.30, far_rim - h) * 0.55 + smoothstep(0.03, 0.30, side_rim - h) * 0.25;
 			art.rgb *= shade * (1.0 - hollow * (1.0 - rim));
 			// The road's own light falls on the panel, so the bar brightens and fades with the road.
@@ -841,6 +854,7 @@ void fragment() {
 		a = art.a + a * (1.0 - art.a);
 		// The rails stay on top: their light, which the bar covered, laid back over it.
 		rgb += synk_turn(rail_light, tone) * art.a;
+		}
 	}
 	ALBEDO = rgb * reveal;
 	ALPHA = a * reveal;

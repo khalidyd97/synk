@@ -12,6 +12,10 @@ uniform float seed = 0.0;
 uniform vec4 lane = vec4(0.0, 1.0, 1.0, 1.0);
 // Ground clock loops on a hold. Air clock always advances. Crossings leave only a ripple.
 uniform vec3 clocks = vec3(0.0);
+// The crystal shards: how far out they fly sideways (in lanes, either way, at side = .5 this
+// is half of it) and how wide each one is against its length.
+const float SHARD_SPREAD = 4.0;
+const float SHARD_WIDTH = .05;
 varying vec2 local;
 varying float layer;
 varying float energy;
@@ -63,18 +67,19 @@ void vertex(){
                 float angle = 1.45*side + (rnd.y-.5)*3.4*t;
                 float fold = 1.0-abs(local.x)-abs(local.y);
                 float bank = sin((rnd.y + t*.85)*6.2831853);
-                vec2 shape = local * vec2(.13,.28) * mix(.7,1.3,rnd.z);
+                // Slim slivers: long along their flight, narrow across.
+                vec2 shape = local * vec2(SHARD_WIDTH,.30) * mix(.7,1.3,rnd.z);
                 vec2 spin = vec2(cos(angle),sin(angle));
                 vec2 rotated = vec2(dot(shape,vec2(spin.x,-spin.y)),dot(shape,spin.yx));
                 crystal_point = vec3(rotated.x,.13*fold + .16*shape.x*bank,rotated.y);
                 float arc = flight*(1.0-.75*t)*(.46+.38*rnd.y)*size_unit;
-                float limit = lane.y * .49;
-                across = clamp(side*(.18+.49*flight)*lane.y+rotated.x*size,-limit,limit);
+                // Thrown wide, out over the neighbouring lanes.
+                across = side*(.22+SHARD_SPREAD*flight)*lane.y+rotated.x*size;
                 lift = arc + crystal_point.y*size;
                 // Project the visible component of this lift along the lane through the same warp.
                 rise = drift + .9*arc + rotated.y*size;
             }else{
-                across = side * (.22+.62*flight) * lane.y + local.x*.068*size;
+                across = side * (.22+.75*SHARD_SPREAD*flight) * lane.y + local.x*.045*size;
                 lift = flight*(1.0-.8*t)*.6*size_unit;
                 rise = drift + .9*lift + local.y*size*(mod(id,3.0)<.5?.078:.21);
             }

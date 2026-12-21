@@ -150,7 +150,7 @@ func _ready() -> void:
     build_confirm(); build_level_popup(); refresh()
     visibility_changed.connect(func():
         if not is_visible_in_tree(): pending_action=""
-        elif stale: refresh())
+        elif stale: refresh(false))
 
 func layout_cards() -> void:
     if not canvas: return
@@ -182,8 +182,11 @@ func chart_file(id: String,variant: String) -> String:
     return Levels.chart_path(id,variant)
 func draft_file(id: String,variant: String) -> String:
     return "user://drafts/"+id+"_"+variant+".json"
+# While refresh() runs: the chart and draft folders' files, listed once, so the summaries do not ask
+# the storage about each of the 60 possible files of every song.
+var present: Dictionary={}
 func read_chart(path: String,id: String) -> Dictionary:
-    if not FileAccess.file_exists(path): cache.erase(path); return {}
+    if (not present.is_empty() and not present.has(path)) or not FileAccess.file_exists(path): cache.erase(path); return {}
     var file=FileAccess.open(path,FileAccess.READ)
     if file==null or file.get_length()>16*1024*1024: return {}
     var stamp=str(FileAccess.get_modified_time(path))+":"+str(file.get_length())
@@ -219,13 +222,24 @@ func matches(entry: Dictionary) -> bool:
 # While this screen is hidden (e.g. switching songs in the song list), refreshes are
 # postponed and done once when it opens, so they never stall another screen.
 var stale=false
-func refresh() -> void:
+# reread: read every chart file again. Opening the screen passes false: the cache checks each
+# file's time and size, and any change made meanwhile asked for a reread (reread_pending), so
+# opening the library no longer parses every chart again on the frame of the tap.
+var reread_pending=false
+var refreshed_frame=-1
+func refresh(reread: bool=true) -> void:
     if not grid or not game.lobby: return
-    if not is_visible_in_tree() and is_inside_tree() and grid.get_child_count()>0: stale=true; return
+    if not is_visible_in_tree() and is_inside_tree() and grid.get_child_count()>0: stale=true; reread_pending=reread_pending or reread; return
     stale=false
-    cache.clear()
+    if reread or reread_pending: cache.clear()
+    reread_pending=false
+    refreshed_frame=Engine.get_process_frames()
     entries=game.lobby.all_entries(); summaries.clear()
+    present={"-":true}
+    for folder in ["user://charts/","user://drafts/"]:
+        for name in (DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray()): present[folder+name]=true
     for entry in entries: summaries[entry.id]=summary(entry.id)
+    present={}
     var filtered=entries.filter(matches)
     if library_filter=="recent": filtered.sort_custom(func(a,b): return float(recent.get(a.id,0))>float(recent.get(b.id,0)))
     var existing: Dictionary={}

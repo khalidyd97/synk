@@ -1526,7 +1526,8 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 		lobby.refresh()
 		lobby.play_entrance()
 	if mode=="library":
-		chart_library.refresh()
+		# Becoming visible above already brought it up to date when it was stale: once is enough.
+		if chart_library.refreshed_frame!=Engine.get_process_frames(): chart_library.refresh(false)
 		UiMotion.screen(chart_library)
 	if mode=="editor":
 		features.recover()

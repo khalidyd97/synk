@@ -7,6 +7,8 @@ func run() -> void:
     var g=load("res://scenes/main.tscn").instantiate(); root.add_child(g); await process_frame
     g.set_process(false); g.stage_intro_enabled=false
     g.open_lobby_settings(); await process_frame
+    # Past the screen's entrance (UiMotion.cascade), which moves its buttons into place by design.
+    await create_timer(.6).timeout
     var b=g.settings_panel.nav_buttons.audio; var life=b.get_node("InterfaceLife")
     var geometry=b.get_global_rect(); var before=life.motion.phase
     await create_timer(.15).timeout

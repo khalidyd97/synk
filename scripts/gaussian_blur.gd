@@ -20,6 +20,25 @@ static func of(texture: Texture2D, side: int = 64, sigma: float = 6.0) -> Textur
 	_cache[key] = result
 	return result
 
+# The same, off the main thread: a cover not blurred before is blurred on a worker, so picking a
+# song never waits for it (it cost about 14 ms of the tap's frame on a desktop, far more on a phone).
+# done(texture) runs on the main thread when it is ready, at once if it already was.
+static func of_later(texture: Texture2D, side: int, sigma: float, done: Callable) -> void:
+	if texture == null: done.call(null); return
+	var key = "%d:%d:%.2f" % [texture.get_instance_id(), side, sigma]
+	if _cache.has(key) and _cache[key]: done.call(_cache[key]); return
+	var image: Image = texture.get_image()
+	if image == null or image.is_empty(): done.call(texture); return
+	var task = {"id": -1}
+	task.id = WorkerThreadPool.add_task(func():
+		var blurred: Image = of_image(image, side, sigma)
+		(func():
+			WorkerThreadPool.wait_for_task_completion(task.id)
+			var result = ImageTexture.create_from_image(blurred)
+			if _cache.size() > 48: _cache.clear()
+			_cache[key] = result
+			done.call(result)).call_deferred())
+
 # The same blur on an Image, returning an Image; touches no GPU state, so it can run on a worker thread.
 static func of_image(source: Image, side: int = 64, sigma: float = 6.0) -> Image:
 	var image = source.duplicate()

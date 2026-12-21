@@ -150,7 +150,7 @@ func style_cover(rect: TextureRect,id: String,radius: float) -> void:
     rect.material.set_shader_parameter("rect_size",rect.size); rect.material.set_shader_parameter("radius",radius)
 func has_variant(id: String,variant: String) -> bool:
     return preload("res://scripts/chart_levels.gd").is_level(variant) and FileAccess.file_exists(preload("res://scripts/chart_levels.gd").chart_path(id,variant))
-func levels_for(id: String) -> Array: return preload("res://scripts/chart_levels.gd").existing(id)
+func levels_for(id: String, files: PackedStringArray = PackedStringArray()) -> Array: return preload("res://scripts/chart_levels.gd").existing(id, files)
 func playable_variant(id: String,variant: String) -> bool:
     if not preload("res://scripts/chart_levels.gd").is_level(variant): return false
     var path=preload("res://scripts/chart_levels.gd").chart_path(id,variant)
@@ -159,12 +159,12 @@ func playable_variant(id: String,variant: String) -> bool:
     if not data is Dictionary or str(data.get("song_id",""))!=id: return false
     var notes=SynkChart.notes_from_file(data)
     return notes is Array and not notes.is_empty()
-func entry_for(source: Dictionary,index: int) -> Dictionary:
+func entry_for(source: Dictionary,index: int,chart_files: PackedStringArray=PackedStringArray()) -> Dictionary:
     var id=str(source.id); var meta: Dictionary=game.song_metadata.get(id,{})
     var duration=float(meta.get("duration",game.length() if id==str(game.song.id) else 0.0))
     if id=="eclipse" and game.demo_stream: duration=game.demo_stream.get_length()
     # Row intensity bars follow the song's highest chart level (Lv 30 fills all five).
-    var song_levels=levels_for(id)
+    var song_levels=levels_for(id,chart_files)
     var top=preload("res://scripts/chart_levels.gd").number(song_levels[-1]) if not song_levels.is_empty() else 0
     ratings[id]={"signature":top,"rating":clampi(ceili(top/6.0),0,5)}
     var accent=game.cover_palette_for_id(id).notes[0] if id=="eclipse" or game.has_custom_cover(id) else Color.from_hsv(float(posmod(id.hash(),360))/360.0,.65,.95)
@@ -179,9 +179,12 @@ func artist_line(source: Dictionary) -> String:
 func in_synk_list(song: Dictionary) -> bool:
     return not song.has("ssrg") or bool(song.get("synk_list",false))
 func all_entries() -> Array:
-    var entries: Array=[entry_for(game.eclipse_song(),0)]
+    # The charts folder is listed once here, not once for every song (it holds every song's charts).
+    var chart_files: PackedStringArray=DirAccess.get_files_at("user://charts") if DirAccess.dir_exists_absolute("user://charts") else PackedStringArray()
+    if chart_files.is_empty(): chart_files=PackedStringArray(["-"])  # listed, and empty
+    var entries: Array=[entry_for(game.eclipse_song(),0,chart_files)]
     for i in game.library.songs.size():
-        if in_synk_list(game.library.songs[i]): entries.append(entry_for(game.library.songs[i],i+1))
+        if in_synk_list(game.library.songs[i]): entries.append(entry_for(game.library.songs[i],i+1,chart_files))
     return entries
 func set_filter(value: String) -> void:
     if value not in ["all","favorites","recent","new","daily"]: return

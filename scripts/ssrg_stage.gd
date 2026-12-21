@@ -106,19 +106,27 @@ const RECORDER_BAND = Color(.957,.945,.918,.2)
 const OLD_RAIL_TOP=Vector2(0,280)
 const OLD_RAIL_BOTTOM_Y=-400.0
 const OLD_RAIL_BOTTOM_X=663.0
+# The share of the entrance veil that shades (ssrg_entrance_shadow.gdshader fades out by 34%).
+const SHADOW_SPAN=.35
+# The first row of the rail art (0 far, 1 near; z -62 of -492..86) that the rail's light copy over the
+# judgment bar covers: just above the bar's top edge (z -49, SBTS -47).
+const LIGHT_COPY_ROW=(492.0-62.0)/578.0
 func _init() -> void :
 	name = "SSRGStage"
 	# Direct original UI canvas: world Z = -(UI y + 234) * UNIT.
 	const UNIT = 9.75/512.0
 	# A stationary veil over the distant entrance lets notes emerge gradually.
 	entrance_shadow=MeshInstance3D.new();entrance_shadow.name="HighwayEntranceShadow"
-	var shadow_plane=PlaneMesh.new();shadow_plane.size=Vector2(1440,600)*UNIT
+	# Only the far part of the 600-unit veil shades (its fade ends at 34%), so the plane covers that
+	# part alone: the rest drew a large clear area every frame.
+	var shadow_plane=PlaneMesh.new();shadow_plane.size=Vector2(1440,600*SHADOW_SPAN)*UNIT
 	entrance_shadow.mesh=shadow_plane
-	entrance_shadow.position=Vector3(0,.3,-214*UNIT)
+	entrance_shadow.position=Vector3(0,.3,(-514+300*SHADOW_SPAN)*UNIT)
 	entrance_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shadow_material=ShaderMaterial.new()
 	shadow_material.shader=preload("res://scripts/ssrg_entrance_shadow.gdshader")
 	shadow_material.set_shader_parameter("rail_art",preload("res://assets/ssrg/imported/rail_original.png"))
+	shadow_material.set_shader_parameter("span",SHADOW_SPAN)
 	shadow_material.render_priority=3
 	entrance_shadow.material_override=shadow_material;add_child(entrance_shadow)
 	for side in [-1,1]:
@@ -134,13 +142,17 @@ func _init() -> void :
 		mat.set_shader_parameter("along_rail",false)
 		mat.set_shader_parameter("rail_side",float(side))
 		rail.material_override=mat; add_child(rail); rails.append(rail)
-		# SYNK mode: the rail's light again, above the judgment bar, so the rails overlay it.
+		# SYNK mode: the rail's light again, above the judgment bar, so the rails overlay it. Only over the
+		# bar's rows (from LIGHT_COPY_ROW down): above them the rail draws this light itself
+		# (ssrg_stage.gdshader merge_light_above), so the copy no longer covers the whole rail again.
 		var overlay=rail.duplicate() as MeshInstance3D
 		overlay.name="RailOverBarLeft" if side<0 else "RailOverBarRight"
-		overlay.position.y=.1
+		var strip=QuadMesh.new(); strip.size=Vector2(720,578*(1.0-LIGHT_COPY_ROW))*UNIT; overlay.mesh=strip
+		overlay.position=Vector3(rail.position.x,.1,(86-578*(1.0-LIGHT_COPY_ROW)*.5)*UNIT)
 		overlay.material_override=mat.duplicate()
 		overlay.material_override.render_priority=-5
 		overlay.material_override.set_shader_parameter("rail_only",true)
+		overlay.material_override.set_shader_parameter("rows",Vector2(LIGHT_COPY_ROW,1.0))
 		overlay.visible=false
 		add_child(overlay); rail_overlays.append(overlay)
 		# The SBTS skin's side light, added over the rail (ssrg_rail_glow.gdshader), shown only in that skin.
@@ -503,7 +515,10 @@ func update_entrance(world: Node3D) -> void:
 	press_glow.material_override.set_shader_parameter("entrance",judgment_in)
 	judgment_scan.material_override.set_shader_parameter("progress",scan_progress)
 	# SYNK mode has no post-countdown scan beam.
-	judgment_scan.material_override.set_shader_parameter("strength",0.0 if world.game.synk_stage() or skd else scan_strength)
+	var scan_shown=0.0 if world.game.synk_stage() or skd else scan_strength
+	judgment_scan.material_override.set_shader_parameter("strength",scan_shown)
+	# Not drawn at all while it adds nothing (it covers most of the road).
+	judgment_scan.visible=scan_shown>0.0
 
 # effects-4 / hud-4 (imported SSRG songs only). SKD UpdateViewNotes calls RenderLongCoolbomb(on, l, r)
 # (f56d38) with on = a long note whose UpdateLongTouch found a touch on an active track this frame
@@ -756,6 +771,7 @@ func configure(world: Node3D) -> void :
 	for piece in rails+rail_overlays: piece.material_override.set_shader_parameter("calm",0.0)
 	for overlay in rail_overlays:
 		overlay.visible = stock_road and synk
+		rails[rail_overlays.find(overlay)].material_override.set_shader_parameter("merge_light_above",LIGHT_COPY_ROW if overlay.visible else -1.0)
 		overlay.material_override.set_shader_parameter("artwork", rail_art)
 		overlay.material_override.set_shader_parameter("tint", rail_tint)
 	if horizon:

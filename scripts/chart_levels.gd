@@ -22,12 +22,16 @@ static func every_variant() -> Array: return LEGACY + all_keys()
 static func chart_path(song_id: String, variant: String) -> String:
 	return "user://charts/" + song_id + "_" + variant + ".json"
 # The levels this song has a saved chart for, lowest first.
-static func existing(song_id: String) -> Array:
+# files: the charts folder's file names, when the caller has already listed it (a list of songs
+# lists it once for all of them instead of once a song).
+static func existing(song_id: String, files: PackedStringArray = PackedStringArray()) -> Array:
 	var found: Array = []
-	var dir = DirAccess.open("user://charts")
-	if dir == null: return found
+	if files.is_empty():
+		var dir = DirAccess.open("user://charts")
+		if dir == null: return found
+		files = dir.get_files()
 	var prefix = song_id + "_lv"
-	for name in dir.get_files():
+	for name in files:
 		if not name.begins_with(prefix) or not name.ends_with(".json"): continue
 		var variant = name.trim_prefix(song_id + "_").trim_suffix(".json")
 		if is_level(variant): found.append(variant)

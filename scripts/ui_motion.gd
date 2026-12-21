@@ -85,43 +85,37 @@ static func reveal(target: CanvasItem, delay: float = 0.0) -> void:
 	target.modulate.a=0.0
 	var tween=target.create_tween()
 	if delay>0: tween.tween_interval(delay)
-	tween.tween_property(target,"modulate:a",1.0,.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(target,"modulate:a",1.0,.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	target.set_meta("reveal_tween",tween)
 
-# Screen-to-screen motion. The outgoing frame is captured once and animated on top while the
-# live destination rises in underneath (the viewport's canvas is offset, so no screen needs
-# its own animation code). direction 1 = forward: the old screen recedes and fades while the
-# new one rises a little from below. -1 = back: it settles down from above. 0 = a plain dissolve.
+# Screen-to-screen motion: the destination shows on the very frame of the tap and rises (or
+# settles) a short way into place under a dark veil that clears as it goes (the viewport's canvas
+# is offset, so no screen needs its own animation code). direction 1 = forward: it rises a little
+# from below. -1 = back: it settles down from above. 0 = the veil alone.
+# Nothing of the old screen is kept: capturing it read the whole screen back from the graphics chip
+# and shrank it on the processor, a stall of 18 ms or more on a desktop (far longer on a phone) on
+# the very frame of every tap, which made every button feel slow to answer.
 # Navigation stays synchronous: audio, focus and game clocks are never delayed.
-const RISE = .05
-static func transition(source: Node, duration: float = .30, direction: int = 1) -> void:
+const RISE = .035
+const VEIL = Color(.035, .033, .045, .62)
+static func transition(source: Node, duration: float = .22, direction: int = 1) -> void:
 	if not source.is_inside_tree() or Engine.get_frames_drawn()<2: return
 	var viewport=source.get_viewport()
 	var existing=viewport.get_node_or_null("ScreenTransition")
 	if existing: return
 	if DisplayServer.get_name()=="headless": return
-	var frame=viewport.get_texture().get_image()
-	if frame==null or frame.is_empty(): return
-	if frame.get_width()>1280:
-		frame.resize(1280,int(frame.get_height()*1280.0/frame.get_width()),Image.INTERPOLATE_BILINEAR)
 	var layer=CanvasLayer.new(); layer.name="ScreenTransition"; layer.layer=100
 	viewport.add_child(layer)
-	var picture=TextureRect.new(); layer.add_child(picture)
-	picture.texture=ImageTexture.create_from_image(frame)
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var veil=ColorRect.new(); layer.add_child(veil)
+	veil.color=VEIL
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	duration=clampf(duration,.16,.24)
 	var tween=layer.create_tween().set_parallel(true)
-	if direction==0:
-		tween.tween_property(picture,"modulate:a",0.0,duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	else:
-		duration=clampf(duration,.26,.32)
+	tween.tween_property(veil,"color:a",0.0,duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if direction!=0:
+		# The live screen rises (or settles) a short way into place.
 		var height=viewport.get_visible_rect().size.y
-		picture.pivot_offset=viewport.get_visible_rect().size*.5
-		# Outgoing: recedes slightly and fades, dimming as it goes.
-		tween.tween_property(picture,"scale",Vector2.ONE*(.95 if direction>0 else 1.04),duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(picture,"modulate",Color(.6,.58,.62,0.0),duration*.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		# Incoming: the live screen rises (or settles) a short way into place.
 		var start=viewport.canvas_transform
 		var from=start; from.origin.y+=direction*height*RISE
 		viewport.canvas_transform=from
@@ -132,8 +126,8 @@ static func _shift_canvas(y: float, viewport: Viewport) -> void:
 	if not is_instance_valid(viewport): return
 	var t=viewport.canvas_transform; t.origin.y=y; viewport.canvas_transform=t
 
-static func forward(source: Node, duration: float = .38) -> void: transition(source,duration,1)
-static func back(source: Node, duration: float = .38) -> void: transition(source,duration,-1)
+static func forward(source: Node, duration: float = .22) -> void: transition(source,duration,1)
+static func back(source: Node, duration: float = .22) -> void: transition(source,duration,-1)
 
 # Animate the visual transform, leaving Container layout and hit geometry intact.
 static func pop(target: Control, delay: float = 0.0) -> void:
@@ -158,7 +152,9 @@ static func screen(target: Control) -> void:
 
 # Staggered entrance: every card, row, button and field on a screen fades in and settles,
 # top to bottom, one after another. Only the visual transform moves; layout stays put.
-static func cascade(root: Control, start_delay: float = .05, step: float = .05, max_items: int = 40) -> void:
+# Quick on purpose: the whole screen is in place within about 0.4 s of the tap (it used to take
+# up to 1.2 s, so screens felt slow to answer even when they opened at once).
+static func cascade(root: Control, start_delay: float = 0.0, step: float = .015, max_items: int = 40) -> void:
 	if not is_instance_valid(root) or not root.is_visible_in_tree(): return
 	# Let freshly shown or refilled lists lay themselves out first, so each piece knows its slot.
 	await root.get_tree().process_frame
@@ -172,7 +168,7 @@ static func cascade(root: Control, start_delay: float = .05, step: float = .05, 
 		if index>=max_items: break
 		# Off-screen items (far down a scroll list) appear without waiting their turn.
 		if not view.intersects(item.get_global_rect()): continue
-		enter(item, start_delay + minf(index * step, .7))
+		enter(item, start_delay + minf(index * step, .15))
 		if is_main_action(item): shimmer(item)
 		index+=1
 
@@ -205,13 +201,13 @@ static func enter(target: Control, delay: float = 0.0) -> void:
 	if grow: target.scale=Vector2.ONE*.94
 	target.self_modulate=Color.WHITE
 	var tween=target.create_tween().set_parallel(true)
-	tween.tween_property(target,"modulate:a",1.0,.32).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if grow: tween.tween_property(target,"scale",Vector2.ONE,.48).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(target,"modulate:a",1.0,.18).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if grow: tween.tween_property(target,"scale",Vector2.ONE,.26).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if free and grow:
-		var offset=Vector2(-40,0) if target.size.x>360 else Vector2(0,22)
+		var offset=Vector2(-24,0) if target.size.x>360 else Vector2(0,14)
 		var resting=[target.offset_left,target.offset_top,target.offset_right,target.offset_bottom]
 		target.position=home+offset
-		tween.tween_property(target,"position",home,.46).set_delay(delay).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tween.tween_property(target,"position",home,.26).set_delay(delay).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 		target.set_meta("enter_home",home)
 		# If the layout changes mid-entrance (rotation, safe area), finish at the new layout
 		# instead of gliding back to the old position.

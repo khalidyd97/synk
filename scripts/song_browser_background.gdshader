@@ -17,24 +17,25 @@ float pool(vec2 uv, vec2 c, vec2 r){vec2 d=(uv-c)/r; return exp(-dot(d,d));}
 void fragment(){
     vec2 uv=UV;
     float t=clock;
-    vec3 base=vec3(.045,.047,.052);
-    vec3 a=color_a.rgb, b=color_b.rgb;
-    vec3 light=vec3(0.0);
-    light+=a*.62*pool(uv,vec2(.22+.06*sin(t*.07),.38+.05*cos(t*.05)),vec2(.55,.75));
-    light+=b*.50*pool(uv,vec2(.86+.05*cos(t*.06),.92+.04*sin(t*.08)),vec2(.5,.55));
-    light+=mix(a,b,.5)*.22*pool(uv,vec2(.62+.08*sin(t*.04),.08),vec2(.35,.3));
-    light*=strength;
-    // Bright covers (orange, yellow, pastel) must not lift the page so far that light text
-    // on it loses contrast: keep the hue, cap how bright the colour pools can get.
-    float lum=dot(light,vec3(.299,.587,.114));
-    light*=min(1.0,.24/max(lum,.0001));
     vec2 v=uv-.5;
     float vignette=1.0-dot(v*vec2(1.0,1.3),v*vec2(1.0,1.3))*.9;
-    float grain=(hash(floor(FRAGCOORD.xy)+fract(t*7.0)*91.0)-.5)*.035;
     if(overlay>.5){
+        // Over other art: the darkened corners alone (the light pools are not drawn here).
         float shade=clamp(1.0-vignette,0.0,1.0)*.8;
         COLOR=vec4(0.0,0.0,0.0,shade);
     } else {
+        vec3 base=vec3(.045,.047,.052);
+        vec3 a=color_a.rgb, b=color_b.rgb;
+        vec3 light=vec3(0.0);
+        light+=a*.62*pool(uv,vec2(.22+.06*sin(t*.07),.38+.05*cos(t*.05)),vec2(.55,.75));
+        light+=b*.50*pool(uv,vec2(.86+.05*cos(t*.06),.92+.04*sin(t*.08)),vec2(.5,.55));
+        light+=mix(a,b,.5)*.22*pool(uv,vec2(.62+.08*sin(t*.04),.08),vec2(.35,.3));
+        light*=strength;
+        // Bright covers (orange, yellow, pastel) must not lift the page so far that light text
+        // on it loses contrast: keep the hue, cap how bright the colour pools can get.
+        float lum=dot(light,vec3(.299,.587,.114));
+        light*=min(1.0,.24/max(lum,.0001));
+        float grain=(hash(floor(FRAGCOORD.xy)+fract(t*7.0)*91.0)-.5)*.035;
         COLOR=vec4((base+light)*vignette+grain,1.0)*COLOR;
     }
 }

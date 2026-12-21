@@ -80,8 +80,10 @@ func make_layer(texture: Texture2D) -> Control:
 	var front_mat = ShaderMaterial.new(); front_mat.shader = preload("res://scripts/blurred_art.gdshader"); front.material = front_mat
 	front_mat.set_shader_parameter("radius", 0.0); front_mat.set_shader_parameter("edge_fade", .3)
 	# A real Gaussian blur, computed once per cover: wide and very soft behind, gentler in front.
+	# A new cover is blurred off the main thread and shows when ready, inside its fade-in.
 	var Gaussian = preload("res://scripts/gaussian_blur.gd")
-	wide.texture = Gaussian.of(texture, 32, 3.2); front.texture = Gaussian.of(texture, 48, 2.0)
+	Gaussian.of_later(texture, 32, 3.2, func(blurred): if is_instance_valid(wide): wide.texture = blurred)
+	Gaussian.of_later(texture, 48, 2.0, func(blurred): if is_instance_valid(front): front.texture = blurred)
 	wide.set_meta("source", texture)
 	art = wide; art_front = front; art_material = wide_mat
 	fit_layer(layer)

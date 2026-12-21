@@ -15,10 +15,20 @@ static func attach(target: CanvasItem,shader: Shader) -> ShaderMaterial:
     driver.name="BackgroundMotion"; target.add_child(driver)
     return mat
 # Two colours that stand for a cover: its overall tone and its most vivid patch.
+# A cover's two colours, kept: working them out reads the cover back from the graphics chip, which
+# cost about 10 ms each time a screen showed its song.
+static var palettes: Dictionary={}
 static func set_palette_from(texture: Texture2D) -> void:
     if texture==null: return
+    var key=texture.get_instance_id()
+    if palettes.has(key): palette_a=palettes[key][0]; palette_b=palettes[key][1]; return
+    if not set_palette_now(texture): return
+    if palettes.size()>64: palettes.clear()
+    palettes[key]=[palette_a,palette_b]
+# False when the cover could not be read (the colours are left as they were).
+static func set_palette_now(texture: Texture2D) -> bool:
     var image: Image=texture.get_image()
-    if image==null or image.is_empty(): return
+    if image==null or image.is_empty(): return false
     image=image.duplicate()
     if image.is_compressed(): image.decompress()
     image.convert(Image.FORMAT_RGB8); image.resize(6,6,Image.INTERPOLATE_BILINEAR)
@@ -31,11 +41,12 @@ static func set_palette_from(texture: Texture2D) -> void:
     var average=Color(sum.r/36.0,sum.g/36.0,sum.b/36.0)
     # Black-and-white covers get SYNK's own warm light instead of a grey one.
     if average.s*average.v<.06 and best<.3:
-        palette_a=Color(.85,.5,.33); palette_b=Color(.36,.3,.42); return
+        palette_a=Color(.85,.5,.33); palette_b=Color(.36,.3,.42); return true
     # Lift dark or grey covers so they still give the screen some colour.
     average=Color.from_hsv(average.h,clampf(average.s*1.2,.25,.85),clampf(average.v*1.4,.45,.9))
     vivid=Color.from_hsv(vivid.h,clampf(vivid.s*1.1,.3,.95),clampf(vivid.v*1.2,.5,1.0))
     palette_a=vivid; palette_b=average
+    return true
 func _process(delta: float) -> void:
     var target=get_parent() as CanvasItem
     if not target or not target.is_visible_in_tree(): return

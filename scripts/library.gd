@@ -158,8 +158,21 @@ func load_chart(id: String) -> Array:
 	message = "Saved chart is invalid; the original file has been kept."
 	return []
 
+# The built-in song's audio is made sample by sample (1.5 million of them), which took about a
+# second of every launch on a desktop and several on a phone. It is made once and kept here; the
+# name carries a version, so a change to the sound below must change it too.
+const DEMO_CACHE = "user://eclipse_demo_v1.pcm"
 static func synth_demo() -> AudioStreamWAV:
 	var rate = 16000; var seconds = 96
+	var bytes = FileAccess.get_file_as_bytes(DEMO_CACHE) if FileAccess.file_exists(DEMO_CACHE) else PackedByteArray()
+	if bytes.size() != rate * seconds * 2:
+		bytes = synth_demo_samples(rate, seconds)
+		var file = FileAccess.open(DEMO_CACHE, FileAccess.WRITE)
+		if file: file.store_buffer(bytes); file.close()
+	var stream = AudioStreamWAV.new(); stream.format = AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate = rate; stream.data = bytes
+	return stream
+
+static func synth_demo_samples(rate: int, seconds: int) -> PackedByteArray:
 	var bytes = PackedByteArray(); bytes.resize(rate * seconds * 2)
 	var melody = [64, 67, 71, 74, 71, 67, 62, 66, 69, 73, 69, 66, 60, 64, 67, 71]
 	var beat = 60.0 / 128
@@ -170,5 +183,4 @@ static func synth_demo() -> AudioStreamWAV:
 		var arp = sin(TAU * frequency * t) * exp(-fmod(t, beat / 2) * 13)
 		var sample = int((kick * .32 + arp * .16) * minf(1, t) * minf(1, seconds - t) * 32767)
 		bytes.encode_s16(i * 2, sample)
-	var stream = AudioStreamWAV.new(); stream.format = AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate = rate; stream.data = bytes
-	return stream
+	return bytes
