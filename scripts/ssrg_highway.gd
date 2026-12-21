@@ -41,8 +41,13 @@ const SYNK_PROCEDURAL_HITS = false
 # in its own cyan, one per channel, rewound by each hit and by a held note past .3 of its run.
 # false: SYNK's own look (saved frames or shader, note-sized core, lane-held shards).
 const SYNK_SSRG_HITS = true
-# true: SYNK mode bends each flash to the road's slant, so outer lanes lean; false: upright, as SKD.
-const FLASH_ON_ROAD = false
+const ROAD_HIT = preload("res://scripts/road_hit.gdshader")
+const ROAD_POOL_SIZE = 32
+const ROAD_IMPACT_SCALE = 1.75
+var road_mesh: ArrayMesh
+
+func road_hits() -> bool:
+	return world.uses_projected_highway() and not (world.game.uses_ssrg_gameplay() and world.game.ssrg_imported_run())
 # SYNK mode with SSRG's hits: SSRG's per-channel Effect_A behaviour, as its IngameRenderer does.
 # SYNK mode's flash art: "" plays SSRG's own Effect_A exactly; a set name instead loads 11 frames of
 # the same rhythm (5:3, black = clear) from assets/ssrg/hit_sets/<name>/Effect_A_01..11.png, played
@@ -66,7 +71,7 @@ func use_synk_hit_set(set_name: String) -> void:
 		if ResourceLoader.exists(path): synk_set_frames.append(load(path))
 	if synk_set_frames.size() != 11: synk_set_frames.clear()
 func ssrg_exact() -> bool:
-	return SYNK_SSRG_HITS and world.game.synk_art()
+	return SYNK_SSRG_HITS and world.game.synk_art() and not road_hits()
 # SKD's per-lane hold and slide flashes (IngameRenderer.RenderCoolbomb / RenderLongCoolbombTouch):
 # one flash per lane; a held note's flash rewinds to its start once past .3 of its run (0.1 s; the
 # legacy NoteCoolbomb clip is 12 frames over 0.333 s); it sits on the lane under the finger
@@ -129,7 +134,7 @@ func refresh() -> void:
 		world.cover_material.set_shader_parameter("skd_fever_clips", imported)
 
 # --- Hit effects ---------------------------------------------------------------------
-func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int, direction: int = -1) -> void:
+func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int, direction: int = -1, crossing: bool = false) -> void:
 	# SSRG (IngameRenderer.RenderCoolbomb): one Effect_A per channel (NoteCoolbombs[channel]); a
 	# new hit rewinds that channel's flash rather than adding another.
 	var exact = skd_channel_hits()
@@ -142,7 +147,14 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 			hits.remove_at(i); release(old)
 		# A hold or slide head: from now on its touch drives its lane's flash every frame (drive_held_channels).
 		if not sustain_entry.is_empty(): drive(sustain_entry, kind, pointer_id)
-	var h: Dictionary = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
+	# Under a burst of crossings, recycle a fading light in place. Removing
+	# entries here would invalidate the reverse iteration in advance_hits.
+	var h: Dictionary = {}
+	if hit_pool.is_empty() and hits.size() >= ROAD_POOL_SIZE and road_hits():
+		for old in hits:
+			if old.sustain_entry.is_empty() and (h.is_empty() or old.age > h.age): h = old
+	var recycled = not h.is_empty()
+	if not recycled: h = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
 	h.channel = channel; h.open_age = 0.0
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
@@ -151,13 +163,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if kind!="special" and synk_hit_look() and not synk_frames.is_empty() and not SYNK_PROCEDURAL_HITS: frames=synk_frames
 	if kind!="special" and replica and not synk_set_frames.is_empty(): frames=synk_set_frames
 	h.frames=frames
-	# SYNK_PROCEDURAL_HITS: the impact drawn live by ssrg_hit.gdshader instead of the frames.
-	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and synk_hit_look()
-	h.material.set_shader_parameter("procedural", h.procedural)
-	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
-	# Replica sets fill their frame with haze: faded to an oval so the glow never ends in a box.
-	h.material.set_shader_parameter("oval_fade", 1.0 if frames == synk_set_frames and not frames.is_empty() and synk_set_extras() else 0.0)
-	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = false; h.no_sparks = false; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
+	h.age = 0.0; h.spark_age = 0.0; h.split = false; h.looping = false; h.pulse = crossing; h.no_sparks = crossing; h.sustain_entry = sustain_entry; h.pointer_id = pointer_id; h.kind = kind
 	# Sustains follow their owned physical contact across the judgment line.
 	var x=world.note_x(lane)
 	# SYNK mode: the flash sits exactly on the note's displayed lane, never snapped to the
@@ -171,6 +177,35 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# instance whenever the finger enters a different lane; the older instances keep
 	# playing, which makes a fast slide read as a continuous chain of impacts.
 	h.last_cross_lane = flash_lane_index(x)
+	if h.road:
+		h.procedural = false
+		h.cover_age = -1.0
+		h.spark_node.visible = false
+		h.node.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*world.game.hit_size), flash_point(h.x))
+		var pitch = synk_lane_width()/world.width_at(1.0)
+		var size = minf(pitch,world.SSRG_STEP*1.65)*ROAD_IMPACT_SCALE
+		var slope = 1.0-world.EVEN_FAR_SCALE if world.even_view() else world.approach_power()
+		h.lane = Vector4(h.x,pitch,size,world.TRACK_LENGTH/(world.SSRG_STAGE_DISTANCE*slope))
+		h.material.set_shader_parameter("lane",h.lane)
+		var color = lumen_tint(kind) if h.style=="lumen" else hit_tint(kind)
+		var recolor = h.style=="lumen" or world.game.hit_color!="" or NOTE_HIT_KEYS.has(kind)
+		if h.style=="ssrg" and world.game.synk_art() and world.game.hit_color=="":
+			color = world.synk_toned("stage",SYNK_NOTE_COLORS.tap)
+			recolor = true
+		h.material.set_shader_parameter("recolor",recolor)
+		h.material.set_shader_parameter("tint",color)
+		h.material.set_shader_parameter("lumen",h.style=="lumen")
+		h.material.set_shader_parameter("seed",randf()*100.0)
+		update_road_hit(h,0.0)
+		h.node.visible = true
+		if not recycled: hits.append(h)
+		return
+	# SYNK_PROCEDURAL_HITS: the impact drawn live by ssrg_hit.gdshader instead of the frames.
+	h.procedural = SYNK_PROCEDURAL_HITS and h.style == "ssrg" and kind != "special" and synk_hit_look()
+	h.material.set_shader_parameter("procedural", h.procedural)
+	if not frames.is_empty(): h.material.set_shader_parameter("atlas", frames[0])
+	# Replica sets fill their frame with haze: faded to an oval so the glow never ends in a box.
+	h.material.set_shader_parameter("oval_fade", 1.0 if frames == synk_set_frames and not frames.is_empty() and synk_set_extras() else 0.0)
 	h.node.position = flash_point(h.x)
 	h.node.rotation = world.camera.rotation
 	h.material.set_shader_parameter("opacity", world.game.features.effect("Hit flashes"))
@@ -197,13 +232,6 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	# A flash set: drawn larger than SSRG's flash, to cover the same footprint.
 	if replica and frames == synk_set_frames and not frames.is_empty(): h.node.scale *= synk_set_scale()
 	h.node.rotation = world.camera.rotation
-	# SKD draws every lane's coolbomb as the same upright sprite (IngameRenderer.RenderCoolbomb only
-	# plays def_c_N's clip; def_c_N, def_c_trans and def_c_sprite carry no rotation or skew, under an
-	# orthographic UI camera), so an outer lane's flash never leans with the road. SYNK mode does the
-	# same unless FLASH_ON_ROAD bends it to the highway's perspective (ssrg_lie_on_road).
-	var on_road = FLASH_ON_ROAD and world.game.synk_art()
-	h.material.set_shader_parameter("on_road", on_road)
-	h.spark_material.set_shader_parameter("on_road", on_road)
 	# SYNK mode: the shards and motes rise inside the note's own lane instead of flying out
 	# over its neighbours (synk_hit_sparks.gdshader "spread").
 	var spread = 1.0
@@ -291,6 +319,7 @@ func start_cover(h: Dictionary, kind: String, tail: bool) -> void:
 
 func stop_cover(h: Dictionary) -> void:
 	h.cover_age = -1.0; h.swirl = false
+	if h.road: return
 	h.material.set_shader_parameter("swirl", false)
 	h.material.set_shader_parameter("cover", 0.0)
 
@@ -533,13 +562,9 @@ func emit_crossed_lane_hits(h: Dictionary, x: float) -> void:
 	# Emit every intermediate lane even if a fast move crosses several between
 	# rendered frames. Revisiting a lane emits again, just like a new finger entry.
 	for index in range(previous+direction,current+direction,direction):
-		spawn(flash_lane_value(index),"slide",{},-999)
-		# It grows to its peak and plays back again, particles and all, so a slide reads as one
-		# flowing flash instead of a trail of bursts each spraying out on its own.
-		hits[hits.size()-1].pulse = true
-		# Sliding throws no shards: only the bloom follows the finger across the lanes.
-		hits[hits.size()-1].no_sparks = true
-		stop_cover(hits[hits.size()-1])
+		# A crossing leaves a ripple. Only the moving head emits a column and sparks.
+		spawn(flash_lane_value(index),"slide",{},-999,-1,true)
+		if not h.road: stop_cover(hits.back())
 	h.last_cross_lane=current
 
 # Countdown reveal: every number carries one empty slide gesture. Three and one
@@ -567,7 +592,7 @@ func update_countdown_sweep(remaining:float) -> void:
 		spawn(flash_lane_value(index),"slide",{},-999)
 		var hit:Dictionary=hits[-1]
 		hit.material.set_shader_parameter("tint",countdown_sweep_color)
-		if hit.style=="ssrg":hit.material.set_shader_parameter("recolor",true)
+		if not hit.road and hit.style=="ssrg":hit.material.set_shader_parameter("recolor",true)
 		countdown_sweep_tail=HIT_LIFE
 	countdown_sweep_step=maxi(countdown_sweep_step,target)
 
@@ -582,6 +607,7 @@ func synk_lane_width() -> float:
 func flash_point(x: float) -> Vector3:
 	# x is across the unspread road; the Horizon floor's lanes sit wider at the line.
 	var on_line = Vector3(x*world.width_at(1.0), .035, 0)
+	if road_hits(): return on_line + Vector3.UP*FLASH_PULL
 	return on_line + Vector3.UP*FLASH_PULL if world.game.uses_ssrg_gameplay() else on_line + (world.camera.global_position - on_line).normalized() * FLASH_PULL
 
 # The recording confirms the packaged def_c_trans 2x footprint is used at full size.
@@ -609,7 +635,7 @@ func make_hit() -> Dictionary:
 	spark_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	spark_node.extra_cull_margin = world.TRACK_LENGTH+world.SSRG_STAGE_DISTANCE
 	node.add_child(spark_node); spark_node.position = Vector3(0, mesh.size.y*.5, 0); spark_node.visible = false
-	var h = {"node": node, "material": mat, "spark_node": spark_node, "spark_material": spark_mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
+	var h = {"sprite": mesh, "node": node, "material": mat, "spark_node": spark_node, "spark_material": spark_mat, "age": 0.0, "sustain_entry": {}, "pointer_id": -999, "kind": "tap", "style": ""}
 	style_hit(h)
 	return h
 
@@ -635,15 +661,82 @@ func spark_multimesh() -> MultiMesh:
 #   Lumen: SYNK's own flash, drawn by lumen_hit.gdshader, coloured by note type.
 const STYLE_SHADERS = {"ssrg": preload("res://scripts/ssrg_hit.gdshader"), "lumen": preload("res://scripts/lumen_hit.gdshader")}
 func hit_style() -> String:
-	# SSRG playback always uses the packaged Effect_A sequence seen in SKD.
+	# Imported SSRG playback always uses its original flash style.
 	# Other SYNK highways keep the player's SKD/Lumen preference.
-	if world.game.uses_ssrg_gameplay(): return "ssrg"
+	if world.game.uses_ssrg_gameplay() and not road_hits(): return "ssrg"
 	return "lumen" if world.game.hit_style == "lumen" else "ssrg"
 
 func style_hit(h: Dictionary) -> void:
 	var style = hit_style()
-	if h.get("style", "") == style: return
-	h.style = style; h.material.shader = STYLE_SHADERS[style]
+	var road = road_hits()
+	if h.get("style", "") == style and h.road == road: return
+	h.style = style
+	h.road = road
+	h.material.shader = ROAD_HIT if road else STYLE_SHADERS[style]
+	h.node.mesh = road_hit_mesh() if road else h.sprite
+
+# One indexed surface per pool, with layer number in Y. The strips, shards,
+# sparks and low dome fit in one draw.
+func road_hit_mesh() -> ArrayMesh:
+	if road_mesh: return road_mesh
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base = 0
+	for layer in 12:
+		if layer >= 2 and layer < 6:
+			surface.add_vertex(Vector3(0.0,layer,0.0))
+			for tip in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+				surface.add_vertex(Vector3(tip.x,layer,tip.y))
+			for face in 4:
+				surface.add_index(base)
+				surface.add_index(base+1+face)
+				surface.add_index(base+1+(face+1)%4)
+			base += 5
+			continue
+		var rows = [-1.0,1.0]
+		var half_width = 1.0
+		if layer == 0:
+			rows = [-.62,-.39,-.19,0.0,.012,.19,.39,.62]
+			half_width = 1.27
+		elif layer == 1:
+			rows = [0.0,.012,.15,.3,.5,.7,.9,1.1,1.35,1.6,1.85,2.1]
+			half_width = .5
+		for i in rows.size():
+			surface.add_vertex(Vector3(-half_width,layer,rows[i]))
+			surface.add_vertex(Vector3(half_width,layer,rows[i]))
+			if i > 0:
+				for j in [0,1,2,2,1,3]: surface.add_index(base-2+j)
+			base += 2
+	const DOME_SIDES = 16
+	surface.add_vertex(Vector3(0,12,0))
+	var pole = base
+	base += 1
+	for ring_radius in [.52,.84,1.0]:
+		for side in DOME_SIDES:
+			var angle = TAU*float(side)/DOME_SIDES
+			surface.add_vertex(Vector3(cos(angle)*ring_radius,12,sin(angle)*ring_radius))
+		for side in DOME_SIDES:
+			var next = (side+1)%DOME_SIDES
+			if base == pole+1:
+				for index in [pole,base+side,base+next]: surface.add_index(index)
+			else:
+				var inner = base-DOME_SIDES
+				for index in [inner+side,base+side,inner+next,inner+next,base+side,base+next]:
+					surface.add_index(index)
+		base += DOME_SIDES
+	road_mesh = surface.commit()
+	return road_mesh
+
+func update_road_hit(h: Dictionary, shown: float) -> void:
+	var game = world.game
+	if h.x != h.lane.x:
+		h.lane.x = h.x
+		h.material.set_shader_parameter("lane",h.lane)
+	var air = fmod(h.spark_age,HIT_LIFE) if h.looping else minf(h.spark_age/HIT_LIFE,1.0)
+	var phase = h.age/(2.0*HOLD_RETRIGGER) if h.pulse else shown/HIT_LIFE
+	h.material.set_shader_parameter("clocks",Vector3(phase,air,float(h.pulse)))
+	h.material.set_shader_parameter("particles",game.features.effect("Particles"))
+	h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
 
 # Lumen's colours follow the notes: blue taps, gold holds and slides (their connectors are
 # gold), pink flicks. A colour chosen on the Hit effects page replaces them.
@@ -767,7 +860,7 @@ func late_pieces() -> Array:
 	# Flick sparks first appear at the first flick hit, and the SYNK stage when
 	# SYNK mode's backdrop takes over: without this their shaders are prepared mid-song.
 	if warm_materials.is_empty():
-		for shader in [FLICK_SPARK_SHADER, FLICK_RISE_SHADER]:
+		for shader in [FLICK_SPARK_SHADER, FLICK_RISE_SHADER, ROAD_HIT]:
 			var mat = ShaderMaterial.new(); mat.shader = shader; warm_materials.append(mat)
 	pieces.append_array(warm_materials)
 	if world.game.highway_style == "synk":
@@ -776,7 +869,9 @@ func late_pieces() -> Array:
 	return pieces
 var warm_materials: Array = []
 
-func prefill(count: int = 16) -> void:
+func prefill(count: int = -1) -> void:
+	# Space for two simultaneous full-width slide sweeps and their heads.
+	if count < 0: count = ROAD_POOL_SIZE if road_hits() else 16
 	while hit_pool.size() + hits.size() < count: hit_pool.append(make_hit())
 	# Pooled flashes take the style in use now, so the warm-up prepares the right picture.
 	for h in hit_pool: style_hit(h)
@@ -961,7 +1056,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 		var frames: Array=h.get("frames",imported_frames)
 		# Held and slide-crossing SYNK flashes draw bloom and sparks apart from here on.
 		# SYNK flashes draw bloom and sparks apart: the sparks shoot up on their own tall quad.
-		if h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
+		if not h.road and h.style == "ssrg" and frames==synk_frames and synk_core_frames.size()==frames.size(): h.split = true
 		var split: bool = h.get("split",false)
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
 		if split or procedural: bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
@@ -972,7 +1067,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 			var x=world.note_x(SynkChart.lane_at(h.sustain_entry.note, world.render_time()))
 			if game.ssrg_playable_run and not strict:x=sustain_finger_x(h.sustain_entry,game.pointers,x)
 			# A slide lights a fresh flash on every lane it crosses, as in SSRG (SYNK mode too).
-			if (game.ssrg_playable_run or strict) and not exact and h.kind=="slide" and not finishing:emit_crossed_lane_hits(h,x)
+			if (h.road or game.ssrg_playable_run or strict) and not exact and h.kind=="slide" and not finishing:emit_crossed_lane_hits(h,x)
 			# SYNK mode: the held flash rides the note's displayed lane exactly, under the slide.
 			if strict:
 				h.x = x; h.placed = true
@@ -988,6 +1083,9 @@ func advance_hits(delta: float, playing: bool) -> void:
 		if h.get("looping",false): shown_age = loop_age(h.age)
 		elif pulse: shown_age = h.age if h.age <= HOLD_RETRIGGER else maxf(0.0, HOLD_RETRIGGER*2.0-h.age)
 		var frame_index = int(shown_age*HIT_FPS)
+		if h.road:
+			update_road_hit(h,shown_age)
+			continue
 		if h.style == "lumen":
 			h.material.set_shader_parameter("frame", float(mini(10, frame_index)))
 			h.material.set_shader_parameter("particles", game.features.effect("Particles"))

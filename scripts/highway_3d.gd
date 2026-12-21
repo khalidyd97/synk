@@ -221,43 +221,21 @@ func update_ssrg_warp() -> void:
 	RenderingServer.global_shader_parameter_set("ssrg_warp",Vector4(on,approach_power(),SSRG_STAGE_DISTANCE,TRACK_LENGTH))
 	RenderingServer.global_shader_parameter_set("ssrg_reveal_from",stage_reveal_from(reveal_progress()))
 	RenderingServer.global_shader_parameter_set("ssrg_even",EVEN_FAR_SCALE if even_view() and uses_projected_highway() else 0.0)
-	bend=bend_state()
-	# A Highway Stage FX scene swinging the road takes over from the bending road while it runs.
-	var wild_swing=wild_bend()
-	if wild_swing.x!=0.0: bend=wild_swing
+	# A Highway Stage FX scene swinging the road (Sway, Twang) while it runs.
+	bend=wild_bend()
 	RenderingServer.global_shader_parameter_set("ssrg_bend",bend)
-	road_flare=FLARE if curved_road_on() else 0.0
-	road_flare_far=FLARE_FAR
-	RenderingServer.global_shader_parameter_set("ssrg_flare",road_flare)
-	RenderingServer.global_shader_parameter_set("ssrg_flare_far",road_flare_far)
 	road_spread=horizon_spread()+wild_spread()
 	RenderingServer.global_shader_parameter_set("ssrg_spread",road_spread)
 	var shift=bend_at(1.0)
 	if ssrg_theme:
 		if ssrg_theme.original_stage: ssrg_theme.original_stage.position.x=shift
 		if ssrg_theme.hit_layer: ssrg_theme.hit_layer.position.x=shift
-# --- Bending road (prototype) ----------------------------------------------------------
-# Every BEND_EVERY beats the road swings sideways in an S, one way then the other, and comes
-# back to the middle over BEND_BEATS beats. The screen shows BEND_SHOW seconds of road ahead,
-# so the curve is seen coming down before the judgment line itself moves. Notes, rails, hit
-# flashes and touches all move with the road: a lane is always where it is drawn.
-const BEND_EVERY = 16.0
-const BEND_BEATS = 8.0
+# --- Swinging road (Stage FX Sway and Twang) ---------------------------------------------
+# The road swings sideways (wild_bend). The screen shows BEND_SHOW seconds of road ahead, so
+# the swing is seen coming down the road. Notes, rails, hit flashes and touches all move with
+# the road: a lane is always where it is drawn.
 const BEND_SHOW = 1.1
-const BEND_LANES = 1.25
-# Longest straight piece of a hold or slide trail while the road bends, in track units.
-const BEND_PIECE = .75
 var bend = Vector4(0,0,1,1)
-# --- Curved highway (test) -------------------------------------------------------------
-# The road's edges rise almost straight up far away and flare out toward the player: lanes
-# sit at x times width_at(q) instead of x times q. Note sizes and heights are unchanged.
-const FLARE = 1.85
-const FLARE_FAR = .068
-var road_flare = 0.0
-var road_flare_far = FLARE_FAR
-func curved_road_on() -> bool:
-	return game != null and game.curved_road and game.uses_skd_stage() and not game.old_ssrg_ui() \
-		and not game.uses_skd_recorder_surface() and uses_projected_highway() and not even_view()
 # Horizon floor: the road is HORIZON_SPREAD wider, the same factor all the way up, so the
 # lanes spread wider at the judgment line and still run straight into the vanishing point. Note sizes and
 # heights are unchanged; the camera is unchanged too, except that narrow screens zoom out
@@ -270,18 +248,7 @@ func horizon_spread() -> float:
 	return HORIZON_SPREAD
 # Mirrors ssrg_width() in ssrg_warp.gdshaderinc.
 func width_at(q: float) -> float:
-	var spread=1.0+road_spread
-	if road_flare<=0.0: return q*spread
-	if q>=1.0: return (1.0+(q-1.0)*(1.0-road_flare_far)*road_flare)*spread
-	return (road_flare_far+(1.0-road_flare_far)*pow(maxf(q,0.0),road_flare))*spread
-func bend_state() -> Vector4:
-	if game == null or not game.road_bends or not game.uses_skd_stage() or game.mode not in ["play","paused"] or not uses_projected_highway() or even_view():
-		return Vector4(0,0,1,1)
-	var beat=60.0/maxf(30.0,game.chart_bpm())
-	var period=BEND_EVERY*beat; var length=BEND_BEATS*beat; var now=render_time()
-	var index=floori((now+BEND_SHOW)/period)
-	if index<1 or now>index*period+length: return Vector4(0,0,1,1)
-	return Vector4(BEND_LANES*SSRG_STEP*(1.0 if index%2==1 else -1.0),index*period-now,length,BEND_SHOW)
+	return q*(1.0+road_spread)
 # Mirrors ssrg_bend_at() in ssrg_warp.gdshaderinc.
 func bend_at(q: float) -> float:
 	if bend.x==0.0: return 0.0
@@ -992,6 +959,8 @@ func warm_late_pieces() -> Array:
 	var pieces: Array = []
 	if ssrg_theme and ssrg_theme.visible:
 		pieces.append(ssrg_finger_beam_material)
+	if ssrg_theme:
+		# The hit layer lives outside the stage, including on Gold and Neon.
 		pieces.append_array(ssrg_theme.late_pieces())
 	pieces.append_array(stage_fx_warm_pieces())
 	# Touch beams and slide beams, hidden until a finger lands.
@@ -1253,7 +1222,7 @@ func wild_bar_screen() -> Vector2:
 	if view.x <= 0.0: return Vector2(.5, .85)
 	return camera.unproject_position(warp_point(Vector3.ZERO)) / view
 # --- Highway scenes: the road itself moves ---
-# Sway: an S-swing (the bending road's shape, ssrg_bend) running up the road from the line to the far
+# Sway: an S-swing (ssrg_bend) running up the road from the line to the far
 # end, toward the hit note's side first and the other way on the next pass, one pass every
 # SWAY_PASS seconds. Twang: the whole road quivers between the line and the far end like a plucked
 # string, ringing out (plucked again on every beat while a hold lasts). Both are held at the
@@ -1938,15 +1907,6 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 		for i in range(1,centers.size()):
 			beam_length+=(centers[i]-centers[i-1]).length(); beam_along.append(beam_length)
 	var lead_length=half_width*SYNK_BEAM_LEAD
-	# Bending road: a straight span is drawn straight between its two ends, so it would cut
-	# across the curve. Split every span into short pieces that each follow the road.
-	if source_visual and game.road_bends and not recording and centers.size()>1:
-		var dense:Array=[centers[0]]
-		for i in range(1,centers.size()):
-			var from: Vector3=centers[i-1]; var to: Vector3=centers[i]
-			var pieces=clampi(ceili(absf(to.z-from.z)/BEND_PIECE),1,64)
-			for step in range(1,pieces+1): dense.append(from.lerp(to,float(step)/pieces))
-		centers=dense; count=centers.size()-1; sides=connector_sides(centers)
 	# The gem beam (Pill, Circle) is thickened on sideways stretches (solid_trail.gdshader
 	# PILL_MIN_THICKNESS), but not where a note or connector sits on it: there it stays level and
 	# exactly their width, so the note covers it and each collar joins its two pieces cleanly.
@@ -1971,7 +1931,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# SYNK mode slides that change lanes in straight lines: every point carries the two bend points
 	# around it (CUSTOM3), so the trail shader draws each segment as one straight line on screen,
 	# bend marker to bend marker, instead of bowing with the highway's speed curve.
-	var straight=synk_beam and not recording and not game.road_bends and note.kind=="slide" and note.path.size()>1 and not note.path.any(func(point): return bool(point.get("curve",false)))
+	var straight=synk_beam and not recording and note.kind=="slide" and note.path.size()>1 and not note.path.any(func(point): return bool(point.get("curve",false)))
 	var bend_around:Array=[]
 	if straight:
 		var bends:Array=[]

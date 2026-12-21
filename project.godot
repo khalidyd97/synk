@@ -79,14 +79,6 @@ ssrg_bend={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)
 }
-ssrg_flare={
-"type": "float",
-"value": 0.0
-}
-ssrg_flare_far={
-"type": "float",
-"value": 0.068
-}
 ssrg_spread={
 "type": "float",
 "value": 0.0

@@ -19,9 +19,7 @@ var look_color_resets:Dictionary={}
 var hit_size_input: Stepper
 var style_tiles: Dictionary = {}
 var synk_mode_switch: Switch
-var road_bends_switch: Switch
 var lane_rings_switch: Switch
-var curved_road_switch: Switch
 # The SSRG highway is a fixed flat view: its style hides the angle row.
 var color_pickers: Dictionary = {}
 var color_reset_buttons: Dictionary = {}
@@ -581,13 +579,6 @@ func build_highway(items: VBoxContainer) -> void:
     var rings_row=row(items,"Lane rings","The rings on the judgment bar that light up in a lane as its next note comes close.",112)
     lane_rings_switch=Switch.new();add_control(rings_row,lane_rings_switch,152)
     connect_switch(lane_rings_switch,game.change_lane_rings)
-    # Gameplay prototypes, off unless switched on.
-    var bends_row=row(items,"Bending road (test)","The road swings sideways in an S every 16 beats and the lanes move with it.",112)
-    road_bends_switch=Switch.new();add_control(bends_row,road_bends_switch,152)
-    connect_switch(road_bends_switch,func(on:bool): game.change_prototype("road_bends",on))
-    var curved_row=row(items,"Curved highway (test)","The road's edges rise almost straight far away and flare out toward you.",112)
-    curved_road_switch=Switch.new();add_control(curved_row,curved_road_switch,152)
-    connect_switch(curved_road_switch,func(on:bool): game.change_prototype("curved_road",on))
     # Old SSRG look, Unified UI, Disable health and SSRG touch sync live in the SSRG screen's own settings
     # (ssrg_playables.gd open_ssrg_settings), not here.
     var modes=row(items,"Colors","Theme keeps the style's colors. Adaptive takes them from the song's artwork.",148)
@@ -738,9 +729,7 @@ func refresh() -> void:
     for value in render_scale_buttons: render_scale_buttons[value].set_selected(is_equal_approx(value,game.render_scale()))
     for kind in style_tiles: style_tiles[kind].selected=kind==game.highway_style
     if synk_mode_switch: synk_mode_switch.set_pressed_no_signal(game.highway_style=="synk")
-    if road_bends_switch: road_bends_switch.set_pressed_no_signal(game.road_bends)
     if lane_rings_switch: lane_rings_switch.set_pressed_no_signal(game.lane_rings)
-    if curved_road_switch: curved_road_switch.set_pressed_no_signal(game.curved_road)
     for kind in color_mode_tiles: color_mode_tiles[kind].selected=kind==game.highway_colors
     if not song_preview_toggle: return
     song_preview_toggle.set_pressed_no_signal(game.lobby.preview_enabled)

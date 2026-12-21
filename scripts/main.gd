@@ -457,11 +457,8 @@ func synk_gem_notes() -> bool: return synk_note_design in SYNK_GEM_NOTE_DESIGNS
 func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
 # Every design but the disc is drawn by shader: thin hold lines, small connectors, a slim judgment bar.
 func synk_drawn_note_design() -> bool: return synk_note_design != "disc" and not synk_art_notes()
-# Prototypes to try in play (Settings > Visual effects > Highway).
-var road_bends = false
 # The oval rings on the judgment bar that light up in a lane as its next note comes close.
 var lane_rings = true
-var curved_road = false
 func synk_note_shape_index() -> int: return maxi(0, SYNK_NOTE_SHAPES.find(synk_note_shape))
 var resume_grace = 0.0
 var overdub = false
@@ -747,9 +744,7 @@ func _ready() -> void:
 	if not SYNK_BACKDROPS.has(synk_backdrop_style): synk_backdrop_style="dust_only"
 	synk_note_design=str(prefs.get_value("gameplay","synk_note_design",SYNK_DEFAULT_NOTE_DESIGN))
 	if not synk_note_design in synk_note_design_choices(): synk_note_design=SYNK_DEFAULT_NOTE_DESIGN
-	road_bends=bool(prefs.get_value("gameplay","road_bends",false))
 	lane_rings=bool(prefs.get_value("gameplay","lane_rings",true))
-	curved_road=bool(prefs.get_value("gameplay","curved_road",false))
 	if trail_style not in ["neon","solid"]: trail_style="neon"
 	hold_trail_width=1.0
 	features=load("res://scripts/workbench.gd").new(); features.game=self; add_child(features)
@@ -1725,12 +1720,6 @@ func change_synk_note_shape(kind: String) -> void:
 	field.world.clear_notes(); field.world.refresh_highway_look()
 	if settings_panel: settings_panel.refresh()
 
-func change_prototype(key: String, on: bool) -> void:
-	if key=="road_bends": road_bends=on
-	elif key=="curved_road": curved_road=on
-	prefs.set_value("gameplay",key,on); prefs.save("user://preferences.cfg")
-	if settings_panel: settings_panel.refresh()
-
 func change_synk_highway_design(kind: String) -> void:
 	synk_highway_design=kind if SYNK_HIGHWAY_DESIGNS.has(kind) else "classic"
 	prefs.set_value("gameplay","synk_highway_design",synk_highway_design); prefs.save("user://preferences.cfg")
@@ -2458,6 +2447,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 		if not restarting: field.world.begin_warmup()
 		judgement=""
 	else:
+		if field.world.ssrg_theme.road_hits(): field.world.prefill_hits()
 		stage_intro.show_gameplay_cover(cover,tint)
 	for banner in [song_hud,difficulty_hud]:
 		banner.modulate.a=0
