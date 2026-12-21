@@ -416,11 +416,16 @@ const SYNK_GUIDE_BOX = Vector4(.5, .575, .485, .375)
 # role -> (hue turn, saturation scale, value scale); empty while the gold is used as painted.
 var synk_tones: Dictionary = {}
 func synk_tone(role: String) -> Vector3:
+	# The road (rails, judgment bar, lane marks, Horizon floor): the cover's stage colour with adaptive
+	# colours, otherwise black and gray: its gold art drained of colour and dimmed a little.
+	if role == "road": return synk_tones.get("stage", SYNK_ROAD_GRAY)
 	return synk_tones.get(role, SYNK_PLAIN_TONE)
+const SYNK_ROAD_GRAY = Vector3(0, 0, .78)
 # A gold colour constant, turned the same way as the art of that role.
 func synk_toned(role: String, gold: Color) -> Color:
 	var tone: Vector3 = synk_tone(role)
 	if tone == SYNK_PLAIN_TONE: return gold
+	if tone.y == 0.0: return Color.from_hsv(0.0, 0.0, minf(gold.v * tone.z, 1.0), gold.a)
 	return Color.from_hsv(fposmod(gold.h + tone.x, 1.0), clampf(gold.s * tone.y, 0.0, 1.0), minf(gold.v * tone.z, 1.0), gold.a)
 func update_synk_tones() -> void:
 	synk_tones.clear()
@@ -650,7 +655,7 @@ func rail_glow_colors() -> Array:
 	var left: Color=custom if custom!=null else (JUDGMENT_GOLD if gold and not cover_palette_active else colors[0])
 	var right: Color=custom if custom!=null else (JUDGMENT_GOLD if gold and not cover_palette_active else colors[1])
 	# SYNK mode's rails glow in its own coral and amber, not the song cover's colours.
-	if game.synk_stage() and custom==null: left=synk_toned("stage",SYNK_MODE_RAIL_GLOW[0]); right=synk_toned("stage",SYNK_MODE_RAIL_GLOW[1])
+	if game.synk_stage() and custom==null: left=synk_toned("road",SYNK_MODE_RAIL_GLOW[0]); right=synk_toned("road",SYNK_MODE_RAIL_GLOW[1])
 	return [element_color("glow",left),element_color("glow",right)]
 const SYNK_MODE_RAIL_GLOW = [Color("ff6b3d"), Color("ffc36b")]
 

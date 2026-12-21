@@ -735,7 +735,7 @@ func configure(world: Node3D) -> void :
 		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design=="pill")
 		piece.material_override.set_shader_parameter("oval_mark",synk and world.game.synk_note_design=="circle")
 	# SYNK mode adaptive colours: the stage's gold art turned to the cover's main colour.
-	var tone:Vector3=world.synk_tone("stage") if synk else world.SYNK_PLAIN_TONE
+	var tone:Vector3=world.synk_tone("road") if synk else world.SYNK_PLAIN_TONE
 	for piece in receptors+feedback_marks+rails+rail_overlays+[press]:piece.material_override.set_shader_parameter("tone",tone)
 	# Source gold tier, unless the player picked a judgment band color. SYNK mode's bar
 	# carries its own colours, so it is drawn untinted.
@@ -750,7 +750,7 @@ func configure(world: Node3D) -> void :
 	if world.game.pledis_ssrg_ui() and picked_band == null: band_color=PLEDIS_BAR_COLOR
 	press.material_override.set_shader_parameter("base_color",band_color)
 	press_glow.material_override.set_shader_parameter("glow_color",Color(SYNK_GLOW,150.0/255.0) if synk and band == null else Color(band_color,150.0/255.0))
-	judgment_scan.material_override.set_shader_parameter("color",SYNK_SCAN if synk else Color8(255,220,65))
+	judgment_scan.material_override.set_shader_parameter("color",world.synk_toned("road",SYNK_SCAN) if synk else Color8(255,220,65))
 	# The recorder keeps the line readable without the loud gold: a faint cream strip.
 	if world.game.uses_skd_recorder_surface() and not synk:
 		press.material_override.set_shader_parameter("base_color",RECORDER_BAND)
@@ -778,7 +778,7 @@ func configure(world: Node3D) -> void :
 		var floor_mat: ShaderMaterial=horizon_floor.material_override
 		floor_mat.set_shader_parameter("road_opacity",clampf(float(world.game.highway_opacity),.3,1.6)*SYNK_ROAD_OPACITY)
 		floor_mat.set_shader_parameter("lane_step",world.SSRG_STEP)
-		floor_mat.set_shader_parameter("tone",world.synk_tone("stage"))
+		floor_mat.set_shader_parameter("tone",world.synk_tone("road"))
 		# The Horizon road's judgment bar is the painted gold-framed panel, not the plain band.
 		var bar_art:Dictionary=HORIZON_BAR_ARTS[HORIZON_BAR]
 		floor_mat.set_shader_parameter("bar_art",bar_art.art)
