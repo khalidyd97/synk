@@ -80,7 +80,13 @@ vec3 wild_hue(float h) {
 // 42 Spotlight, 43 Throb, 44 Glitter, 45 Petal burst, 46 Fizz, 47 Confetti, 48 Radar, 49 Crystal,
 // 50 Flame, 51 Orbit, 52 Rocket, 53 Mandala, 54 Soundwave, 55 Hearts, 56 Rainbow, 57 Portal, 58 Shatter,
 // and the Highway ones (the road itself): 59 Sway, 60 Twang, 61 Swell, 62 Lane surge, 63 Dance floor.
+// Which scene: picked here while playing, or built in (wild_scenes.gd shader_with: WILD_SCENE, the one
+// scene; WILD_NONE, none at all), which leaves every other scene's work out of the program.
+#ifdef WILD_SCENE
+const int wild_scene = WILD_SCENE;
+#else
 uniform int wild_scene = 2;
+#endif
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
 // Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
@@ -214,7 +220,11 @@ float wild_fbm(vec2 p) {
 // Haze: a fog bank drifting low across the screen.
 float wild_haze(vec2 uv, float aspect_ratio, float t) {
 	vec2 p = vec2(uv.x * aspect_ratio * 2.2 + t * 0.25, uv.y * 3.5 - t * 0.05);
-	float n = wild_fbm(p + vec2(wild_fbm(p * 0.7 + t * 0.1) * 1.5, 0.0));
+	// The fog's slow sideways churn: its two broad octaves are all that show in the warp (scaled to
+	// match four), at half the cost of a second full fbm.
+	vec2 w = p * 0.7 + t * 0.1;
+	float churn = (0.5 * wild_vnoise(w) + 0.25 * wild_vnoise(w * 2.03 + vec2(17.0, 9.0))) * 1.25;
+	float n = wild_fbm(p + vec2(churn * 1.5, 0.0));
 	return smoothstep(0.3, 0.75, n) * smoothstep(0.1, 0.75, uv.y);
 }
 // Rain: three layers of slanted streaks falling fast, brightest at their lower end.
@@ -501,7 +511,10 @@ void fragment() {
 	float cell = mod(floor(lane / 2.0 + 0.5) + floor(beat_now), 2.0);              // a lane checkerboard
 	float far_fade = smoothstep(0.1, 0.9, q);
 	vec3 post = vec3(0.0);
-	if (wild > 0.0) {
+	// Only on the road: off it this floor is see-through (its alpha below is the road's, glass), and
+	// the stage behind draws the scene there (synk_stage_aura.gdshader).
+#ifndef WILD_NONE
+	if (wild > 0.0 && glass > 0.0) {
 		if (wild_scene == 0) {
 			// Glow: the rails and the glow on the road breathe brighter, a soft wave per beat.
 			rail_light += wild * rail_light * (1.2 + 1.0 * wild_beat);
@@ -732,6 +745,7 @@ void fragment() {
 			}
 		}
 	}
+#endif
 	col += rail_light;
 
 	vec3 rgb = synk_turn(col, tone) + post;
@@ -808,6 +822,7 @@ void fragment() {
 		art.rgb += rim_light * (rim_head * 1.8 + metal * lock * 1.8) * art.a + hold_light * wave * 0.35 * face * art.a;
 		art.a *= mix(panel_shown, max(rim_shown * step(0.45, build), rim_head), metal);
 		// Go wild: the bar's rims flare with the scene.
+#ifndef WILD_NONE
 		if (wild > 0.0) {
 			vec3 bar_flare;
 			if (wild_scene == 0) bar_flare = rim_light * metal * (0.3 + 0.6 * wild_beat);
@@ -820,6 +835,7 @@ void fragment() {
 			else bar_flare = rim_light * metal * (0.3 + 1.0 * wild_beat);
 			art.rgb += wild * bar_flare * art.a;
 		}
+#endif
 		// Over the road (premultiplied).
 		rgb = art.rgb * art.a + rgb * (1.0 - art.a);
 		a = art.a + a * (1.0 - art.a);

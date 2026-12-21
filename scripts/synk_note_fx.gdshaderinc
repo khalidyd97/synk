@@ -50,7 +50,12 @@ float note_fountain(vec2 uv, float ar, vec2 n, float t) {
 		vec2 v = vec2(sin(ang), -cos(ang)) * speed;
 		vec2 at = v * age + vec2(0.0, 0.5 * GRAVITY * age * age);
 		vec2 tail = at - (v + vec2(0.0, GRAVITY * age)) * 0.05;
-		vec2 pa = p - tail; vec2 ba = at - tail;
+		vec2 ba = at - tail;
+		// Too far from this streak to catch any of its glow (which is gone by 0.1 out).
+		vec2 mid = p - (at + tail) * 0.5;
+		float reach = 0.5 * length(ba) + 0.1;
+		if (dot(mid, mid) > reach * reach) continue;
+		vec2 pa = p - tail;
 		float k = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
 		vec2 d = pa - ba * k;
 		float d2 = dot(d, d);
@@ -69,7 +74,10 @@ float note_bolt(vec2 p, vec2 dir, float len, float seed) {
 	float along = dot(p, dir);
 	float shown = smoothstep(-0.02, 0.0, along) * smoothstep(len + 0.02, len - 0.02, along);
 	if (shown <= 0.0) return 0.0;
-	float across = abs(dot(p, side) - note_bolt_off(along, seed));
+	// The bolt wanders at most 0.105 off its line, and its glow is gone 0.15 past that.
+	float off_line = dot(p, side);
+	if (abs(off_line) > 0.26) return 0.0;
+	float across = abs(off_line - note_bolt_off(along, seed));
 	float taper = 1.0 - clamp(along / len, 0.0, 1.0) * 0.6;
 	return (exp(-pow(across / (0.0035 * taper), 2.0)) * 1.4 + exp(-across / 0.025) * 0.35 * taper) * shown;
 }
@@ -78,6 +86,8 @@ float note_lightning_flash(float t) {
 	return step(0.12, wild_hash(strike * 3.3 + 1.0)) * (1.0 - fract(t * 6.0) * 0.7);
 }
 float note_lightning(vec2 uv, float ar, vec2 n, float t) {
+	float flash = note_lightning_flash(t);
+	if (flash <= 0.0) return 0.0;   // a skipped strike
 	vec2 p = (uv - n) * vec2(ar, 1.0);
 	float strike = floor(t * 6.0);
 	float total = 0.0;
@@ -96,7 +106,7 @@ float note_lightning(vec2 uv, float ar, vec2 n, float t) {
 		total += note_bolt(p - fork, fork_dir, len * 0.35, seed + 3.0) * 0.7;
 	}
 	total += exp(-dot(p, p) / 0.002) * 1.2;
-	return total * note_lightning_flash(t);
+	return total * flash;
 }
 
 // Vortex: spiral arms of light swirling in toward the note, lying flat on the stage round it, its
@@ -199,7 +209,9 @@ float note_glitter(vec2 uv, float ar, vec2 n, float t) {
 	vec2 p = (uv - n) * vec2(ar, 1.6);
 	float spread = 0.18 + 0.55 * smoothstep(0.0, 1.0, t);
 	float area = smoothstep(spread, spread * 0.4, length(p));
-	return (wild_sparkle(uv, ar, t * 1.6) + wild_sparkle(uv * 1.7 + 0.31, ar, t * 2.1 + 3.0)) * area * 3.5 + exp(-dot(p, p) / 0.006) * 0.8;
+	float centre = exp(-dot(p, p) / 0.006) * 0.8;
+	if (area <= 0.0) return centre;   // outside the patch: no glints to work out
+	return (wild_sparkle(uv, ar, t * 1.6) + wild_sparkle(uv * 1.7 + 0.31, ar, t * 2.1 + 3.0)) * area * 3.5 + centre;
 }
 
 // Petal burst: soft petals bursting out of the note, slowing, then drifting down and turning.
@@ -214,6 +226,7 @@ float note_petals(vec2 uv, float ar, vec2 n, float t) {
 		float ang = (fi / 16.0 - 0.5) * 2.8 + (h - 0.5) * 0.3;
 		vec2 v = vec2(sin(ang), -cos(ang)) * (0.45 + 0.35 * wild_hash(fi * 2.9 + cycle));
 		vec2 at = v * (1.0 - exp(-age * 2.5)) + vec2(0.03 * sin(age * 3.0 + h * 9.0), 0.06 * age * age);
+		if (dot(p - at, p - at) > 0.0049) continue;   // more than 0.07 away: none of this petal
 		vec2 d = note_rot(p - at, age * (1.5 + h * 2.0) + h * 6.0);
 		float e = length(d / vec2(0.022, 0.011));
 		total += (smoothstep(1.0, 0.55, e) + exp(-e * e * 0.3) * 0.15) * (1.0 - age / 2.0) * smoothstep(0.0, 0.05, age);
@@ -236,6 +249,7 @@ float note_fizz(vec2 uv, float ar, vec2 n, float t) {
 		vec2 at = vec2((h - 0.5) * 0.08 + 0.025 * sin(age * 5.0 + h * 20.0) + (h - 0.5) * age * 0.12, -age * (0.25 + 0.25 * wild_hash(h * 9.0)));
 		float radius = 0.008 + 0.014 * wild_hash(h * 13.0) + 0.004 * age;
 		vec2 d = p - at;
+		if (dot(d, d) > (radius + 0.015) * (radius + 0.015)) continue;   // clear of this bubble
 		float r = length(d);
 		float ring = exp(-pow((r - radius) / 0.0025, 2.0)) + smoothstep(radius, 0.0, r) * 0.12;
 		float fleck = exp(-dot(d + radius * 0.45, d + radius * 0.45) / (radius * radius * 0.05));
@@ -256,6 +270,7 @@ vec3 note_confetti(vec2 uv, float ar, vec2 n, float t) {
 		float ang = (h - 0.5) * 2.0;
 		vec2 v = vec2(sin(ang), -cos(ang)) * (0.9 + 0.7 * wild_hash(fi * 8.1 + cycle));
 		vec2 at = v * (1.0 - exp(-age * 2.2)) / 2.2 + vec2(0.04 * sin(age * 5.0 + h * 20.0), 0.22 * age * age);
+		if (dot(p - at, p - at) > 0.0009) continue;   // a piece is at most 0.02 across
 		vec2 d = note_rot(p - at, age * (4.0 + h * 6.0) + h * 10.0);
 		float flip = abs(cos(age * (8.0 + h * 6.0) + h * 7.0));
 		float box = max(abs(d.x) / 0.018, abs(d.y) / (0.010 * flip + 0.0015));
@@ -299,6 +314,7 @@ vec3 note_crystal(vec2 uv, float ar, vec2 n, float t) {
 		float len = (0.10 + 0.22 * h) * smoothstep(0.0, 0.35, t - fi * 0.02);
 		float along = dot(p, dir);
 		float perp = dot(p, vec2(-dir.y, dir.x));
+		if (along < -0.01 || along > len + 0.01 || abs(perp) > 0.045) continue;   // off this shard
 		float half_w = 0.026 * (0.6 + 0.4 * h) * clamp(1.0 - along / max(len, 0.001), 0.0, 1.0);
 		float inside = step(0.0, along) * smoothstep(half_w + 0.002, half_w - 0.002, abs(perp));
 		float face = perp > 0.0 ? 1.0 : 0.5;
@@ -419,6 +435,7 @@ float note_hearts(vec2 uv, float ar, vec2 n, float t) {
 		float h = wild_hash(fi * 3.9 + cycle * 5.0);
 		vec2 at = vec2((h - 0.5) * 0.12 + 0.04 * sin(age * 3.0 + h * 12.0), -age * (0.18 + 0.12 * h));
 		float size = (0.035 + 0.025 * h) * (0.6 + 0.4 * smoothstep(0.0, 1.0, age));
+		if (dot(p - at, p - at) > 4.0 * size * size) continue;   // clear of this heart and its glow
 		vec2 q = (p - at) / size; q.y = -q.y; q.y += 0.5;
 		float d = note_heart_d(q);
 		total += (smoothstep(0.06, -0.06, d) * 1.3 + exp(-pow(d / 0.12, 2.0)) * 0.6) * (1.0 - age / 2.2);
@@ -445,8 +462,9 @@ vec3 note_portal(vec2 uv, float ar, vec2 n, float t) {
 	float r = length(p);
 	float radius = 0.21 * (1.0 - exp(-t * 4.0)) + 0.01 * sin(t * 3.0);
 	float rim = exp(-pow((r - radius) / 0.006, 2.0)) * 1.4 + exp(-pow((r - radius) / 0.03, 2.0)) * 0.35;
-	vec2 sw = note_rot(p, t * 1.8 + r * 14.0);
-	float swirl = wild_fbm(sw * 14.0 + t * 0.5) * smoothstep(radius, radius * 0.6, r);
+	// The swirl is only inside the ring.
+	float swirl = 0.0;
+	if (r < radius) swirl = wild_fbm(note_rot(p, t * 1.8 + r * 14.0) * 14.0 + t * 0.5) * smoothstep(radius, radius * 0.6, r);
 	float sparks = 0.0;
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.785398 + t * 2.5;
@@ -462,6 +480,8 @@ vec3 note_shatter(vec2 uv, float ar, vec2 n, float t) {
 	vec2 p = (uv - n) * vec2(ar, 1.0);
 	float r = length(p);
 	float front = 1.3 * (1.0 - exp(-t * 3.0));
+	vec3 flash = vec3(1.0) * exp(-r * r / 0.01) * exp(-t * 6.0) * 1.4;
+	if (r >= front) return flash;   // the cracks have not reached here yet
 	// Cells smaller near the note: the glass breaks finest where it was struck.
 	vec2 g = p * (5.0 + 10.0 * exp(-r * 4.0));
 	vec2 cell = floor(g); vec2 f = fract(g);
@@ -477,7 +497,7 @@ vec3 note_shatter(vec2 uv, float ar, vec2 n, float t) {
 	float reached = smoothstep(front, front - 0.03, r);
 	float front_glow = exp(-pow((r - front) / 0.05, 2.0));
 	float lines = (crack + spokes * 0.8) * reached * (0.35 + 1.2 * front_glow) * exp(-r * 0.8);
-	return vec3(0.9, 0.95, 1.0) * lines + vec3(1.0) * exp(-r * r / 0.01) * exp(-t * 6.0) * 1.4;
+	return vec3(0.9, 0.95, 1.0) * lines + flash;
 }
 
 // How much the stage dims while a scene runs (the Spotlight's dark stage round its beam).

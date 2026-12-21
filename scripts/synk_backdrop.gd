@@ -126,6 +126,9 @@ func update(on: bool, delta: float) -> void:
 	material.set_shader_parameter("wild", world.wild_level())
 	material.set_shader_parameter("wild_t", maxf(world.wild_age, 0.0))
 	material.set_shader_parameter("wild_scene", SynkWildScenes.index(world.wild_scene))
+	# In play, the stage's shader with just the scene playing built in (highway_3d.gd stage_fx_shader).
+	var shader: Shader = world.stage_fx_shader(SHADER)
+	if material.shader != shader: material.shader = shader
 	material.set_shader_parameter("bar_screen", world.wild_bar_screen())
 	material.set_shader_parameter("note_screen", world.wild_note_screen())
 	material.set_shader_parameter("style", int(game.SYNK_BACKDROP_STYLES.get(game.synk_backdrop_style, 6)))

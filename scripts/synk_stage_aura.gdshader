@@ -43,7 +43,13 @@ vec3 wild_hue(float h) {
 // 42 Spotlight, 43 Throb, 44 Glitter, 45 Petal burst, 46 Fizz, 47 Confetti, 48 Radar, 49 Crystal,
 // 50 Flame, 51 Orbit, 52 Rocket, 53 Mandala, 54 Soundwave, 55 Hearts, 56 Rainbow, 57 Portal, 58 Shatter,
 // and the Highway ones (the road itself): 59 Sway, 60 Twang, 61 Swell, 62 Lane surge, 63 Dance floor.
+// Which scene: picked here while playing, or built in (wild_scenes.gd shader_with: WILD_SCENE, the one
+// scene; WILD_NONE, none at all), which leaves every other scene's work out of the program.
+#ifdef WILD_SCENE
+const int wild_scene = WILD_SCENE;
+#else
 uniform int wild_scene = 2;
+#endif
 // Ripple: the lane its rings spread from (road lane units, 0 down the middle).
 uniform float wild_origin = 0.0;
 // Spotlights: where the judgment bar's middle is on screen (0..1, y down), which they aim at.
@@ -175,7 +181,11 @@ float wild_fbm(vec2 p) {
 // Haze: a fog bank drifting low across the screen.
 float wild_haze(vec2 uv, float aspect_ratio, float t) {
 	vec2 p = vec2(uv.x * aspect_ratio * 2.2 + t * 0.25, uv.y * 3.5 - t * 0.05);
-	float n = wild_fbm(p + vec2(wild_fbm(p * 0.7 + t * 0.1) * 1.5, 0.0));
+	// The fog's slow sideways churn: its two broad octaves are all that show in the warp (scaled to
+	// match four), at half the cost of a second full fbm.
+	vec2 w = p * 0.7 + t * 0.1;
+	float churn = (0.5 * wild_vnoise(w) + 0.25 * wild_vnoise(w * 2.03 + vec2(17.0, 9.0))) * 1.25;
+	float n = wild_fbm(p + vec2(churn * 1.5, 0.0));
 	return smoothstep(0.3, 0.75, n) * smoothstep(0.1, 0.75, uv.y);
 }
 // Rain: three layers of slanted streaks falling fast, brightest at their lower end.
@@ -862,10 +872,17 @@ void fragment() {
 		float level = mix(band, mix(0.65, 1.0, smoothstep(0.0, vanish.y, at.y)), sky);
 		haze += HAZE * level * (0.95 + 0.08 * kick);
 	}
+	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
+	// road (no rails there), without darkening the stage beside it.
+	float mask = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask(at);
+	float unbuilt = horizon > 0.0 ? 1.0 - smoothstep(road_front(road_build) - 0.04, road_front(road_build) + 0.04, road_t(at)) : 0.0;
+	mask = max(mask, unbuilt);
 	// Go wild (wild_scene): the sky's part of each scene, on every style (bare too). (post: light
-	// added after the song's colours, none at present.)
+	// added after the song's colours, none at present.) Not under the road, where the mask hides it
+	// (the road draws its own part there): that is a good part of the screen not worked out twice.
 	vec3 post = vec3(0.0);
-	if (wild > 0.0) {
+#ifndef WILD_NONE
+	if (wild > 0.0 && mask > 0.0) {
 		vec2 hv = (at - vanish) * vec2(aspect, 1.0);
 		float ang = atan(hv.x, -hv.y);
 		float fall = exp(-length(hv) * 1.1) * smoothstep(0.0, 0.06, -hv.y + 0.05);
@@ -989,11 +1006,7 @@ void fragment() {
 			col *= 1.0 + wild * 0.25 * pump;
 		}
 	}
-	// Nothing is drawn under the highway. On the Horizon floor its edge melts in just inside the
-	// road (no rails there), without darkening the stage beside it.
-	float mask = horizon > 0.0 ? road_mask_inner(at, 0.03) : road_mask(at);
-	float unbuilt = horizon > 0.0 ? 1.0 - smoothstep(road_front(road_build) - 0.04, road_front(road_build) + 0.04, road_t(at)) : 0.0;
-	mask = max(mask, unbuilt);
+#endif
 	// No dust, glow or light under the road on either highway (the Horizon floor's glass too).
 	vec3 stage = synk_turn(mix(vec3(0.0), col, mask), tone) + (post + haze) * mask;
 	if (photo_on) {

@@ -201,6 +201,37 @@ static func timed_at(list: Array, t: float) -> int:
 		if t >= float(list[i].start) and t < float(list[i].end) and (found < 0 or float(list[i].start) >= float(list[found].start)): found = i
 	return found
 
+# --- Shaders with the chart's scenes built in ---------------------------------------------------
+# The road and the stage behind it (synk_horizon_floor.gdshader, synk_stage_aura.gdshader) hold every
+# scene, picked by their wild_scene number. A phone's GPU runs that whole program, so each scene was
+# paying for all the others, and the stage was a little slower even with none playing. A copy with
+# one scene built in (WILD_SCENE) or none (WILD_NONE) leaves the rest out. In play the stage takes the
+# copy for what is playing (highway_3d.gd stage_fx_shader); the loading card prepares the copies for
+# the scenes its chart uses. Copies are kept for the whole run, so each is prepared only once.
+static var built: Dictionary = {}
+# The copy of base with this scene's number built in, or with none for scene -1.
+static func shader_with(base: Shader, scene: int) -> Shader:
+	var key = "%s|%d" % [base.resource_path, scene]
+	if built.has(key): return built[key]
+	var code: String = base.code
+	var define = "#define WILD_NONE\n" if scene < 0 else "#define WILD_SCENE %d\n" % scene
+	# After the render_mode line (shader_type has to come first).
+	var at = code.find("\n", code.find("render_mode")) + 1
+	var shader = Shader.new()
+	shader.code = code.insert(at, define)
+	built[key] = shader
+	return shader
+# The scene numbers a chart can set off (its notes' and its timed ones), and -1 for none playing.
+static func used(notes: Array, config: Dictionary) -> Array:
+	var found: Array = [-1]
+	for n in notes:
+		var scene = of(n)
+		if scene != "" and not found.has(index(scene)): found.append(index(scene))
+	for period in timed(config):
+		var i = index(str(period.get("scene", "")))
+		if str(period.get("scene", "")) in ORDER and not found.has(i): found.append(i)
+	return found
+
 static func apply(n: Dictionary, scene: String) -> void:
 	if scene in ORDER: n.wild = scene
 	else: n.erase("wild")

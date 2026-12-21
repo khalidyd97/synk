@@ -84,6 +84,7 @@ var entrance_shadow: MeshInstance3D
 # SYNK mode's "Horizon floor" highway (synk_horizon_floor.gdshader): a glossy floor running
 # into a sunset glow, drawn in place of the rails and the judgment bar.
 var horizon_floor: MeshInstance3D
+const HORIZON_FLOOR_SHADER=preload("res://scripts/synk_horizon_floor.gdshader")
 # The Horizon floor's edge lines, in lanes from the middle: just outside the outer lanes' notes
 # and their hit marks (half a 212-unit note face past lane 6, at the chosen Note size), so the
 # lane 1 and 13 marks never cross the edge line.
@@ -165,7 +166,7 @@ func _init() -> void :
 	horizon_floor.position=Vector3(0,.02,-114*UNIT)
 	horizon_floor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	horizon_floor.extra_cull_margin=1000.0
-	var floor_mat=ShaderMaterial.new(); floor_mat.shader=preload("res://scripts/synk_horizon_floor.gdshader")
+	var floor_mat=ShaderMaterial.new(); floor_mat.shader=HORIZON_FLOOR_SHADER
 	floor_mat.render_priority=-9
 	horizon_floor.material_override=floor_mat; horizon_floor.visible=false; add_child(horizon_floor)
 	press=MeshInstance3D.new(); var plane=PlaneMesh.new()
@@ -492,6 +493,9 @@ func update_entrance(world: Node3D) -> void:
 		floor_mat.set_shader_parameter("wild",world.wild_level())
 		floor_mat.set_shader_parameter("wild_t",maxf(world.wild_age,0.0))
 		floor_mat.set_shader_parameter("wild_scene",SynkWildScenes.index(world.wild_scene))
+		# In play, the road's shader with just the scene playing built in (highway_3d.gd stage_fx_shader).
+		var floor_shader: Shader=world.stage_fx_shader(HORIZON_FLOOR_SHADER)
+		if floor_mat.shader!=floor_shader: floor_mat.shader=floor_shader
 		floor_mat.set_shader_parameter("wild_origin",world.wild_origin())
 		floor_mat.set_shader_parameter("bar_screen",world.wild_bar_screen())
 		floor_mat.set_shader_parameter("vanish_screen",world.wild_vanish_screen())

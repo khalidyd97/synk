@@ -963,7 +963,10 @@ func step_warmup() -> void:
 		if prebuilding: return
 		warm_scan()
 		if warm_queue.is_empty(): end_warmup(); return
-	warm_stand_in = make_warm_stand_in(warm_queue.pop_front())
+	var item: Dictionary = warm_queue.pop_front()
+	warm_stand_in = make_warm_stand_in(item)
+	# A Stage FX copy drawn now can be used in play from here on (stage_fx_shader).
+	if stage_fx_keys.has(item.material): stage_fx_ready[stage_fx_keys[item.material]] = true
 
 func warm_scan() -> void:
 	var found: Array = []
@@ -990,6 +993,7 @@ func warm_late_pieces() -> Array:
 	if ssrg_theme and ssrg_theme.visible:
 		pieces.append(ssrg_finger_beam_material)
 		pieces.append_array(ssrg_theme.late_pieces())
+	pieces.append_array(stage_fx_warm_pieces())
 	# Touch beams and slide beams, hidden until a finger lands.
 	pieces.append(finger_beam_material)
 	for beam in finger_beams.slice(0, 1) + active_beams.slice(0, 1):
@@ -1191,6 +1195,46 @@ func go_wild(scene: String = "prism", lane: float = -1.0, entry: Dictionary = {}
 			rail_flare()
 			wild_bursts.append({"at": 0.0, "lane": wild_lane})
 	wild_bursts.sort_custom(func(a, b): return float(a.at) < float(b.at))
+# --- Stage FX shaders in play ---
+# While a song plays, the stage and the Horizon road draw with a copy of their shader holding just the
+# scene playing, or none (wild_scenes.gd shader_with): far less for the phone's GPU to run each frame.
+# Only copies prepared behind the loading card are used (a first draw mid-song would stall it while
+# the driver builds it); anything else keeps the shader with every scene, which is prepared too.
+const STAGE_FX_STAGE = preload("res://scripts/synk_stage_aura.gdshader")
+const STAGE_FX_ROAD = preload("res://scripts/synk_horizon_floor.gdshader")
+var stage_fx_ready: Dictionary = {}       # "shader path|scene" of the copies prepared (drawn once)
+var stage_fx_materials: Dictionary = {}   # one material per copy, to prepare it with
+var stage_fx_keys: Dictionary = {}        # those materials' "shader path|scene"
+func stage_fx_playing() -> bool:
+	return game != null and (game.mode == "play" or (game.mode == "paused" and game.paused_mode == "play"))
+func stage_fx_shader(base: Shader) -> Shader:
+	if not stage_fx_playing(): return base
+	var key = "%s|%d" % [base.resource_path, SynkWildScenes.index(wild_scene) if wild_age >= 0.0 else -1]
+	return SynkWildScenes.built[key] if stage_fx_ready.has(key) else base
+# The copies this song can use, for the loading card to prepare (warm_late_pieces).
+func stage_fx_warm_pieces() -> Array:
+	var pieces: Array = []
+	if not stage_fx_playing() or not game.synk_stage(): return pieces
+	var chart_notes: Array = []
+	for entry in game.live: chart_notes.append(entry.note)
+	var scenes: Array = SynkWildScenes.used(chart_notes, game.chart_config())
+	var bases: Array = [STAGE_FX_STAGE]
+	if game.synk_highway_design == "horizon": bases.append(STAGE_FX_ROAD)
+	for base in bases:
+		pieces.append(stage_fx_material(base, ""))
+		for scene in scenes:
+			var key = "%s|%d" % [base.resource_path, scene]
+			# Already drawn for an earlier song: its program is still prepared.
+			if stage_fx_ready.has(key): continue
+			pieces.append(stage_fx_material(SynkWildScenes.shader_with(base, scene), key))
+	return pieces
+func stage_fx_material(shader: Shader, key: String) -> ShaderMaterial:
+	if not stage_fx_materials.has(shader):
+		var mat = ShaderMaterial.new(); mat.shader = shader
+		stage_fx_materials[shader] = mat
+		if key != "": stage_fx_keys[mat] = key
+	return stage_fx_materials[shader]
+
 # 0..1: full while it lasts, then easing out.
 func wild_level() -> float:
 	if wild_age < 0.0: return 0.0
