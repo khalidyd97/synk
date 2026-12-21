@@ -100,11 +100,11 @@ func run() -> void:
 			check(game.pointers.has(5) and game.pointers[5].get("ssrg_ended",false),"Imported: a release during the pause is queued for the run")
 			game.pointers[5].erase("ssrg_ended");game.ssrg_contact_ids[0]=5
 		else:
-			check(game.pointers.is_empty() and hold_entry.pointer==-999,"Forced: pause still releases fingers and holds")
+			check(game.pointers.has(5) and hold_entry.pointer==5 and game.ssrg_contact_ids.has(0),"Forced: pause keeps the held finger and its hold, as in SSRG")
 		game.toggle_pause(false)
 		while game.field.world.prebuilding:game.field.world.step_prebuild()
 		game.resume_countdown=.01;game.ssrg_resume_position=-1.0;game._process(.02)
-		if forced:check(is_equal_approx(game.resume_grace,.35),"Forced: the 0.35 s resume grace stays")
+		if forced:check(is_zero_approx(game.resume_grace),"Forced: no resume grace, as in SSRG (holds are kept)")
 		else:check(is_zero_approx(game.resume_grace) and game.pointers.has(5),"Imported: no resume grace is needed; the hold is still owned")
 
 	# flow-5: resume countdown visuals.

@@ -6,8 +6,8 @@ const GLOBAL_AREA=Rect2(-610.6000366,-319.0400085,1221.2000732,444.7200012)
 var tracks: Dictionary={}
 var consumed: Dictionary={}
 var frame_token: Variant=null
-## Imported SSRG songs follow SKD IngameView.UpdateInput exactly; SYNK's own charts on SSRG rules
-## (forced runs) keep the earlier SYNK adaptations. main.prepare_ssrg_input sets this every frame.
+## Imported SSRG songs and SYNK's own charts on SSRG rules (forced runs) both follow SKD
+## IngameView.UpdateInput exactly. main.prepare_ssrg_input sets this every frame.
 ##  - A touch outside TouchTrackArea, or on no lane and no long-note rect, is not parsed: ContainsTrack
 ##    returns false and UpdateInputParse is skipped (UpdateInput 0x14426F0-0x1442700; ContainsTrack
 ##    0x14421B0-0x14421C8, 0x14424AC-0x14424E0), so the lane it left keeps its state (e.g. HELD).

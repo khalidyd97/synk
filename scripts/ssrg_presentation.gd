@@ -46,15 +46,16 @@ func reset(count:int,config:Dictionary={},start_state:int=1) -> void:
 	# SKD opens every run in FEVER.Begin (1) with full life and no rave bonus: the gauge is filled from
 	# there (RenderFeverAndLifeGaugeFirst 0xF555CC); only a live-theme card starts higher.
 	select_state(start_state)
-	phase_weights=[0.0,0.0,0.0,0.0,0.0,0.0];phase_weights[state]=1.0
+	var shown=shown_state()
+	phase_weights=[0.0,0.0,0.0,0.0,0.0,0.0];phase_weights[shown]=1.0
 	weights=[float(phase_weights[2]),float(phase_weights[3]),float(phase_weights[4]),float(phase_weights[5])]
-	visual_state=state;transition_from=phase_weights.duplicate();transition_age=1.0
+	visual_state=shown;transition_from=phase_weights.duplicate();transition_age=1.0
 	# The bar opens at the real gauge (SKD RenderFeverAndLifeGaugeFirst renders gauge 0 at level 1); only
 	# Ultra Rave holds its bar full.
-	shown_gauge=1.0 if state==5 else gauge_fraction()
+	shown_gauge=1.0 if shown==5 else gauge_fraction()
 	skd_hud.reset(state,shown_gauge)
 	bg_weights=weights.duplicate()
-	beam_color=profile_color(state);collected=0;triggered_specials.clear();event_age=99;event_kind=-1;event_item=-1
+	beam_color=profile_color(shown);collected=0;triggered_specials.clear();event_age=99;event_kind=-1;event_item=-1
 	cards=metadata.get("cards",[]).duplicate(true) if metadata.get("cards",[]) is Array else [];card_index=0
 	best_score=0
 	if game.ssrg_playables and not game.ssrg_playables.running.is_empty():
@@ -64,12 +65,14 @@ func reset(count:int,config:Dictionary={},start_state:int=1) -> void:
 func profile_color(index:int) -> Color:
 	var c=DATA.PROFILES[clampi(index,0,5)].beam
 	return Color(c[0],c[1],c[2],c[3])
-# SYNK mode has no rave: the run never climbs past the plain full-life state, so there are
-# no rave tiers, no rave bonus (the score rules pay none below tier 2) and no rave visuals.
+# SYNK mode plays SSRG's rave rules exactly (tiers, gauge, rave bonus); it only draws no rave:
+# its stage, beams and HUD stay in the plain full-life look (shown_state caps what is drawn).
 func rave_enabled() -> bool:
 	return game.highway_style!="synk"
+func shown_state() -> int:
+	return state if rave_enabled() else mini(state,1)
 func select_state(value:int) -> void:
-	state=clampi(value,0,5 if rave_enabled() else 1);gauge=0.0;remaining=maxi(1,ceili(note_count/10.0))
+	state=clampi(value,0,5);gauge=0.0;remaining=maxi(1,ceili(note_count/10.0))
 func judged(grade:String,note:Dictionary={}) -> void:
 	if not game.ssrg_playable_run or not active:return
 	var before=state
@@ -90,8 +93,8 @@ func judge_state(grade:String,note:Dictionary) -> void:
 	if grade=="MISS":
 		# scoring-5 (imported songs only): CalcLifeAndFeverState (0x143C0A8) reaches ApplyRaveBonus on a miss only
 		# when CurrentFeverState >= 2 (Fever) at 0x143c5c4 'cmp w8,#2; b.lt 0x143c810'; below that the pending bonus
-		# stays pending until OnEnd (0x1444f1c). SYNK's own charts keep settling on every MISS.
-		if state>=2 or not game.ssrg_imported_run():game.score=score_rules.settle()
+		# stays pending until OnEnd (0x1444f1c). SYNK's own charts follow the same rule.
+		if state>=2:game.score=score_rules.settle()
 		if game.ssrg_health_disabled:
 			life=100.0
 			select_state(1)
@@ -134,23 +137,24 @@ func _process(delta:float) -> void:
 		var beats=maxf(1.0,float(metadata.get("card_beats",4.0)))
 		var elapsed_beats=maxf(0.0,game.field.world.render_time()-game.chart_offset())*game.chart_bpm()/60.0
 		card_index=posmod(floori(elapsed_beats/beats),cards.size())
-	if visual_state!=state:
-		transition_from=phase_weights.duplicate();transition_age=0.0;visual_state=state
+	var shown=shown_state()
+	if visual_state!=shown:
+		transition_from=phase_weights.duplicate();transition_age=0.0;visual_state=shown
 	transition_age=minf(DATA.FADE_IN_SECONDS,transition_age+delta)
 	var blend=smoothstep(0.0,DATA.FADE_IN_SECONDS,transition_age)
 	# Ultra is the fully charged tier; its visual bar stays charged until that tier ends.
-	var target_gauge=1.0 if state==5 else gauge_fraction()
+	var target_gauge=1.0 if shown==5 else gauge_fraction()
 	shown_gauge=lerpf(shown_gauge,target_gauge,1.0-exp(-delta*10.0))
 	beam_color=Color(0,0,0,0)
 	for index in 6:
-		var target=1.0 if index==state else 0.0
+		var target=1.0 if index==shown else 0.0
 		phase_weights[index]=lerpf(float(transition_from[index]),target,blend)
 		beam_color+=profile_color(index)*float(phase_weights[index])
 	weights=[float(phase_weights[2]),float(phase_weights[3]),float(phase_weights[4]),float(phase_weights[5])]
 	bg_weights=weights.duplicate()
 	if game.ssrg_imported_run():
 		var linear=transition_age/DATA.FADE_IN_SECONDS
-		for index in 4:bg_weights[index]=lerpf(float(transition_from[index+2]),1.0 if index+2==state else 0.0,linear)
+		for index in 4:bg_weights[index]=lerpf(float(transition_from[index+2]),1.0 if index+2==shown else 0.0,linear)
 		skd_hud.advance(delta,state,target_gauge,life/100.0)
 		skd_hud.advance_rave(delta,score_rules.current_pending_bonus(),score_rules.round_half_up(score_rules.awarded_bonus))
 		skd_hud.advance_collect(delta,collected)

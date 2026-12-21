@@ -107,21 +107,30 @@ func run() -> void:
 	var shader_code:String=preload("res://scripts/solid_trail.gdshader").code
 	check(shader_code.contains("segment_near=ssrg_progress(MODEL_MATRIX[3].z+max(CUSTOM0.y,CUSTOM0.w))") and shader_code.contains("if(segment_near<ssrg_reveal_from) discard;"),"The segment test uses the near node's linear progress against the 0.5 cut")
 
-	# scoring-5: a MISS commits the pending rave bonus only at fever >= 2 (Fever) on imported songs.
+	# scoring-5: a MISS commits the pending rave bonus only at fever >= 2 (Fever), on imported songs and SYNK charts alike.
 	for forced in [false,true]:
 		start_run(forced,guide_chart())
 		var model=game.ssrg_presentation;var rules=model.score_rules
+		var run_name="Forced" if forced else "Imported"
 		model.select_state(1);rules.score=1000.0;rules.pending_bonus=300.0
 		model.judged("MISS")
-		if forced:check(is_zero_approx(rules.pending_bonus) and is_equal_approx(rules.score,1300.0),"Forced: a MISS at Begin (1) still settles the bonus")
-		else:
-			check(is_equal_approx(rules.pending_bonus,300.0) and is_equal_approx(rules.score,1000.0),"Imported: a MISS at Begin (1) leaves the bonus pending")
-			check(rules.result_snapshot().score==1300,"Imported: the pending bonus still counts in the result")
+		check(is_equal_approx(rules.pending_bonus,300.0) and is_equal_approx(rules.score,1000.0),run_name+": a MISS at Begin (1) leaves the bonus pending")
+		check(rules.result_snapshot().score==1300,run_name+": the pending bonus still counts in the result")
 		model.select_state(0);rules.pending_bonus=300.0;rules.score=1000.0;model.life=50.0;model.judged("MISS")
-		if not forced:check(is_equal_approx(rules.pending_bonus,300.0),"Imported: a MISS at LifeGauge (0) leaves the bonus pending")
+		check(is_equal_approx(rules.pending_bonus,300.0),run_name+": a MISS at LifeGauge (0) leaves the bonus pending")
 		model.life=100.0;model.select_state(2);rules.pending_bonus=200.0;rules.score=1000.0;model.judged("MISS")
 		check(is_zero_approx(rules.pending_bonus) and is_equal_approx(rules.score,1200.0),("Forced" if forced else "Imported")+": a MISS at Fever (2) commits the bonus")
 		game.set_mode("menu")
+	# SYNK mode keeps SSRG's rave rules (tiers and bonus) but draws the plain full-life look.
+	var saved_style=game.highway_style
+	game.stage_intro_enabled=false;use_run(true);game.highway_style="synk"
+	game.start_game(guide_chart(),false);game.countdown=0;game.gameplay_start_lead=0;game.start_go_pending=false
+	while game.field.world.prebuilding:game.field.world.step_prebuild()
+	var synk_model=game.ssrg_presentation
+	check(synk_model.state==game.START_RAVE and synk_model.visual_state<=1 and synk_model.weights.all(func(w):return is_zero_approx(float(w))),"SYNK mode: the run starts at Ultra Rave by the rules, drawn without rave")
+	synk_model.select_state(3)
+	check(synk_model.state==3,"SYNK mode: rave tiers above Fever are kept")
+	game.highway_style=saved_style;game.set_mode("menu")
 
 	# extra-4: tempo maps. One-tempo charts are timed exactly as before.
 	var records=[[512,31,1,0],[768,0,0,0],[1536,12,0,0],[2048,6,0,0]]

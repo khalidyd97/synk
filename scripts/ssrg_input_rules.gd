@@ -5,7 +5,7 @@ extends RefCounted
 ## So a tap is S-PERFECT within 70 ms, PERFECT within 110 ms, GOOD under 200 ms, MISS at +200 ms.
 ## Use only for SSRG playable imports; recorder and normal charts keep their rules.
 
-## SYNK's own charts on SSRG rules keep the binary's fallback values (use_skd_config(false)).
+## SYNK's own charts on SSRG rules use the shipped values too; use_skd_config(false) is for other runs.
 static var HEAD_WINDOW = 0.2
 static var MIDDLE_WINDOW = 0.2
 static var END_WINDOW = 0.2

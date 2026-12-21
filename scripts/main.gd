@@ -359,9 +359,11 @@ func ssrg_speed_setting() -> float:
 	return clampf(float(prefs.get_value("ssrg","speed_value",float(prefs.get_value("ssrg","speed",1.0))*3.0)),1.0,10.0)
 func ssrg_note_speed() -> float: return ssrg_speed_setting()/3.0
 const SSRG_LEAD_SECONDS = {4: 5.0, 7: 4.25, 13: 3.5}
-# An imported SSRG song (not a SYNK chart played on SSRG rules): only these runs follow SKD's own
-# lead times, judgement config, fever start, hold ticks, silent start and hit sounds.
+# An imported SSRG song (not a SYNK chart played on SSRG rules): only these runs wear SKD's own
+# art, HUD, sounds, popups and silent start. Their gameplay rules are shared with SYNK charts.
 func ssrg_imported_run() -> bool: return ssrg_playable_run and not ssrg_forced_run
+# Gameplay rules (clock, judging, holds through pause, rave bonus) are SSRG's for every SSRG-rules run,
+# SYNK charts included. ssrg_imported_run() now only picks SKD's look, sounds, popups and start flow.
 # SKD's own note-size option: GameControl.NoteScaleConst in the APK is {1.0, .9, .8}, chosen by
 # NoteScaleIndex (default 0, so 1.0). It multiplies NoteScaleMaximum 212x116 / 132x72. A SPEED 1
 # recording measured notes at 0.99 of that full size. SKD runs use only this option, never
@@ -388,7 +390,7 @@ func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
 const START_RAVE = 5
 const SKD_SPERFECT_X_DISTANCE = 31.8
 func ssrg_x_judgement_on() -> bool:
-	return ssrg_imported_run() and not auto_play and bool(prefs.get_value("ssrg","x_judgement",false))
+	return ssrg_playable_run and not auto_play and bool(prefs.get_value("ssrg","x_judgement",false))
 
 func ssrg_x_judged_grade(entry: Dictionary, grade: String) -> String:
 	if grade != "PERFECT" or not ssrg_x_judgement_on() or not pointers.has(entry.get("pointer",-999)): return grade
@@ -2411,7 +2413,6 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	if ssrg_imported_run(): countdown=0; song_time=start_position; judgement=""; flash=0
 	else: countdown=3; song_time=start_position-3; judgement="READY"; flash=1
 	post_countdown_flash=0.0; start_go_pending=ssrg_imported_run()
-	# SKD's shipped judgement config for imported songs; SYNK charts keep the earlier SSRG windows.
 	# SSRG's shipped timing windows for imported songs and SYNK charts alike.
 	SsrgRules.use_skd_config(ssrg_playable_run)
 	# Back pauses a song instead of leaving the app. SKD paces 60 fps through the display; Godot's
@@ -2689,7 +2690,7 @@ func toggle_pause(animate_transition:bool=true) -> void:
 		paused_mode=mode; pause_had_audio=audio.playing; audio.stream_paused=true
 		# flow-14: SKD's manual Pause() only stops the clock and the music; Touches, TouchTrackInfo, LongL/LongR
 		# and the long-note touch flags stay, so an imported song keeps its held fingers and holds.
-		if not (ssrg_imported_run() and mode=="play"):
+		if not (ssrg_playable_run and mode=="play"):
 			pointers.clear(); capture.gestures.clear()
 			ssrg_touch_router.reset();ssrg_long_chains.clear()
 			ssrg_contact_ids.clear()
@@ -3114,8 +3115,8 @@ func _process(delta: float) -> void:
 					visual_clock_ready=false
 				elif resume_start_audio and not (mode=="play" and gameplay_start_lead>0): audio.play(start_position)
 				if not ssrg_imported_run(): UiSound.play(self,"go")
-				# Holds lost on pause get a moment to be grabbed again; imported songs keep theirs (flow-14).
-				audio.stream_paused=false; resume_grace=0.0 if ssrg_imported_run() else .35
+				# Holds lost on pause get a moment to be grabbed again; SSRG-rules runs keep theirs (flow-14).
+				audio.stream_paused=false; resume_grace=0.0 if ssrg_playable_run else .35
 		elif start_go_pending and mode=="play":
 			# No 3-2-1 and no countdown lane sweep or stage scan: the silent approach (or the
 			# music, when the first note leaves no approach) starts right away.
@@ -3154,7 +3155,7 @@ func _process(delta: float) -> void:
 				audio_handoff=1.0
 		else:
 			var heard=chart_time()
-			if mode=="play" and ssrg_imported_run():
+			if mode=="play" and ssrg_playable_run:
 				step_skd_clock(heard,delta)
 			elif mode=="play" and audio_handoff>0 and heard<song_time:
 				# The music has started but still reports a slightly earlier spot (device output
@@ -3165,7 +3166,7 @@ func _process(delta: float) -> void:
 			else:
 				audio_handoff=0.0
 				song_time=maxf(song_time,heard)
-			if mode=="play" and ssrg_imported_run(): visual_song_time=song_time
+			if mode=="play" and ssrg_playable_run: visual_song_time=song_time
 			else: smooth_visual_time(song_time,delta)
 			update_section_volume()
 			if mode=="play":
@@ -3378,7 +3379,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: toggle_pause()
 	# flow-14: fingers held through an imported song's pause still report their moves and releases (queued
 	# for the run's next update, as SKD keeps its Touches); new touches meanwhile belong to the popup.
-	var held_through_pause=ssrg_imported_run() and not finishing and not auto_play and not ssrg_failed and (mode=="paused" and paused_mode=="play" or mode=="play" and resume_countdown>0)
+	var held_through_pause=ssrg_playable_run and not finishing and not auto_play and not ssrg_failed and (mode=="paused" and paused_mode=="play" or mode=="play" and resume_countdown>0)
 	if held_through_pause:
 		if (event is InputEventScreenTouch and not event.pressed) or event is InputEventScreenDrag:
 			if ssrg_contact_ids.has(event.index):
@@ -3402,7 +3403,7 @@ func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,fro
 	if mode=="play" and extras and extras.replaying and not from_replay: return
 	var input_time=chart_time() if mode=="play" and audio.playing and not audio.stream_paused and not from_replay else song_time
 	# Imported SSRG songs: the touch is timed on the clock the notes are drawn with (SKD).
-	if ssrg_imported_run() and mode=="play" and audio.playing and not audio.stream_paused and not from_replay and visual_clock_ready:input_time=skd_clock_now()
+	if ssrg_playable_run and mode=="play" and audio.playing and not audio.stream_paused and not from_replay and visual_clock_ready:input_time=skd_clock_now()
 	if ssrg_playable_run:input_time=ssrg_touch_time(input_time)
 	if extras and not from_replay: extras.record_input(id,p,began,ended,canceled,input_time if ssrg_playable_run else song_time)
 	if mode=="record" and arranging:
@@ -3758,7 +3759,7 @@ func auto_judge_ssrg_specials() -> void:
 		judge(entry,0.0,entry.note.kind not in ["hold","slide"],"PERFECT")
 
 func process_ssrg_press_events() -> void:
-	var imported=ssrg_imported_run()
+	var imported=ssrg_playable_run   # SKD's press rules for SYNK charts too
 	var presses:Array=[]
 	for id in pointers:
 		var touch:Dictionary=pointers[id]
@@ -3839,7 +3840,7 @@ func flick_sweeper(n: Dictionary) -> int:
 
 func update_game() -> void:
 	track_flick_strokes()
-	var imported=ssrg_imported_run()
+	var imported=ssrg_playable_run   # SKD's judging rules for SYNK charts too
 	if ssrg_playable_run:
 		prepare_ssrg_input()
 		# SYNK charts follow SSRG's long-note release rule too: once a hold or slide's finger lets go,
@@ -4057,7 +4058,8 @@ func _audio_finished() -> void:
 				if not entry.started: count_unstarted_tail(entry)
 		var ssrg_result:Dictionary={};var final_rave_delay=0.0
 		if ssrg_playable_run and ssrg_presentation:
-			if ssrg_presentation.score_rules.current_pending_bonus()>0:final_rave_delay=3.0
+			# The 3 s wait shows the rave bonus landing; SYNK mode draws no rave, so it goes straight on.
+			if ssrg_presentation.score_rules.current_pending_bonus()>0 and ssrg_presentation.rave_enabled():final_rave_delay=3.0
 			score=ssrg_presentation.score_rules.settle()
 			ssrg_result=ssrg_presentation.score_rules.result_snapshot()
 		var chart_key=(str(song.id)+JSON.stringify(live.map(func(e):return e.note))).sha256_text()

@@ -100,7 +100,7 @@ func run() -> void:
 	use_run(true)
 	dense=start([tap(.85),tap(1.0)],1.0)
 	press(1,1.0);frame(1.04)
-	check(dense[1].done and not dense[0].started and game.judgment_counts.PERFECT==1,"j3: SYNK charts keep the nearest note")
+	check(dense[0].done and not dense[1].started and game.judgment_counts.GOOD==1,"j3: SYNK charts, like SSRG, give the press to the first note with rate > 0")
 
 	# --- judgement-4: Bomb / ItemLv1 / ItemLv2 ----------------------------------------------------
 	use_run(false)
@@ -131,9 +131,7 @@ func run() -> void:
 	use_run(true)
 	specials=start([tap(5.0,2)],5.0)
 	frame(5.021)
-	check(not specials[0].done,"j4: SYNK charts do not auto-judge Bombs")
-	frame(5.0+Rules.good_window()+.001)
-	check(specials[0].done and game.judgment_counts.MISS==1,"j4: SYNK charts still miss an untouched Bomb")
+	check(specials[0].done and game.judgment_counts.PERFECT==1 and game.judgment_counts.MISS==0,"j4: SYNK charts, like SSRG, auto-judge an untouched Bomb S-PERFECT")
 
 	# --- judgement-5: leaving the lane band or touch area (router) -----------------------------
 	var router=Router.new();router.skd_rules=true
