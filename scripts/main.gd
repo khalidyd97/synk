@@ -1002,9 +1002,9 @@ func build_ui() -> void:
 	# The combo sits in the empty space to the right of the highway, clear of the notes.
 	combo_hud=Control.new(); rect(combo_hud,ui,.765,.24,.995,.45)
 	combo_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	# Tilt notes slide in from the sides of the screen, beside the highway.
+	# Tilt notes come at the player in the triangular areas beside the highway, under the HUD.
 	var tilt_overlay=preload("res://scripts/tilt_note_overlay.gd").new(); tilt_overlay.game=self; tilt_overlay.name="TiltNotes"
-	rect(tilt_overlay,ui,0,0,1,1); tilt_overlay.visible=false
+	rect(tilt_overlay,ui,0,0,1,1); tilt_overlay.visible=false; ui.move_child(tilt_overlay,1)
 	rank_hud=label(ui,"SS",.925,.015,.99,.12,46); rank_hud.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	rank_hud.add_theme_color_override("font_color",Color("b985ff")); rank_hud.add_theme_color_override("font_outline_color",Color("5921a8")); rank_hud.add_theme_constant_override("outline_size",5)
 	pause_button=button(safe_parent("SafePauseButton"),"II",.02,.025,.08,.105,toggle_pause,"nav")
