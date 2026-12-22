@@ -1002,6 +1002,9 @@ func build_ui() -> void:
 	# The combo sits in the empty space to the right of the highway, clear of the notes.
 	combo_hud=Control.new(); rect(combo_hud,ui,.765,.24,.995,.45)
 	combo_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# Tilt notes slide in from the sides of the screen, beside the highway.
+	var tilt_overlay=preload("res://scripts/tilt_note_overlay.gd").new(); tilt_overlay.game=self; tilt_overlay.name="TiltNotes"
+	rect(tilt_overlay,ui,0,0,1,1); tilt_overlay.visible=false
 	rank_hud=label(ui,"SS",.925,.015,.99,.12,46); rank_hud.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	rank_hud.add_theme_color_override("font_color",Color("b985ff")); rank_hud.add_theme_color_override("font_outline_color",Color("5921a8")); rank_hud.add_theme_constant_override("outline_size",5)
 	pause_button=button(safe_parent("SafePauseButton"),"II",.02,.025,.08,.105,toggle_pause,"nav")
@@ -1892,7 +1895,7 @@ func ensure_android_debug_flick_chart() -> void:
 # chart: Lv 29, or the highest free level when the player already has a Lv 29. A later
 # version of the demo replaces only its own file, never a chart the player made.
 const NEW_NOTES_DEMO_TITLE = "Eclipse · New Notes Demo"
-const NEW_NOTES_DEMO_VERSION = 1
+const NEW_NOTES_DEMO_VERSION = 2   # 2: tilt notes
 func ensure_new_notes_demo_chart(any_platform: bool = false) -> void:
 	if not any_platform and OS.get_name() not in ["Android","iOS"]: return
 	if int(prefs.get_value("debug","new_notes_demo_version",0))>=NEW_NOTES_DEMO_VERSION: return
@@ -2411,6 +2414,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 		# Chart-only markers (a lane-shift warning) are drawn but never judged.
 		if n.get("decor",false): variant_decor.append({"note":n,"started":false,"done":false,"pointer":-999,"error":0.0,"key":"decor"+str(variant_decor.size())}); continue
 		live.append({"note":n,"started":false,"done":false,"pointer":-999,"error":0.0,"key":"play"+str(live.size())})
+	variants.tilt_in_chart=live.any(func(e): return SynkVariants.untouched(e.note))
 	total_judgements()
 	# Keep chart/audio timestamps intact. After the hidden countdown, advance
 	# through a silent approach so even a note at time zero travels in fully.
@@ -3486,7 +3490,7 @@ func pointer_event(id: int,p: Vector2,began: bool,ended: bool,canceled: bool,fro
 			for live_index in range(first_live_index(),live.size()):
 				var entry: Dictionary=live[live_index]
 				if float(entry.note.time)>song_time+(SsrgRules.good_window() if ssrg_playable_run else .23): break
-				if entry.done: continue
+				if entry.done or SynkVariants.untouched(entry.note): continue
 				var n: Dictionary=entry.note
 				if entry.started:
 					if not ssrg_playable_run and entry.pointer==-999 and absf(touch_x-world.note_x(SynkChart.lane_at(n,song_time)))<=reach: entry.pointer=id
@@ -3587,7 +3591,7 @@ func prepare_ssrg_input() -> void:
 	for i in range(first_live_index(),live.size()):
 		var entry:Dictionary=live[i]
 		if float(entry.note.time)>song_time+SsrgRules.HEAD_WINDOW:break
-		if entry.done:continue
+		if entry.done or SynkVariants.untouched(entry.note):continue
 		var sustain=bool(entry.started) and entry.note.kind in ["hold","slide"] and SynkVariants.of(entry.note)!="pulse"
 		if bool(entry.started) and SynkVariants.of(entry.note)=="pulse" and variants.next_pulse_tick(entry).is_empty():continue
 		var contact_owner=ssrg_sustain_owner(entry) if sustain else int(entry.pointer)
@@ -3786,7 +3790,7 @@ func process_ssrg_press_events() -> void:
 		for i in range(first_live_index(),live.size()):
 			var entry:Dictionary=live[i]
 			if float(entry.note.time)>float(press.at)+SsrgRules.HEAD_WINDOW:break
-			if entry.done or entry.started or roundi(float(entry.note.lane)*12.0/float(SynkChart.MAX_LANE))!=channel:continue
+			if entry.done or entry.started or SynkVariants.untouched(entry.note) or roundi(float(entry.note.lane)*12.0/float(SynkChart.MAX_LANE))!=channel:continue
 			var error=absf(float(press.at)-float(entry.note.time))
 			if error>SsrgRules.good_window():continue
 			if imported:
@@ -3887,6 +3891,8 @@ func update_game() -> void:
 		if entry.done: continue
 		var n: Dictionary=entry.note
 		if not entry.started:
+			# Tilt notes are hit by tilting the phone, never by a touch.
+			if variants.update_tilt(entry): continue
 			# Chains and sweeps: a finger that is down and swiping takes this flick without a new press.
 			if n.kind=="flick" and not n.has("flick_dir") and not auto_play and song_time>=float(n.time)-FLICK_SWEEP_EARLY and song_time<=float(n.time)+hit_good_window("flick"):
 				var sweeper=flick_sweeper(n)
@@ -4008,6 +4014,7 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	if effects and ssrg_playable_run and error>=0 and complete and entry.note.kind in ["hold","slide"] and not entry.note.has("ssrg_special"):
 		field.world.ssrg_theme.resume_sustain(entry)
 	elif effects and error>=0 and complete and entry.note.kind=="slide" and song_time<end_at: pending_end_hits.append({"at":end_at,"note":entry.note})
+	elif effects and error>=0 and SynkVariants.untouched(entry.note): pass   # a tilt note bursts beside the road (tilt_note_overlay.gd)
 	elif effects and error>=0: field.world.spawn_hit(SynkChart.lane_at(entry.note,song_time),("special" if ssrg_playable_run and entry.note.has("ssrg_special") else str(entry.note.kind)),int(entry.note.direction),entry if entry.note.kind in ["hold","slide"] and not complete else {},int(entry.get("pointer",-999)))
 	elif effects: field.world.shake_on_miss()
 	if error<0 and entry.note.kind in ["slide","hold"]:

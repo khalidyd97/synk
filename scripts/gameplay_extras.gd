@@ -22,6 +22,7 @@ var game: Control
 var settings: Dictionary = {
 	"hit_volume": .6, "vibration": true, "lane_hints": true, "window_preview": false,
 	"judgement": "normal", "touch_assist": true, "mirror": false, "hidden": false, "sudden": false,
+	"tilt_reverse": false,
 }
 var players: Array[AudioStreamPlayer] = []
 var next_voice = 0

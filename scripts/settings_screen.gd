@@ -274,6 +274,7 @@ func build_note_design_selector(items: VBoxContainer) -> void:
     var captions: VBoxContainer=(panel.get_meta("control_line") as HBoxContainer).get_child(0)
     var scroll=ScrollContainer.new(); scroll.custom_minimum_size=Vector2(0,196)
     scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; captions.add_child(scroll)
+    drag_strip(scroll)
     var strip=HBoxContainer.new(); strip.add_theme_constant_override("separation",14); scroll.add_child(strip)
     for key in game.synk_note_design_choices():
         var id: String=key
@@ -293,6 +294,12 @@ func build_note_design_selector(items: VBoxContainer) -> void:
             game.change_synk_note_design(id); refresh_note_design_cards())
         strip.add_child(card); note_design_cards[id]=card
     refresh_note_design_cards()
+# A sideways row of cards (note designs, backgrounds): a finger dragged across it scrolls it, as the
+# page scrolls up and down. The cards swallow touches, so the row needs its own drag (song_list_scroll.gd);
+# it only takes mostly sideways drags, leaving up-and-down ones to the page.
+func drag_strip(scroll: ScrollContainer) -> void:
+    var drag=preload("res://scripts/song_list_scroll.gd").new(); drag.name="DragScroll"; drag.scroll=scroll
+    drag.horizontal=true; scroll.add_child(drag)
 # A design's tap, hold and flick for its card: the painted designs' first frames, the flick cut to
 # its pill and the arrow above it.
 func note_design_samples(design: String) -> Array:
@@ -448,6 +455,7 @@ func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
     extras_switch(items,"window_preview","Timing window preview","Show the PERFECT and GREAT zones on the line during the countdown.")
     extras_switch(items,"mirror","Mirror","Flip every chart left to right.")
     extras_switch(items,"hidden","Hidden","Notes fade out as they near the line.")
+    extras_switch(items,"tilt_reverse","Reverse tilt notes","Tilt notes run down the sides and are hit by tilting the phone toward them. Turn this on if they react to the wrong side.")
     song_preview_toggle=Switch.new(); add_control(row(browsing,"Song previews","Play a short preview while browsing songs."),song_preview_toggle,152)
     song_preview_toggle.button_pressed=game.lobby.preview_enabled; connect_switch(song_preview_toggle,game.lobby.set_preview_enabled)
 # A switch bound to a gameplay_extras setting. judgement maps on/off to "easy"/"normal".
@@ -547,6 +555,7 @@ func build_highway(items: VBoxContainer) -> void:
     var backdrop_scroll=ScrollContainer.new(); backdrop_scroll.custom_minimum_size=Vector2(0,214)
     backdrop_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     backdrop_captions.add_child(backdrop_scroll)
+    drag_strip(backdrop_scroll)
     var backdrop_strip=HBoxContainer.new(); backdrop_strip.add_theme_constant_override("separation",14); backdrop_scroll.add_child(backdrop_strip)
     for key in game.SYNK_BACKDROPS:
         var id: String=key
@@ -560,7 +569,9 @@ func build_highway(items: VBoxContainer) -> void:
         if ResourceLoader.exists(art_path): thumb.texture=load(art_path)
         box.add_child(thumb)
         var name_label=label(box,game.SYNK_BACKDROPS[id],16); name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        card.pressed.connect(func(): game.change_synk_backdrop(id); refresh_backdrop_cards())
+        card.pressed.connect(func():
+            if Action.was_dragged(card): return
+            game.change_synk_backdrop(id); refresh_backdrop_cards())
         backdrop_strip.add_child(card); backdrop_cards[id]=card
     refresh_backdrop_cards()
     rail_design_row=row(items,"Rail design","SYNK mode: the look of the two rails beside the road.")

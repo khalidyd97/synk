@@ -34,6 +34,8 @@ func play(notes:Array,script:Array) -> Dictionary:
 		game.song_time=t
 		while not events.is_empty() and float(events[0].at)<=t:
 			var e=events.pop_front()
+			# {"kind":"tilt","side":-1/0/1}: the phone turns that way (read_tilt's result).
+			if e.kind=="tilt": game.variants.tilt_side=int(e.side);game.variants.tilt_since=float(e.at);continue
 			var p=lane_point(float(e.lane))+e.get("offset",Vector2.ZERO)
 			game.pointer_event(int(e.id),p,e.kind=="down",e.kind=="up",false)
 		game.update_game()
@@ -116,5 +118,32 @@ func run():
 		notes.append(n); script.append_array(tap_at(2.0+k*BEAT,[3,5,7,9][k],10+k))
 	r=play(notes,script)
 	check(game.variants.fever_active(),"A clean fever chain starts fever (%s)"%r)
+
+	# Tilt: the phone tilted toward the note's side hits it; touches never do.
+	r=play([S.tilt(2.0,false)],[{"at":1.99,"kind":"tilt","side":-1,"id":0,"lane":0},{"at":2.3,"kind":"tilt","side":0,"id":0,"lane":0}])
+	check(r.PERFECT==1,"Left tilt note, tilted left on time, is a perfect (%s)"%r)
+	r=play([S.tilt(2.0,true)],[{"at":1.2,"kind":"tilt","side":1,"id":0,"lane":0}])
+	check(r.PERFECT==1,"Right tilt note, already tilted right, is a perfect (%s)"%r)
+	var late_tilt=2.0+SynkVariants.TILT_GRACE+preload("res://scripts/ssrg_input_rules.gd").perfect_window()+.03
+	r=play([S.tilt(2.0,true)],[{"at":late_tilt,"kind":"tilt","side":1,"id":0,"lane":0},{"at":2.4,"kind":"tilt","side":0,"id":0,"lane":0}])
+	check(r.MISS==0 and r.PERFECT==0 and r.judged==1,"A late tilt still hits, below perfect (%s)"%r)
+	r=play([S.tilt(2.0,false)],[{"at":1.95,"kind":"tilt","side":1,"id":0,"lane":0},{"at":2.5,"kind":"tilt","side":0,"id":0,"lane":0}])
+	check(r.MISS==1,"Tilted the wrong way is a miss (%s)"%r)
+	r=play([S.tilt(2.0,false),S.tap(2.0,0)],tap_at(2.0,0,1))
+	check(r.MISS==1 and r.PERFECT==1,"A touch on the edge lane takes the tap beside a tilt note, never the tilt note (%s)"%r)
+	check(SynkVariants.tilt_dir(S.tilt(2.0,false))==-1 and SynkVariants.tilt_dir(S.tilt(2.0,true))==1,"Edge lane 0 is the left side, 12 the right")
+	check(game.ui.get_node_or_null("TiltNotes")!=null,"The side overlay that draws tilt notes is in the HUD")
+	check(game.variants.tilt_flashes.size()==1,"A judged tilt note leaves a burst or a drop for the overlay (%d)"%game.variants.tilt_flashes.size())
+	# The sensor: gravity turned 20 degrees to the right of how the phone was held is a right tilt.
+	game.variants.reset(); game.extras.settings.tilt_reverse=false
+	Input.set_gravity(Vector3(0,-9.8,0)); game.variants.read_tilt(1.0/60.0)
+	Input.set_gravity(Vector3(sin(deg_to_rad(20.0)),-cos(deg_to_rad(20.0)),0)*9.8); game.variants.read_tilt(1.0/60.0)
+	check(game.variants.tilt_side==1,"Gravity turned right reads as a right tilt (%.1f deg)"%game.variants.tilt_roll)
+	Input.set_gravity(Vector3(sin(deg_to_rad(-3.0)),-cos(deg_to_rad(-3.0)),0)*9.8); game.variants.read_tilt(1.0/60.0)
+	check(game.variants.tilt_side==0,"Back near level reads as level")
+	game.extras.settings.tilt_reverse=true
+	Input.set_gravity(Vector3(sin(deg_to_rad(20.0)),-cos(deg_to_rad(20.0)),0)*9.8); game.variants.read_tilt(1.0/60.0)
+	check(game.variants.tilt_side==-1,"Reverse tilt notes flips it")
+	game.extras.settings.tilt_reverse=false; Input.set_gravity(Vector3.ZERO)
 	print("Note variants: ","PASS" if failures==0 else str(failures)+" FAILED")
 	game.queue_free();await process_frame;quit(failures)

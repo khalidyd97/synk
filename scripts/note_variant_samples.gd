@@ -32,27 +32,32 @@ static func flick(at: float, lane: float, dir: String) -> Dictionary:
 	n.variant = "dir"; n.flick_dir = dir
 	return n
 
+static func tilt(at: float, right: bool) -> Dictionary:
+	return tap(at, SynkChart.MAX_LANE if right else 0, "tilt")
+
+const GROUPS = 5
 static func group(index: int) -> Dictionary:
 	match index:
 		1: return timing_twists()
 		2: return movement()
 		3: return hold_variants()
 		4: return risk_and_reward()
+		5: return tilt_notes()
 	return {}
 
-# All four groups back to back in one chart, every group starting on a beat of Eclipse's
-# 128 BPM demo track, with one bar of rest between groups.
+# Every group back to back in one chart, each starting on a beat of Eclipse's 128 BPM demo
+# track, with about three seconds between groups (room for the next caption).
 static func all_in_one() -> Dictionary:
 	var notes: Array = []; var captions: Array = []
 	var start_beat = 4.0
-	for index in range(1, 5):
+	for index in range(1, GROUPS+1):
 		var sample = group(index)
 		var shift = start_beat*BEAT - 3.0
 		for n in sample.notes:
 			var copy: Dictionary = n.duplicate(true); copy.time = float(copy.time) + shift; notes.append(copy)
 		for c in sample.captions:
 			var cap: Dictionary = c.duplicate(); cap.at = float(cap.at) + shift; captions.append(cap)
-		start_beat = ceilf((float(sample.end) + shift)/BEAT) + 2.0
+		start_beat = ceilf((float(sample.end) + shift)/BEAT)
 	notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
 	return {"name":"New notes demo","notes":notes,"captions":captions,"end":start_beat*BEAT}
 
@@ -144,3 +149,16 @@ static func risk_and_reward() -> Dictionary:
 	for k in 6: notes.append(tap(t+5*BEAT+k*BEAT, [10,9,10,8,9,10][k]))
 	t += 13*BEAT
 	return {"name":"Risk and reward","notes":notes,"captions":captions,"end":t+1.5}
+
+static func tilt_notes() -> Dictionary:
+	var notes: Array = []; var captions: Array = []
+	var t = 3.0
+	captions.append({"at":t-1.6,"title":"Tilt note","hint":"Tilt the phone toward the side the note runs down"})
+	# One side at a time, then back and forth, with a tap in the middle between them.
+	var sides = [false,true,false,true,true,false]
+	for k in sides.size():
+		var at = t+k*2*BEAT
+		notes.append(tilt(at, sides[k]))
+		notes.append(tap(at+BEAT, 6))
+	t += 13*BEAT
+	return {"name":"Tilt notes","notes":notes,"captions":captions,"end":t+1.5}

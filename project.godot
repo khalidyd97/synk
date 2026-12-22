@@ -49,6 +49,8 @@ theme/custom_font="res://assets/fonts/FiraSans-Regular.ttf"
 [input_devices]
 
 buffering/agile_event_flushing=true
+sensors/enable_accelerometer=true
+sensors/enable_gravity=true
 
 [rendering]
 

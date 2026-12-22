@@ -398,7 +398,8 @@ func update(world: Node3D) -> void :
 		if float(note.time) > now + travel:
 			if not indexed: break
 			continue
-		if entry.get("started", false): continue
+		# Tilt notes are not on the road, so no lane marker waits for them.
+		if entry.get("started", false) or SynkVariants.untouched(note): continue
 		var at = float(note.time)
 		var lane = float(note.lane)
 		# Where the note is drawn: progress p from the vanishing point (0) to the line (1).

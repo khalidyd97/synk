@@ -12,18 +12,20 @@ extends RefCounted
 #                   its lane), burst (hold with a second-finger "burst_tap")
 #   Risk & reward   bonus (optional tap), fever (chain that starts double score),
 #                   shift (a lane-shift warning band; chart-only marker, never judged)
+#   Motion          tilt (a tap that runs down the side, off the road; hit by tilting the
+#                   phone toward that side, never by a touch; its lane, 0 or 12, picks the side)
 const NAMES = {
 	"double":"Double tap","charge":"Charge note","ghost":"Ghost note","echo":"Echo note",
 	"dir":"Directional flick","spin":"Spin","pinch":"Pinch / spread","swap":"Swap slide",
 	"pulse":"Pulse hold","wobble":"Wobble hold","burst":"Burst hold","burst_tap":"Burst hold",
-	"bonus":"Bonus note","fever":"Fever note","shift":"Lane shift",
+	"bonus":"Bonus note","fever":"Fever note","shift":"Lane shift","tilt":"Tilt note",
 }
 # Note colours, as hue/saturation/value for the painted art and a tint for marks.
 const TINTS = {
 	"double":Color("b98cff"), "charge":Color("7fe8ff"), "ghost":Color("dfe8ff"), "echo":Color("8fd0ff"),
 	"dir":Color("ff5fa8"), "spin":Color("7dffcf"), "pinch":Color("5ff0e0"), "swap":Color("ff9a5c"),
 	"pulse":Color("ff6ad5"), "wobble":Color("9dff6a"), "burst":Color("ffffff"), "burst_tap":Color("ffffff"),
-	"bonus":Color("ffd84a"), "fever":Color("ff4fb0"), "shift":Color("ffe27a"),
+	"bonus":Color("ffd84a"), "fever":Color("ff4fb0"), "shift":Color("ffe27a"), "tilt":Color("5f8dff"),
 }
 const FLICK_DIRS = {"up":Vector2(0,-1),"left":Vector2(-1,0),"right":Vector2(1,0),"upleft":Vector2(-.7071,-.7071),"upright":Vector2(.7071,-.7071),"down":Vector2(0,1)}
 const SsrgRules = preload("res://scripts/ssrg_input_rules.gd")
@@ -36,10 +38,73 @@ var fever_chains: Dictionary = {}   # chain id -> broken
 var fever_beat = -1
 var spin_trace: Dictionary = {}     # pointer id -> {"at":Vector2,"dir":Vector2}
 
+# Tilt: the phone's roll (steering-wheel turn) away from how the player holds it at rest.
+const TILT_ON = 14.0      # degrees of roll that count as a tilt
+const TILT_OFF = 8.0      # ... and under this the phone is level again
+const TILT_GRACE = .08    # seconds of sensor lag forgiven on a late tilt
+var tilt_in_chart = false # whether this run has tilt notes (tilt_note_overlay.gd shows then)
+var tilt_flashes: Array = []   # judged tilt notes, {"side","time","grade"}, for the overlay's bursts
+var tilt_level = NAN      # the resting roll, in degrees; follows the grip while the phone is level
+var tilt_roll = 0.0       # roll away from rest, in degrees (positive: right side down)
+var tilt_side = 0         # -1 tilted left, 1 tilted right, 0 level
+var tilt_since = -INF     # song time the current tilt began
+var tilt_sensor = false   # whether the device reports its angle at all
+
 static func of(n: Dictionary) -> String: return str(n.get("variant",""))
 
 func reset() -> void:
 	fever_until = -INF; fever_chains.clear(); fever_beat = -1; spin_trace.clear()
+	tilt_level = NAN; tilt_roll = 0.0; tilt_side = 0; tilt_since = -INF; tilt_flashes.clear()
+
+# --- Tilt notes --------------------------------------------------------------------------
+# Not on the road: tilt_note_overlay.gd draws them sliding in from the side of the screen.
+# Notes no finger can take: touches pass them by.
+static func untouched(n: Dictionary) -> bool: return of(n) == "tilt"
+
+# -1 for a note on the left side, 1 on the right.
+static func tilt_dir(n: Dictionary) -> int: return -1 if float(n.lane) < float(SynkChart.MAX_LANE)*.5 else 1
+
+# The device's roll in degrees, positive with its right side lower; NAN without a sensor.
+# Godot hands gravity over in screen axes (x to the right), turned for landscape already.
+static func device_roll() -> float:
+	var g: Vector3 = Input.get_gravity()
+	if g.length() < .1: g = Input.get_accelerometer()
+	if g.length() < .1: return NAN
+	return rad_to_deg(asin(clampf(g.x/g.length(), -1.0, 1.0)))
+
+# Each frame: which way the phone is tilted. The arrow keys (or A and D) tilt on a computer.
+func read_tilt(delta: float) -> void:
+	var side = 0
+	var roll = device_roll()
+	tilt_sensor = not is_nan(roll)
+	if tilt_sensor:
+		if bool(game.extras.settings.get("tilt_reverse", false)): roll = -roll
+		if is_nan(tilt_level): tilt_level = roll
+		tilt_roll = roll-tilt_level
+		if tilt_side != 0 and tilt_roll*tilt_side > TILT_OFF: side = tilt_side
+		elif absf(tilt_roll) >= TILT_ON: side = 1 if tilt_roll > 0 else -1
+		# While the phone is level, the resting angle slowly follows the player's grip.
+		if side == 0 and absf(tilt_roll) < TILT_OFF*.75: tilt_level = lerpf(tilt_level, roll, clampf(delta*.5, 0.0, 1.0))
+	var keys = (1 if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) else 0)-(1 if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) else 0)
+	if keys != 0: side = keys
+	if side != tilt_side:
+		tilt_side = side; tilt_since = game.song_time
+
+# An unstarted tilt note. Tilted its way as it reaches the line: hit, judged by when the tilt
+# began (already tilted is on time). Returns true when handled here.
+func update_tilt(entry: Dictionary) -> bool:
+	var n: Dictionary = entry.note
+	if of(n) != "tilt": return false
+	var at = float(n.time)
+	var t = game.song_time
+	if t >= at and tilt_side == tilt_dir(n):
+		var late = maxf(0.0, tilt_since-at)
+		var error = maxf(0.0, late-TILT_GRACE)
+		entry.started = true; entry.pointer = -999; entry.error = error; entry.timing_error = late
+		game.judge(entry, error)
+	elif t > at+game.hit_good_window("tap")+TILT_GRACE:
+		game.judge(entry, -1)
+	return true
 
 # --- Rules -----------------------------------------------------------------------------
 func fever_active() -> bool: return game.song_time < fever_until
@@ -176,6 +241,9 @@ func after_judged(entry: Dictionary, grade: String) -> void:
 			for lane in SynkChart.LANES: game.field.world.spawn_hit(float(lane),"flick")
 			game.field.world.rail_flare()
 	if kind == "burst_tap" and grade != "MISS": burst_flash(float(entry.note.lane), 2)
+	if kind == "tilt":
+		tilt_flashes.append({"side":tilt_dir(entry.note),"time":game.field.world.render_time(),"grade":grade})
+		if tilt_flashes.size() > 8: tilt_flashes.pop_front()
 	if grade != "MISS" and fever_active(): game.add_points(grade)
 
 func burst_flash(lane: float, reach: int) -> void:
@@ -187,6 +255,7 @@ func burst_flash(lane: float, reach: int) -> void:
 
 # Each frame of play: fever keeps the rails flaring on the beat.
 func process() -> void:
+	read_tilt(game.get_process_delta_time())
 	# A lane-shift band reaching the line sweeps a flash across every lane.
 	for entry in game.variant_decor:
 		if entry.started or game.song_time < float(entry.note.time): continue
@@ -316,6 +385,9 @@ func decorate(world: Node, node: Node3D, note: Dictionary) -> void:
 			parts.ticks = ticks
 		"burst_tap": parts.mark = add_badge(world, node, "star", lane, 0.0, .9, Color("fff2a8"))
 		"bonus": parts.mark = add_badge(world, node, "star", lane, 0.0, .8, tint)
+		"tilt":
+			# Never on the road: the side overlay draws it.
+			for child in node.get_children(): child.visible = false
 		"fever": parts.mark = add_badge(world, node, "star", lane, 0.0, .55, Color("ffd0f0"), Vector2(0,.55))
 		"shift":
 			for child in node.get_children(): child.visible = false

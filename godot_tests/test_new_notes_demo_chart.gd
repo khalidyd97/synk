@@ -15,7 +15,7 @@ func run():
 	check(loaded is Array and loaded.size()==notes.size(),"It loads back with all %d notes"%notes.size())
 	var kinds={}
 	for n in loaded: if n.has("variant"): kinds[n.variant]=true
-	var wanted=["double","charge","ghost","echo","dir","spin","pinch","swap","pulse","wobble","burst","burst_tap","bonus","fever","shift"]
+	var wanted=["double","charge","ghost","echo","dir","spin","pinch","swap","pulse","wobble","burst","burst_tap","bonus","fever","shift","tilt"]
 	check(wanted.all(func(k): return kinds.has(k)),"Every new note type survives the round trip (%s)"%str(kinds.keys()))
 	var last=0.0
 	for n in notes: last=maxf(last,float(n.time)+float(n.duration))
