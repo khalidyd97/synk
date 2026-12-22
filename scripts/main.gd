@@ -436,7 +436,7 @@ const SYNK_BACKDROPS = {"dust_only":"Dust","dust":"Dust glow","aurora":"Aurora",
 const SYNK_BACKDROP_STYLES = {"dust_only":6,"dust":2,"aurora":3,"mist":20,"starfield":21,"embers":22,"silk":23,"bokeh":24,"dusk":25,"contours":26,"nebula":27,"waves":28,"grid":29,"rings":30,"petals":31,"lanterns":32,"caustics":33,"snow":34,"curtains":35,"constellation":36}
 var synk_backdrop_style = "dust_only"
 # SYNK mode's note design (Settings > Visuals > Notes): the painted disc, or a glowing bar.
-const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass","champagne":"Champagne","pill":"Pill","circle":"Circle"}
+const SYNK_NOTE_DESIGNS = {"disc":"Disc","glow_bar":"Bar","lens":"Lens","brackets":"Brackets","shard":"Shard","glow_disc":"Glow disc","glass":"Glass","champagne":"Champagne","pill":"Pill","circle":"Circle","ceramic":"Ceramic Crystal","prism":"Prism Glass"}
 # Archived designs: their code and art stay, but they are not offered and a saved choice of one
 # becomes the default. The note selector (Settings > Visuals > Notes) shows the rest as cards.
 const SYNK_ARCHIVED_NOTE_DESIGNS = ["disc","glow_bar","lens","brackets","shard","glow_disc","glass","champagne"]
@@ -451,11 +451,20 @@ func synk_note_design_index() -> int: return 0 if synk_art_notes() else maxi(0, 
 # too. Their frames are in assets/synk_mode/<design>/.
 # Pill (tools/make_synk_pill_notes.py): SBTS-style faceted gems shaped as pills, blue taps, gold holds,
 # orange flicks, with its own lane ring.
-const SYNK_ART_NOTE_DESIGNS = ["glass","champagne","pill","circle"]
-# The gem designs: Pill and Circle (the same set as oval discs). They share the wide gold hold band,
-# the collar connectors and the gem colours; Pill draws its own lane mark, Circle paints its ring.
-const SYNK_GEM_NOTE_DESIGNS = ["pill","circle"]
+# Ceramic Crystal and Prism Glass (assets/synk_mode/source/ceramic_crystal, prism_glass): designer-made
+# gem sets on Pill's layout (blue taps, gold holds, coral flicks), each with its own collar and guide.
+const SYNK_ART_NOTE_DESIGNS = ["glass","champagne","pill","circle","ceramic","prism"]
+# The gem designs: Pill, Circle (the same set as oval discs), Ceramic Crystal and Prism Glass. They share
+# the wide gold hold band, the collar connectors and the gem colours; Pill, Ceramic and Prism draw the
+# stadium lane mark, Circle paints its ring.
+const SYNK_GEM_NOTE_DESIGNS = ["pill","circle","ceramic","prism"]
 func synk_gem_notes() -> bool: return synk_note_design in SYNK_GEM_NOTE_DESIGNS
+# Ceramic and Prism end their holds and slides on their own tail art (notched underneath, where the
+# band comes in) at full note size, where Pill and Circle repeat the head gem.
+const SYNK_TAILED_GEM_DESIGNS = ["ceramic","prism"]
+func synk_gem_end_art() -> bool: return synk_note_design in SYNK_TAILED_GEM_DESIGNS
+# The gem designs that have their own collar and guide art in assets/synk_mode/<design>/ (Circle uses Pill's).
+func synk_gem_art_folder() -> String: return synk_note_design if synk_note_design in ["pill","ceramic","prism"] else "pill"
 func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
 # Every design but the disc is drawn by shader: thin hold lines, small connectors, a slim judgment bar.
 func synk_drawn_note_design() -> bool: return synk_note_design != "disc" and not synk_art_notes()

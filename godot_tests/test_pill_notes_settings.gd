@@ -40,9 +40,9 @@ func run() -> void:
 	var s=g.settings_panel
 	g.open_lobby_settings(); s.show_page("visuals",false); s.show_section("notes",false); await process_frame
 
-	# Note design: Pill and Circle are offered (the rest are archived), as cards; tapping one applies at once.
-	check(g.synk_note_design_choices()==["pill","circle"],"Pill and Circle are offered")
-	check(s.note_design_cards.keys()==["pill","circle"],"The note selector shows a card for each")
+	# Note design: Pill, Circle, Ceramic Crystal and Prism Glass are offered (the rest are archived), as cards; tapping one applies at once.
+	check(g.synk_note_design_choices()==["pill","circle","ceramic","prism"],"Pill, Circle, Ceramic and Prism are offered")
+	check(s.note_design_cards.keys()==["pill","circle","ceramic","prism"],"The note selector shows a card for each")
 	s.note_design_cards.circle.pressed.emit()
 	check(g.synk_note_design=="circle" and g.synk_gem_notes(),"Tapping the Circle card applies it")
 	g.change_synk_note_design("glass")

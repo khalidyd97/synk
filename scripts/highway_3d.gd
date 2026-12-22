@@ -405,6 +405,8 @@ const SYNK_ART_HUES = {"tap": .09, "hold": .05, "flick": .10, "stage": .075}
 # The Pill notes' own hues: gold holds, orange flicks. Taps are painted white: adaptive colours
 # turn their hue but white has almost no colour to turn, so they stay white.
 const PILL_ART_HUES = {"tap": .54, "hold": .12, "flick": .09, "stage": .075}
+# Ceramic Crystal and Prism Glass: blue taps, gold holds, coral flicks (measured from their art).
+const GEM_ART_HUES = {"ceramic": {"tap": .57, "hold": .10, "flick": .04, "stage": .075}, "prism": {"tap": .57, "hold": .10, "flick": .04, "stage": .075}}
 const SYNK_PLAIN_TONE = Vector3(0, 1, 1)
 # Where the round note sits in its sprite (centre x, centre y, radius x, radius y, in UV),
 # for the note shapes (scripts/synk_note_shape.gdshaderinc). Taps and holds span
@@ -439,7 +441,7 @@ func update_synk_tones() -> void:
 		# whose taps are the cream ones and flicks the deep gold.
 		var pale_role = "tap" if game.synk_note_design in ["glass","champagne"] else "flick"
 		var richness = (2.0 if role == pale_role else 1.0) * (1.0 - .28 * cool)
-		var art_hue: float = PILL_ART_HUES[role] if game.synk_gem_notes() else SYNK_ART_HUES[role]
+		var art_hue: float = GEM_ART_HUES.get(game.synk_note_design, PILL_ART_HUES)[role] if game.synk_gem_notes() else SYNK_ART_HUES[role]
 		# A cover with one colour gives shades of it (cover_palette.gd), which differ in depth and
 		# lightness, not hue: the turn then carries each shade's saturation and value as well, so a
 		# pale flick and a deep hold stay apart instead of all turning to the same colour.
@@ -1420,7 +1422,8 @@ func palette_for_kind(kind: String) -> int:
 	return 0
 
 # Tails reuse the exact head artwork, with their own relative size.
-func make_cap(parent: Node3D, lane: float, offset: float, palette: int, recording = false, size = 1.0) -> MeshInstance3D:
+# end_art: a hold or slide's end gem that wears its design's tail art at full size (Ceramic, Prism).
+func make_cap(parent: Node3D, lane: float, offset: float, palette: int, recording = false, size = 1.0, end_art = false) -> MeshInstance3D:
 	size*=game.gameplay_note_size()
 	var position_value = Vector3(note_x(lane),.2,offset*travel_speed()*(1 if recording else -1))
 	# Holds and slides follow the chosen note shape like taps: round shapes use SSRG's
@@ -1429,7 +1432,7 @@ func make_cap(parent: Node3D, lane: float, offset: float, palette: int, recordin
 	# Recorder "Realistic notes" toggle: every captured/ghost note wears the real gameplay
 	# puck instead of a flat recorder note, lifted above the recorder stage like the slide puck.
 	if recording and game.uses_recorder_real_notes():
-		var real=make_ssrg_cap(parent,position_value,palette,size)
+		var real=make_ssrg_cap(parent,position_value,palette,size,end_art)
 		var real_base: ShaderMaterial=real.material_override
 		real.material_override=shared("ssrg_rec|%s" % real_base.get_instance_id(), func():
 			var m: ShaderMaterial=real_base.duplicate(); m.render_priority=2; return m)
@@ -1440,7 +1443,7 @@ func make_cap(parent: Node3D, lane: float, offset: float, palette: int, recordin
 	if recording and game.uses_skd_recorder_surface():
 		return make_calm_cap(parent,position_value,palette,size)
 	if (not recording and (ssrg_theme and ssrg_theme.active or source_long_visuals() and long_puck)) or (recording and long_puck):
-		var cap=make_ssrg_cap(parent,position_value,palette,size)
+		var cap=make_ssrg_cap(parent,position_value,palette,size,end_art)
 		if recording:
 			# Recorder slide pucks sit above the gold ribbon, like the other recorder note faces.
 			var base: ShaderMaterial=cap.material_override
@@ -1535,8 +1538,10 @@ const SKD_SPECIAL_SCALE = {1: 1.1, 3: 1.2, 4: 1.5}
 # SSRG style: glossy pucks coloured by note type (blue tap, gold hold, pink flick, green slide);
 # tail caps use the small gold end puck. SYNK's own art in assets/ssrg.
 const SSRG_ART=[preload("res://assets/ssrg/hold.png"),preload("res://assets/ssrg/tap.png"),preload("res://assets/ssrg/flick.png"),preload("res://assets/ssrg/slide.png")]
-func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size = 1.0) -> MeshInstance3D:
+func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size = 1.0, end_art = false) -> MeshInstance3D:
 	var tail = size < game.gameplay_note_size()*.99
+	# A full-size end gem can still wear the tail frames (its own art, not the small tail quad).
+	var tail_art: bool = tail or end_art
 	# Connector pucks along slides (and the end puck) are the head note's own art at 60%.
 	var phase=fposmod((render_time()-game.chart_offset())*game.chart_bpm()/60.0,1.0)
 	var skin:String=game.note_skin()
@@ -1544,7 +1549,7 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	# adaptive colours turn them like the disc.
 	var glass:bool=skin=="synk" and game.synk_art_notes()
 	var art_skin:String="synk_"+game.synk_note_design if glass else skin
-	var art := ssrg_cap_artwork(palette,tail,phase,art_skin)
+	var art := ssrg_cap_artwork(palette,tail_art,phase,art_skin)
 	# Note thickness: extra quad height under the art, as a share of the art's height.
 	# SYNK mode note design: 1 draws a glowing bar in place of the disc art (no side wall).
 	var design:int=game.synk_note_design_index() if skin=="synk" else 0
@@ -1553,10 +1558,10 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
 	var shape:int=game.synk_note_shape_index() if skin=="synk" and not tail else 0
-	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d" % [palette,tail,art_skin,wall,tone,shape,design], func():
+	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d|%s" % [palette,tail,art_skin,wall,tone,shape,design,tail_art], func():
 		var m = ShaderMaterial.new(); m.shader = preload("res://scripts/reference_note.gdshader")
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
-		m.set_meta("ssrg_palette",palette);m.set_meta("ssrg_tail",tail);m.set_meta("ssrg_skin",art_skin)
+		m.set_meta("ssrg_palette",palette);m.set_meta("ssrg_tail",tail_art);m.set_meta("ssrg_skin",art_skin)
 		# SYNK mode's discs grow more vibrant and glowing as they come down the highway.
 		if skin=="synk" and not glass: m.set_shader_parameter("approach_vibrance",1.0)
 		m.set_shader_parameter("wall",wall)
@@ -1802,6 +1807,9 @@ func connector_sides(centers: Array) -> Array:
 const SYNK_BEAM_WIDTH = .24
 # With Pill notes the beam is the gold pill drawn out long, 75% as wide as the pill (whose body is .925 of its 212 px frame).
 const SYNK_PILL_BEAM_WIDTH = .52
+# Ceramic and Prism: the band fills the notch in their hold heads and tails (about 48% of the note).
+const SYNK_NOTCHED_BEAM_WIDTH = .48
+func synk_gem_beam_width() -> float: return SYNK_NOTCHED_BEAM_WIDTH if game.synk_gem_end_art() else SYNK_PILL_BEAM_WIDTH
 const SYNK_THIN_LINE_WIDTH = .08   # the Glow bar design's hold line, as a share of the note's width
 # How long (in beam half-widths) the beam's first piece is: it fades in over it, rising out of
 # the note ring rather than showing a corner beside it.
@@ -1835,7 +1843,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# SYNK mode's hold is a beam of light as wide as the ring it rises from.
 	var synk_beam=source_visual and game.synk_stage()
 	# (Drawn as one joined ribbon, which takes its half-width as given.)
-	if synk_beam: half_width = 212.0*.5*(SYNK_PILL_BEAM_WIDTH if game.synk_gem_notes() else SYNK_BEAM_WIDTH)*SSRG_UNIT*ssrg_art_scale()
+	if synk_beam: half_width = 212.0*.5*(synk_gem_beam_width() if game.synk_gem_notes() else SYNK_BEAM_WIDTH)*SSRG_UNIT*ssrg_art_scale()
 	# The Glow bar note design's holds and slides are a super thin line of light instead.
 	var thin_line=synk_beam and game.synk_drawn_note_design()
 	if thin_line: half_width = 212.0*.5*SYNK_THIN_LINE_WIDTH*SSRG_UNIT*ssrg_art_scale()
@@ -2060,8 +2068,9 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var end_lane=SynkChart.lane_at(note,note.time+duration)
 	var end_cap: MeshInstance3D
 	if synk_beam and game.synk_gem_notes():
-		# The slide/hold ends on a full gem, the same as its start note, instead of a thin collar.
-		end_cap=make_cap(parent,end_lane,duration,palette,recording)
+		# The slide/hold ends on a full gem, the same as its start note, instead of a thin collar
+		# (Ceramic and Prism: their own tail gem, notched underneath where the band comes in).
+		end_cap=make_cap(parent,end_lane,duration,palette,recording,1.0,game.synk_gem_end_art())
 		end_cap.name="SustainEndCap"
 		# The end gem is not the head (which vanishes under the hit flash when the note is hit), so
 		# clear that mark: it stays shown the whole way down and covers the beam's end cleanly.
@@ -2090,19 +2099,21 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 # a little wider than its thin beam.
 const SYNK_CONNECTOR_SCALE=1.6
 const SYNK_PILL_CONNECTOR_SCALE=1.12   # the collar frame is the tail's, so its band spans the pill beam exactly
+const SYNK_NOTCHED_CONNECTOR_SCALE=.87   # Ceramic and Prism's collars fill their 132 px frame: a little wider than their beam
 const SYNK_GLOW_BAR_CONNECTOR_SCALE=.75   # with Glow bar notes: a small bead on the thin line
 func use_synk_connector(cap: MeshInstance3D) -> void:
 	var tone:Vector3=synk_tone("hold")
 	# With Pill notes the marker is a flush collar: a thin cream band lying across the beam,
 	# exactly as wide as it (tools/make_synk_pill_connectors.py), so it reads as part of the trail.
 	var pill:bool=game.synk_gem_notes()
-	var art:Texture2D=preload("res://assets/synk_mode/pill/collar.png") if pill else preload("res://assets/synk_mode/connector.png")
-	cap.material_override=shared("synk_connector|%s|%s" % [tone,pill], func():
+	var folder: String=game.synk_gem_art_folder()
+	var art:Texture2D=load("res://assets/synk_mode/%s/collar.png" % folder) if pill else preload("res://assets/synk_mode/connector.png")
+	cap.material_override=shared("synk_connector|%s|%s|%s" % [tone,pill,folder], func():
 		var m=ShaderMaterial.new(); m.shader=preload("res://scripts/reference_note.gdshader")
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	var connector_scale: float=SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else (SYNK_PILL_CONNECTOR_SCALE if pill else SYNK_CONNECTOR_SCALE)
+	var connector_scale: float=SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else ((SYNK_NOTCHED_CONNECTOR_SCALE if game.synk_gem_end_art() else SYNK_PILL_CONNECTOR_SCALE) if pill else SYNK_CONNECTOR_SCALE)
 	# The pill collar lies across the beam, so it widens and narrows with the Trail width setting.
 	if pill: connector_scale*=game.trail_width
 	cap.scale=Vector3.ONE*connector_scale
