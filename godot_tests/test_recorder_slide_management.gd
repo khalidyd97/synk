@@ -45,6 +45,18 @@ func run() -> void:
 	check(game.toggle_checkpoint(slide,1.5,false) and not slide.has("checkpoints") and slide.path.size() == 2, "Removing a straight connector removes its redundant anchor")
 	var capture=SynkCapture.new()
 	var left=Vector2(.07+.86*2.5/13.0,.8);var right=Vector2(.07+.86*8.5/13.0,.8)
+	# Slide connectors: Every lane (the default). A straight sweep from lane 2 to 8 has a
+	# connector, with its cap, on each of the five lanes between.
+	capture.begin(4,2.0,left,"slide")
+	for frame in 60:capture.move(4,2.0+(frame+1)/60.0,left.lerp(right,(frame+1)/60.0))
+	var laned=capture.end(4,3.0,right)
+	check(laned.get("checkpoints",[]).size()==5 and laned.path.size()==7,"A straight recorded slide has a connector on every lane it crosses (%d)"%laned.get("checkpoints",[]).size())
+	game.field.world.build_note_node("recorder_lane_connectors",laned,true)
+	var lane_caps=game.field.world.notes.recorder_lane_connectors.node.get_children().filter(func(child):return "SlideTurnCap" in str(child.name)).size()
+	check(lane_caps==5,"Each lane connector on the recorder trail has its cap (%d)"%lane_caps)
+	capture.notes.clear()
+	# Slide connectors: Turns and rests only.
+	SynkCapture.lane_connectors=false
 	# A moving finger reports every frame; a silence would be read as a rest.
 	capture.begin(3,2.0,left,"slide")
 	for frame in 60:capture.move(3,2.0+(frame+1)/60.0,left.lerp(right,(frame+1)/60.0))

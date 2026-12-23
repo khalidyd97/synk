@@ -35,6 +35,9 @@ uniform bool pill_beam=false;
 // The gem beam's least half-thickness square to the trail, as a share of its half-width. Kept modest so a
 // steep ("extreme") sideways slide stays a slim ribbon instead of ballooning into a fat wedge.
 const float PILL_MIN_THICKNESS=.42;
+// How far above or below its gem's centre the Pill beam's square-cut end may reach, as a share
+// of the beam's half-width: the gem is about half as tall as the beam is wide.
+const float PILL_END_RISE=.42;
 // SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
 // and after each point (track x and z, relative to the trail), and every segment is drawn as one
 // straight line on screen between its bend markers. While held, the segment crossing the
@@ -133,6 +136,13 @@ void vertex(){
         // no square-cut corner sticks out past the marker on a slanted trail.
         if(synk_beam && (!pill_beam || recorder_take) && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
+        // ... but square to a strongly slanted trail, that end reaches above and below its gem
+        // and its two corners show. Shorten the cut there so it stays within the gem's height;
+        // the beam is back to its full width by the end of its first piece.
+        else if(pill_beam && (trail_start || trail_end)){
+            float rise=abs(cut_normal.y)*width;
+            if(rise>PILL_END_RISE*width) point=center+cut_normal*(width*PILL_END_RISE*width/rise)*UV2.y;
+        }
         // The Pill beam is level across everywhere, its own width at every point: it meets its
         // note, each connector and its end note edge to edge, a clean parallelogram on a slant.
         // But level across, a sideways slide would be a sliver: its thickness square to the trail

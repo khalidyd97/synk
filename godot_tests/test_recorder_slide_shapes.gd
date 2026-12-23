@@ -4,6 +4,8 @@ func check(ok:bool,message:String):
  if not ok:failures+=1;push_error(message)
 func position(lane:float)->Vector2:return Vector2(.07+.86*(lane+.5)/13,.8)
 func _initialize():
+ # The fitted shape itself (Recording setup, Slide connectors: Turns and rests only).
+ SynkCapture.lane_connectors=false
  for hz in [30,60,120]:
   var capture=SynkCapture.new();capture.begin(1,1,position(2.3))
   for i in hz*2:
@@ -111,4 +113,45 @@ func _initialize():
     back.move(8,t,position(3+landing+there+sin(i*1.3+hz)*.04))
    var turned=back.end(8,.6,position(3+landing))
    check(turned.path.size()==3 and float(turned.path[1].lane)==6.0,"There and back is one pointed turn, not a flat top (%d Hz, landing %.2f, got %d points)" % [hz,landing,turned.path.size()])
+ # Slide connectors: Every lane (the default). A slide follows the lanes: a connector on each
+ # whole lane it crosses, evenly along the span, and every corner on a whole lane.
+ SynkCapture.lane_connectors=true
+ for hz in [30,60,120]:
+  var laned=SynkCapture.new();laned.begin(1,1,position(2.3))
+  for i in hz*2:
+   var t=float(i+1)/(hz*2)
+   laned.move(1,1+t*2,position(2.3+t*6+sin(i*1.7)*.04))
+  var chain=laned.end(1,3,position(8.3))
+  var chain_lanes=[]
+  for point in chain.path:chain_lanes.append(float(point.lane))
+  check(chain_lanes==[2.0,3.0,4.0,5.0,6.0,7.0,8.0],"A slow diagonal has a point on every lane it crosses at %d Hz, got %s" % [hz,chain_lanes])
+  check(chain.get("checkpoints",[]).size()==5,"... and a connector on each of the five lanes between its ends")
+  check(absf(float(chain.path[1].offset)-2.0/6.0)<.001 and absf(SynkChart.lane_at(chain,2)-5)<.01,"The connectors are evenly spaced along the straight span")
+  check(SynkChart.valid([chain]),"The laned slide is a valid chart note")
+ for step_time in [.08,.45]:
+  var hop=SynkCapture.new();hop.begin(7,0,position(3),"slide")
+  for i in int((.8+step_time)*120):
+   var t=float(i+1)/120
+   hop.move(7,t,position(3+3.0*ease.call(clampf((t-.4)/step_time,0,1))+sin(i*1.3)*.04))
+  var hopped=hop.end(7,.8+step_time,position(6))
+  var hop_lanes=[]
+  for point in hopped.path:hop_lanes.append(float(point.lane))
+  var wanted=[3.0,3.0,6.0,6.0] if step_time<.2 else [3.0,3.0,4.0,5.0,6.0,6.0]
+  check(hop_lanes==wanted and absf(SynkChart.lane_at(hopped,.3)-3)<.01 and absf(SynkChart.lane_at(hopped,.6+step_time)-6)<.01,"Wait, step across in %.2f s, wait: both rests stay flat; a slow step passes a connector on each lane, a quick hop jumps (got %s)" % [step_time,hop_lanes])
+ var fast=SynkCapture.new();fast.begin(9,0,position(2),"slide")
+ for i in 12:fast.move(9,float(i+1)/120,position(2+8.0*float(i+1)/12))
+ var swiped=fast.end(9,.1,position(10))
+ var closest=INF
+ for i in range(1,swiped.path.size()):closest=minf(closest,float(swiped.path[i].offset)-float(swiped.path[i-1].offset))
+ check(swiped.path.size()>2 and swiped.path.size()<9 and closest>=SynkCapture.LANE_STEP_TIME-.001,"A very fast swipe gets fewer connectors, never closer than %.2f s (got %d points, closest %.3f s)" % [SynkCapture.LANE_STEP_TIME,swiped.path.size(),closest])
+ check(swiped.path.all(func(point):return is_equal_approx(float(point.lane),roundf(float(point.lane)))),"Every point of a laned slide sits on a whole lane")
+ var there=SynkCapture.new();there.begin(8,0,position(3),"slide")
+ for i in int(.6*120):
+  var t=float(i+1)/120
+  var out=3.0*ease.call(clampf(t/.3,0,1)) if t<=.3 else 3.0-3.0*ease.call(clampf((t-.3)/.3,0,1))
+  there.move(8,t,position(3+out+sin(i*1.3)*.04))
+ var returned=there.end(8,.6,position(3))
+ var back_lanes=[]
+ for point in returned.path:back_lanes.append(float(point.lane))
+ check(back_lanes==[3.0,4.0,5.0,6.0,5.0,4.0,3.0],"There and back passes each lane on the way out and on the way back, got %s" % [back_lanes])
  print("Recorder clean hold/slide shapes failures: ",failures);quit(failures)

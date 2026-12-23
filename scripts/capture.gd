@@ -325,6 +325,38 @@ static func snap_path(path:Array,duration:float)->Array:
 			if bend<weakest_bend:weakest_bend=bend;weakest=k
 		if weakest<0:break
 		result.remove_at(weakest)
+	return lane_points(result) if lane_connectors else result
+
+# --- A connector on every lane ----------------------------------------------------------------
+# The fitted shape above follows the finger: a sweep across five lanes is one straight span with
+# no connectors. With lane_connectors on, the slide follows the lanes instead, like an SSRG
+# chain: every corner sits on a whole lane, and a span that crosses lanes gets a point (so a
+# connector) on each whole lane it passes, evenly spaced along the span. Off: the fitted shape
+# as it is, corners only where the finger turned or rested.
+static var lane_connectors=true
+# Connectors are never closer together than this: a very fast swipe gets one every second or
+# third lane instead, so its connectors can still be played one after another.
+const LANE_STEP_TIME=.04
+static func lane_points(path:Array)->Array:
+	if path.size()<2:return path
+	var corners:Array=[]
+	for point in path:
+		var corner:Dictionary=point.duplicate()
+		corner.lane=float(clampi(roundi(float(corner.lane)),0,SynkChart.MAX_LANE))
+		corners.append(corner)
+	var result:Array=[corners[0]]
+	for i in range(1,corners.size()):
+		var from:Dictionary=corners[i-1];var to:Dictionary=corners[i]
+		var lanes=absi(int(to.lane)-int(from.lane))
+		if lanes>=2:
+			var each=(float(to.offset)-float(from.offset))/lanes
+			var step=maxi(1,ceili(LANE_STEP_TIME/maxf(each,.0001)-.0001))
+			var way=1 if float(to.lane)>float(from.lane) else -1
+			for k in range(step,lanes,step):
+				# The last connector keeps its distance from the span's end too.
+				if step>1 and (lanes-k)*each<LANE_STEP_TIME-.0001:break
+				result.append({"offset":float(from.offset)+each*k,"lane":float(int(from.lane)+way*k)})
+		result.append(to)
 	return result
 
 # Evenly spaced samples of a slide's current shape, used before reshaping it.

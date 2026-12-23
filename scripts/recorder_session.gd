@@ -17,6 +17,9 @@ var use_range = false
 var replace = false
 # A take note recorded on top of a note already in the chart is cancelled (else moved aside).
 var cancel_covered = true
+# Recorded slides: a connector on every lane they cross (SynkCapture.lane_connectors), or only
+# where the finger turned or rested.
+var lane_connectors = true
 var loop_takes = false
 var pre_roll = 0
 
@@ -55,6 +58,7 @@ func _ready() -> void :
 	if quantize not in ["free", "soft", "strict"]: quantize = "free"
 	division = clampi(int(game.prefs.get_value("recorder", "division", 4)), 1, 8)
 	cancel_covered = bool(game.prefs.get_value("recorder", "cancel_covered", true))
+	lane_connectors = bool(game.prefs.get_value("recorder", "lane_connectors", true));SynkCapture.lane_connectors = lane_connectors
 
 func key() -> String: return str(game.song.id) + ":" + game.features.current_variant
 func locks() -> Array: return config.get("locked", locked)
@@ -388,6 +392,7 @@ func show_setup(global_only: bool = false) -> void :
 		setup_switch(main, "Record only the selected range", "Select a range in the editor, or set A and B.", use_range, func(on): use_range = on)
 		setup_choice(main, "Notes already in that part", "", ["Keep them", "Replace them"], 1 if replace else 0, func(i): replace = i == 1)
 	setup_choice(main, "New notes over chart notes", "A note you record on top of one already in the chart.", ["Cancel them", "Move them aside"], 0 if cancel_covered else 1, func(i): cancel_covered = i == 0;persist("cancel_covered", cancel_covered))
+	setup_choice(main, "Slide connectors", "Where a recorded slide gets its connectors: on every lane it crosses, or only where your finger turned or rested.", ["Every lane", "Turns and rests only"], 0 if lane_connectors else 1, func(i): lane_connectors = i == 0;SynkCapture.lane_connectors = lane_connectors;persist("lane_connectors", lane_connectors))
 	setup_choice(main, "Count-in", "Bars you hear before recording starts.", ["Off", "1 bar", "2 bars", "3 bars", "4 bars"], pre_roll, func(i): pre_roll = i;persist("pre_roll", i))
 	setup_choice(main, "Timing", "How closely your notes are pulled to the grid.", ["Free", "Soft snap", "Strict snap"], ["free", "soft", "strict"].find(quantize), func(i): quantize = ["free", "soft", "strict"][i];persist("quantize", quantize))
 	setup_choice(main, "Grid", "", ["Quarter notes", "Eighth notes", "Sixteenth notes", "Thirty-second notes"], [1, 2, 4, 8].find(division), func(i): division = [1, 2, 4, 8][i];persist("division", division))
