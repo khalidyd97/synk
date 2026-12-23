@@ -406,7 +406,9 @@ const SYNK_ART_HUES = {"tap": .09, "hold": .05, "flick": .10, "stage": .075}
 # turn their hue but white has almost no colour to turn, so they stay white.
 const PILL_ART_HUES = {"tap": .54, "hold": .12, "flick": .09, "stage": .075}
 # Ceramic Crystal and Prism Glass: blue taps, gold holds, coral flicks (measured from their art).
-const GEM_ART_HUES = {"ceramic": {"tap": .57, "hold": .10, "flick": .04, "stage": .075}, "prism": {"tap": .57, "hold": .10, "flick": .04, "stage": .075}}
+# Prism Circle: gold holds and coral flicks; its silver taps have no colour to turn, so they stay silver.
+const GEM_ART_HUES = {"ceramic": {"tap": .57, "hold": .10, "flick": .04, "stage": .075}, "prism": {"tap": .57, "hold": .10, "flick": .04, "stage": .075},
+	"prism_circle": {"tap": .65, "hold": .107, "flick": .008, "stage": .075}}
 const SYNK_PLAIN_TONE = Vector3(0, 1, 1)
 # Where the round note sits in its sprite (centre x, centre y, radius x, radius y, in UV),
 # for the note shapes (scripts/synk_note_shape.gdshaderinc). Taps and holds span
@@ -1538,6 +1540,7 @@ const SKD_SPECIAL_SCALE = {1: 1.1, 3: 1.2, 4: 1.5}
 # SSRG style: glossy pucks coloured by note type (blue tap, gold hold, pink flick, green slide);
 # tail caps use the small gold end puck. SYNK's own art in assets/ssrg.
 const SSRG_ART=[preload("res://assets/ssrg/hold.png"),preload("res://assets/ssrg/tap.png"),preload("res://assets/ssrg/flick.png"),preload("res://assets/ssrg/slide.png")]
+const FLAT_NOTE_ROWS = 12
 func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size = 1.0, end_art = false) -> MeshInstance3D:
 	var tail = size < game.gameplay_note_size()*.99
 	# A full-size end gem can still wear the tail frames (its own art, not the small tail quad).
@@ -1558,6 +1561,8 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 	var tone:Vector3=synk_tone(["tap","hold","flick","hold"][palette]) if skin=="synk" else SYNK_PLAIN_TONE
 	# SYNK mode note shape: heads are bent into the chosen outline; the slim end caps are not.
 	var shape:int=game.synk_note_shape_index() if skin=="synk" and not tail else 0
+	# Lying on the road (their material key already names the design); cut into rows so each narrows cleanly.
+	var flat:bool=skin=="synk" and game.synk_flat_notes()
 	var mat = shared("ssrg|%d|%s|%s|%s|%s|%d|%d|%s" % [palette,tail,art_skin,wall,tone,shape,design,tail_art], func():
 		var m = ShaderMaterial.new(); m.shader = preload("res://scripts/reference_note.gdshader")
 		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
@@ -1568,6 +1573,7 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 		# SSRG notes keep the source game's full brightness; the Notes brightness setting is SYNK mode's.
 		if skin!="synk": m.set_shader_parameter("note_brightness_applies",false)
 		m.set_shader_parameter("note_shape",shape); m.set_shader_parameter("shape_box",SYNK_NOTE_BOX)
+		m.set_shader_parameter("road_lean",game.synk_note_lean())
 		m.set_shader_parameter("note_design",design); m.set_shader_parameter("bar_glow",synk_bar_glow(palette))
 		m.set_shader_parameter("core_tint",Color("4fc8ff") if palette==0 else Color("ffc23a"))
 		# Flicks share the source puck silhouette, but use a vivid rose treatment so
@@ -1580,12 +1586,13 @@ func make_ssrg_cap(parent: Node3D, position_value: Vector3, palette: int, size =
 		if tone!=SYNK_PLAIN_TONE:
 			m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
 		return m)
-	var mesh_key = "ssrg|%s|%s|%s|%s|%s|%s" % [size, tail, palette,ssrg_art_scale(),skin,wall]
+	var mesh_key = "ssrg|%s|%s|%s|%s|%s|%s|%s" % [size, tail, palette,ssrg_art_scale(),skin,wall,flat]
 	if not reference_note_meshes.has(mesh_key):
 		# Packaged IngameRenderer maximum sizes, before the shared p^6 scale.
 		var quad = QuadMesh.new()
 		quad.size = (Vector2(132,72) if tail else Vector2(212,116))*SSRG_UNIT*ssrg_art_scale()
 		quad.center_offset.y = -quad.size.y*wall*.5; quad.size.y *= 1.0+wall
+		if flat: quad.subdivide_depth=FLAT_NOTE_ROWS
 		reference_note_meshes[mesh_key]=quad
 	var head = mesh_node(reference_note_meshes[mesh_key],parent,mat)
 	head.position = Vector3(position_value.x,.13,position_value.z)
@@ -1688,6 +1695,7 @@ func flick_frame_material(frame: int) -> ShaderMaterial:
 		material.render_priority = 3
 		var frames: Array = SsrgNotes.art_note_set(art_set, "flick") if art_set != "" else (SYNK_FLICK_FRAMES if synk else FLICK_FRAMES)
 		material.set_shader_parameter("artwork", frames[frame])
+		material.set_shader_parameter("road_lean", game.synk_note_lean())
 		if synk and art_set == "": material.set_shader_parameter("approach_vibrance",1.0)
 		if not synk: material.set_shader_parameter("note_brightness_applies",false)
 		material.set_shader_parameter("hue_shift",tone.x); material.set_shader_parameter("saturation_scale",tone.y); material.set_shader_parameter("value_scale",tone.z)
@@ -1710,13 +1718,15 @@ func make_animated_flick(parent: Node3D, lane: float) -> void:
 	var size = game.gameplay_note_size()
 	var width = flick_note_width()
 	var wall = synk_note_wall(768.0, 623.0)
-	var mesh_key = "flick_animation|%s|%s" % [width, wall]
+	var flat: bool = game.synk_flat_notes()
+	var mesh_key = "flick_animation|%s|%s|%s" % [width, wall, flat]
 	if not reference_note_meshes.has(mesh_key):
 		var quad = QuadMesh.new()
 		quad.size = Vector2(width, width)
 		# The disc centre is at y=553 in the 768 px frame.
 		quad.center_offset.y = width * (553.0 / 768.0 - 0.5) - width*wall*.5
 		quad.size.y *= 1.0+wall
+		if flat: quad.subdivide_depth = FLAT_NOTE_ROWS*2
 		reference_note_meshes[mesh_key] = quad
 	var sprite = mesh_node(reference_note_meshes[mesh_key], parent, flick_frame_material(0))
 	sprite.name = "AnimatedFlick"
@@ -1828,6 +1838,24 @@ static func finer_path(points: Array, piece: float) -> Array:
 		var steps = clampi(ceili(from.distance_to(to) / piece), 1, 256)
 		for step in range(1, steps+1): result.append(from.lerp(to, float(step)/steps))
 	return result
+# One quad per straight segment of a hold or slide, for solid_trail.gdshader "band": the segment's ends in
+# CUSTOM0 and the points before and after it in CUSTOM2; the shader places and shapes it on screen.
+func add_band(st: SurfaceTool, note: Dictionary, half_width: float) -> void:
+	var bends: Array=[]
+	var path: Array=note.path if note.kind=="slide" else [{"offset":0.0,"lane":note.lane},{"offset":note.duration,"lane":note.lane}]
+	for point in path:
+		var bend=Vector2(note_x(float(point.lane)),-float(point.offset)*travel_speed())
+		if bends.is_empty() or bends[-1].distance_to(bend)>.0001: bends.append(bend)
+	for i in bends.size()-1:
+		var a: Vector2=bends[i]; var b: Vector2=bends[i+1]
+		var before: Vector2=bends[maxi(i-1,0)]; var after: Vector2=bends[mini(i+2,bends.size()-1)]
+		for corner in [Vector2(0,-1),Vector2(1,-1),Vector2(1,1),Vector2(0,-1),Vector2(1,1),Vector2(0,1)]:
+			st.set_uv(Vector2(corner.y*.5+.5,corner.x)); st.set_uv2(corner)
+			st.set_custom(0,Color(a.x,a.y,b.x,b.y)); st.set_custom(1,Color(0,0,half_width,1))
+			st.set_custom(2,Color(before.x,before.y,after.x,after.y)); st.set_custom(3,Color(0,0,0,0))
+			st.set_color(Color.WHITE)
+			var at: Vector2=a.lerp(b,corner.x)
+			st.add_vertex(Vector3(at.x+corner.y*half_width,trail_height(),at.y))
 func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = false) -> void:
 	var duration = float(note.duration)
 	# The recorder draws captured holds and slides with SYNK mode's glass channel too when SYNK
@@ -1961,6 +1989,11 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				var k=0
 				while k<bends.size()-2 and c.z<bends[k+1].z: k+=1
 				bend_around.append(Color(bends[k].x,bends[k].z,bends[k+1].x,bends[k+1].z))
+	# The gem designs' holds and straight-segment slides are one continuous band with round elbows.
+	var band=synk_beam and not recording and game.synk_gem_notes() and uses_projected_highway() and (straight or note.kind=="hold")
+	if band:
+		add_band(st,note,half_width)
+		count=0; split_source=false   # no ribbon pieces
 	for i in count:
 		var a: Vector3 = centers[i]; var b: Vector3 = centers[i+1]
 		var sa: Vector3 = sides[i]; var sb: Vector3 = sides[i+1]
@@ -2003,13 +2036,15 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var trail_material: ShaderMaterial
 	if solid:
 		var pill_beam=synk_beam and game.synk_gem_notes()
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam], func():
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam,[band,game.synk_flat_notes()]], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
 			m.set_shader_parameter("synk_beam",synk_beam)
 			m.set_shader_parameter("thin_line",thin_line); m.set_shader_parameter("line_glow",synk_bar_glow(palette))
 			m.set_shader_parameter("pill_beam",pill_beam)
+			m.set_shader_parameter("band",band)
+			if game.synk_flat_notes(): m.set_shader_parameter("end_rise",.85)
 			m.set_shader_parameter("straight_segments",straight)
 			if synk_beam: m.set_shader_parameter("beam_profile",preload("res://assets/synk_mode/trail_profile.png")); m.set_shader_parameter("beam_tone",synk_tone("hold"))
 			m.set_shader_parameter("old_ssrg_art",old_source)
@@ -2110,8 +2145,11 @@ func use_synk_connector(cap: MeshInstance3D) -> void:
 	var art:Texture2D=load("res://assets/synk_mode/%s/collar.png" % folder) if pill else preload("res://assets/synk_mode/connector.png")
 	cap.material_override=shared("synk_connector|%s|%s|%s" % [tone,pill,folder], func():
 		var m=ShaderMaterial.new(); m.shader=preload("res://scripts/reference_note.gdshader")
-		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false)
+		m.set_shader_parameter("artwork",art); m.set_shader_parameter("approach_glow",false); m.set_shader_parameter("road_lean",game.synk_note_lean())
 		m.set_shader_parameter("hue_shift",tone.x); m.set_shader_parameter("saturation_scale",tone.y); m.set_shader_parameter("value_scale",tone.z)
+		# Prism Circle's connector is a plain white dot: pure white whatever the song's colours or the
+		# Notes brightness.
+		if pill and folder=="prism_circle": m.set_shader_parameter("note_brightness_applies",false); m.set_shader_parameter("value_scale",1.0)
 		return m)
 	var connector_scale: float=SYNK_GLOW_BAR_CONNECTOR_SCALE if game.synk_drawn_note_design() else ((SYNK_NOTCHED_CONNECTOR_SCALE if game.synk_gem_end_art() else SYNK_PILL_CONNECTOR_SCALE) if pill else SYNK_CONNECTOR_SCALE)
 	# The pill collar lies across the beam, so it widens and narrows with the Trail width setting.

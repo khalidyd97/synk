@@ -65,6 +65,24 @@ vec2 straight_pin(vec2 a, vec2 b, float base, float cut){
     float sa=base+a.y; float sb=base+b.y;
     return (sa>cut && sb<cut)?mix(a,b,(cut-sa)/(sb-sa)):a;
 }
+// The gem designs' holds and straight-segment slides as one continuous band (make_band in highway_3d.gd):
+// one quad per segment, each pixel shaded by how far it is from the slide's path on screen. Both edges
+// keep the same distance from the path all along, so a bend turns in a round elbow centred under its
+// connector, with no cut, step or seam where two segments meet. CUSTOM0 holds the segment's two ends and
+// CUSTOM2 the ends before and after it (track x and z), equal to its own where there is none.
+uniform bool band=false;
+varying flat vec4 band_ends;       // this segment's ends on screen
+varying flat vec4 band_around;     // the points before and after it on screen
+varying flat vec4 band_open;       // x: nothing before it, y: nothing after it, z: it starts on the line,
+                                   // w: the segment before it does
+// How far above or below its note's centre the band's square end may reach, as a share of its half-width:
+// PILL_END_RISE under the low pills; the round notes that lie on the road are taller and cover most of it.
+uniform float end_rise=.42;
+float band_width(float z){ return ssrg_half_width*max(1.0+z/ssrg_warp.z,0.0001); }
+float band_distance(vec2 p, vec2 a, vec2 b, float least, float most){
+    vec2 ab=b-a; float l=max(dot(ab,ab),0.0000001);
+    return length(p-a-ab*clamp(dot(p-a,ab)/l,least,most));
+}
 void vertex(){
     segment_near=1.0;
     source_chip=CUSTOM1.yzw;
@@ -74,7 +92,30 @@ void vertex(){
     // world_z stays the linear track position, so clip_z and the far fade are unchanged.
     world_z=(MODEL_MATRIX*vec4(VERTEX,1.0)).z;
     // Ribbons carry their centreline depth in UV2 (make_ribbon in highway_3d.gd).
-    if(!joint && joined_source && ssrg_warp.x>0.5){
+    if(band && ssrg_warp.x>0.5){
+        float base=MODEL_MATRIX[3].z;
+        vec2 a=CUSTOM0.xy; vec2 b=CUSTOM0.zw;
+        // Held: the segment crossing the line runs from where the note is on it.
+        bool pinned=base+a.y>clip_z && base+b.y<clip_z;
+        vec2 from=straight_canvas(straight_pin(a,b,base,clip_z),base);
+        vec2 to=straight_canvas(b,base);
+        band_ends=vec4(from,to);
+        band_around=vec4(straight_canvas(straight_pin(CUSTOM2.xy,a,base,clip_z),base),straight_canvas(CUSTOM2.zw,base));
+        band_open=vec4(float(distance(CUSTOM2.xy,a)<0.00001),float(distance(CUSTOM2.zw,b)<0.00001),float(pinned),
+            float(base+CUSTOM2.y>clip_z && base+a.y<clip_z));
+        world_z=base+mix(a.y,b.y,UV2.x);
+        vec2 dir=distance(from,to)>0.00001?normalize(to-from):vec2(0.0,-1.0);
+        vec2 at=UV2.x<0.5?from:to;
+        // Room for the elbow past each end, and for the level cuts on the line and through its notes.
+        float room=band_width(at.y)*1.3;
+        if(UV2.x<0.5?(pinned || band_open.x>0.5):band_open.y>0.5) room*=1.0+min(6.0,abs(dir.x)/max(abs(dir.y),0.05));
+        at+=dir*(UV2.x<0.5?-room:room);
+        vec2 point=at+vec2(-dir.y,dir.x)*UV2.y*band_width(max(at.y,UV2.x<0.5?from.y:to.y))*1.4;
+        // A segment wholly past the line while held is gone.
+        if(base+b.y>=clip_z) point=to;
+        vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
+        VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
+    }else if(!joint && joined_source && ssrg_warp.x>0.5){
         // The two adjacent segments use this anchor's same projected miter.
         // Width is perpendicular to the projected path, including at bends.
         float section=MODEL_MATRIX[3].z+UV2.x;
@@ -224,10 +265,38 @@ void fragment(){
     if(synk_beam && source_art && !joint){
         // One face only: the source's three stacked layers would triple the beam.
         if(source_layer>0.0001) discard;
+        float beam_aa;
         // A glass channel: two thin bright rims, a solid coral inside and a fine light down its
         // middle. Held, it fills with brighter light flowing down it toward the judgment line.
         float across=clamp(abs(beam_side.x/beam_side.y),0.0,1.0);
-        float aa=max(fwidth(across),.002);
+        if(band && ssrg_warp.x>0.5){
+            vec2 p=rail_position.xz; vec2 a=band_ends.xy; vec2 b=band_ends.zw;
+            float width=band_width(p.y);
+            bool starts=band_open.x>0.5 && band_open.z<0.5; bool ends=band_open.y>0.5;
+            float own=band_distance(p,a,b,starts || band_open.z>0.5?-1000.0:0.0,ends?1000.0:1.0);
+            vec2 dir=distance(a,b)>0.00001?normalize(b-a):vec2(0.0,-1.0);
+            // At its note and its end note the band is cut level through their centres, so it meets them
+            // edge to edge. A strongly slanted one would reach out past them on that line: there the cut
+            // turns square to the band, a little inside the note, and a band taller than its low note
+            // (end_rise) is narrowed for a short way.
+            float steep=smoothstep(0.35,0.62,abs(dir.y));
+            vec2 cut=normalize(mix(dir,vec2(0.0,-1.0),steep));
+            float inset=width*0.45*(1.0-steep)*smoothstep(0.5,1.0,end_rise);
+            float slim=mix(min(1.0,end_rise/max(abs(dir.x),0.0001)),1.0,steep);
+            float room=1.0;
+            if(starts) room=min(room,mix(slim,1.0,smoothstep(0.0,width*1.4,dot(p-a,dir))));
+            if(ends) room=min(room,mix(slim,1.0,smoothstep(0.0,width*1.4,dot(b-p,dir))));
+            across=own/(width*room);
+            beam_aa=fwidth(own/width);
+            // Each pixel belongs to the segment nearest to it, so two never overlap at a bend. Round the
+            // outside of an elbow both are equally near (the bend itself): the later one takes it.
+            float tie=width*0.002;
+            if((starts && dot(p-a,cut)<inset) || (ends && dot(b-p,cut)<inset)) discard;
+            if(band_open.x<0.5 && band_open.z<0.5 && band_distance(p,band_around.xy,a,band_open.w>0.5?-1000.0:0.0,1.0)<own-tie) discard;
+            if(!ends && band_distance(p,b,band_around.zw,0.0,1.0)<=own+tie) discard;
+            if(across>=1.0) discard;
+        }else beam_aa=fwidth(across);
+        float aa=max(beam_aa,.002);
         // The stage draws without MSAA: the outer edge fades out over about a pixel and a quarter
         // on screen, so it lands smooth instead of as a pixel staircase.
         float edge_aa=clamp((1.0-across)/(aa*1.25),0.0,1.0);

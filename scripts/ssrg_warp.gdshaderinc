@@ -80,6 +80,18 @@ vec3 ssrg_lie_on_road(vec3 vertex, mat4 model, vec3 anchor){
     return (inverse(model)*vec4(point,1.0)).xyz;
 }
 
+// A note lying on the road, already placed by ssrg_warp_rigid: its far edge narrows and its near edge
+// widens with the road, so it leans with its lane like the hit mark it lands in. lean: how much of it,
+// 1 exactly as the road runs, 0 not at all.
+vec3 ssrg_note_on_road(vec3 vertex, mat4 model, float lean){
+    if(ssrg_warp.x<0.5||ssrg_warp.z<=0.0) return vertex;
+    vec3 point=(model*vec4(vertex,1.0)).xyz;
+    float qc=max(ssrg_scale(model[3].z),0.0001);
+    float qp=max(1.0+point.z/ssrg_warp.z,0.0);
+    point.x=mix(point.x,(point.x-ssrg_bend_at(qc))*qp/qc+ssrg_bend_at(qp),lean);
+    return (inverse(model)*vec4(point,1.0)).xyz;
+}
+
 // Static SYNK road/rail geometry uses the same canvas and cross-section taper.
 vec3 ssrg_warp_canvas(vec3 vertex, mat4 model){
     if(ssrg_warp.x<0.5) return vertex;

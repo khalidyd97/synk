@@ -9,6 +9,8 @@ uniform vec3 tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
 // SYNK mode: the marker lies on the road in its perspective (narrower toward the vanishing
 // point, leaning with an outer lane's slant), like the floor under it, not upright to the camera.
 uniform bool on_road = false;
+// How much of the lane's lean the painted mark takes: the same as its notes (main.gd synk_note_lean).
+uniform float road_lean = 1.0;
 #include "res://scripts/synk_note_shape.gdshaderinc"
 // The shader-drawn note designs (Bar, Lens, Brackets, Shard): the marker is a faint outline of
 // the note's own design at its size, so a note lands exactly in it, in place of the round art.
@@ -122,7 +124,7 @@ vec4 pill_mark_art(vec2 flat_px){
     return vec4(mix(vec3(0.90,0.96,1.0),vec3(1.0),clamp(rim*light,0.0,1.0)),alpha);
 }
 void vertex(){
-    if(on_road) VERTEX=ssrg_lie_on_road(VERTEX,MODEL_MATRIX,vec3(0.0));
+    if(on_road) VERTEX=mix(VERTEX,ssrg_lie_on_road(VERTEX,MODEL_MATRIX,vec3(0.0)),road_lean);
     frame_px=model_to_frame(VERTEX);
     laid_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }

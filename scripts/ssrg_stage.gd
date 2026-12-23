@@ -717,7 +717,7 @@ func configure(world: Node3D) -> void :
 	var guide:Texture2D=preload("res://assets/ssrg/imported/guide_original.png")
 	if old_ui: guide=preload("res://assets/ssrg/old_ui/track/note_guide 01.png")
 	elif sbts: guide=preload("res://assets/ssrg/sbts/guide.png")
-	elif synk and world.game.synk_note_design in ["pill","ceramic","prism"]: guide=load("res://assets/synk_mode/%s/guide.png" % world.game.synk_note_design)
+	elif synk and world.game.synk_note_design in ["pill","ceramic","prism","prism_circle"]: guide=load("res://assets/synk_mode/%s/guide.png" % world.game.synk_note_design)
 	elif synk: guide=preload("res://assets/synk_mode/guide.png")
 	guide_art=guide
 	for ring in receptors:ring.material_override.set_shader_parameter("artwork",guide);ring.set_meta("guide_art",guide)
@@ -732,6 +732,7 @@ func configure(world: Node3D) -> void :
 		# designs' marks are also squashed low (ssrg_receptor.gdshader mark_flat), so the standing gem
 		# still covers its mark completely when it lands.
 		piece.material_override.set_shader_parameter("on_road",synk)
+		piece.material_override.set_shader_parameter("road_lean",world.game.synk_note_lean() if synk and world.game.synk_flat_notes() else 1.0)
 		# Pill marks are drawn by the shader, so their ends stay round on the road.
 		# (Ceramic and Prism are stadiums too, on the same anchor, so they share Pill's drawn mark.)
 		piece.material_override.set_shader_parameter("pill_mark",synk and world.game.synk_note_design in ["pill","ceramic","prism"])

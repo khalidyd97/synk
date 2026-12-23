@@ -1,0 +1,1 @@
+26 individual RGBA PNG sprites. Frame 2 brightest; frame 6 resting. Frames use fixed artwork with brightness changes. Top-down images are reconstructed from the concept artwork. No layered PSD included. Artwork is cropped and resampled from generated concept sheets.
