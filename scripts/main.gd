@@ -1896,23 +1896,33 @@ func ensure_android_debug_flick_chart() -> void:
 # version of the demo replaces only its own file, never a chart the player made.
 const NEW_NOTES_DEMO_TITLE = "Eclipse · New Notes Demo"
 const NEW_NOTES_DEMO_VERSION = 2   # 2: tilt notes
+# A second seeded Eclipse chart, all about tilt notes (SynkVariantSamples.tilt_chart): Lv 28, or
+# the highest free level under it. Seeded after the demo, so Eclipse opens on it.
+const TILT_CHART_TITLE = "Eclipse · Tilt Notes"
+const TILT_CHART_VERSION = 1
 func ensure_new_notes_demo_chart(any_platform: bool = false) -> void:
 	if not any_platform and OS.get_name() not in ["Android","iOS"]: return
-	if int(prefs.get_value("debug","new_notes_demo_version",0))>=NEW_NOTES_DEMO_VERSION: return
+	seed_eclipse_chart(NEW_NOTES_DEMO_TITLE,"new_notes_demo",NEW_NOTES_DEMO_VERSION,29,func(): return SynkVariantSamples.all_in_one().notes)
+	seed_eclipse_chart(TILT_CHART_TITLE,"tilt_chart",TILT_CHART_VERSION,28,func(): return SynkVariantSamples.tilt_chart().notes)
+
+# Writes a built-in Eclipse chart once per version: into the highest level from top down that is
+# free or already holds this chart (by title), never over a chart the player made.
+func seed_eclipse_chart(title: String, key: String, version: int, top: int, notes: Callable) -> void:
+	if int(prefs.get_value("debug",key+"_version",0))>=version: return
 	var Levels=preload("res://scripts/chart_levels.gd")
 	var slot=""
-	for level in range(29,0,-1):
+	for level in range(top,0,-1):
 		var path=Levels.chart_path("eclipse",Levels.key(level))
 		if not FileAccess.file_exists(path): slot=Levels.key(level); break
 		var raw=JSON.parse_string(FileAccess.get_file_as_string(path))
-		if raw is Dictionary and str(raw.get("title",""))==NEW_NOTES_DEMO_TITLE: slot=Levels.key(level); break
+		if raw is Dictionary and str(raw.get("title",""))==title: slot=Levels.key(level); break
 	if slot.is_empty(): return
 	var settings={"bpm":128.0,"beat_offset":0.0,"verse2":-1.0,"bridge":-1.0,"bookmarks":[]}
-	var payload={"version":SynkChart.FORMAT_VERSION,"song_id":"eclipse","chart_name":slot,"title":NEW_NOTES_DEMO_TITLE,"bpm":128.0,"beat_offset":0.0,"chart_settings":settings,"notes":SynkVariantSamples.all_in_one().notes}
+	var payload={"version":SynkChart.FORMAT_VERSION,"song_id":"eclipse","chart_name":slot,"title":title,"bpm":128.0,"beat_offset":0.0,"chart_settings":settings,"notes":notes.call()}
 	if SynkLibrary.atomic_write(Levels.chart_path("eclipse",slot),payload)!=OK: return
 	prefs.set_value("charts","eclipse",slot)
-	prefs.set_value("debug","new_notes_demo_version",NEW_NOTES_DEMO_VERSION)
-	prefs.set_value("debug","new_notes_demo_slot",slot)
+	prefs.set_value("debug",key+"_version",version)
+	prefs.set_value("debug",key+"_slot",slot)
 	prefs.save("user://preferences.cfg")
 
 func audio_time() -> float:

@@ -61,6 +61,45 @@ static func all_in_one() -> Dictionary:
 	notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
 	return {"name":"New notes demo","notes":notes,"captions":captions,"end":start_beat*BEAT}
 
+# A whole Eclipse chart about tilt notes, on the 128 BPM grid, in six sections that build up.
+# Sides never swap less than two beats apart (a tilt takes a moment), and never both at once.
+static func tilt_chart() -> Dictionary:
+	var notes: Array = []
+	# 1. Warm-up: one tilt every four beats, left then right, nothing else to do.
+	for k in 8: notes.append(tilt((8+k*4)*BEAT, k%2 == 1))
+	# 2. A tap on the road between each tilt.
+	for k in 8:
+		var beat = 40+k*4
+		notes.append(tilt(beat*BEAT, k%2 == 0))
+		notes.append(tap((beat+2)*BEAT, [4,8,5,7,3,9,6,6][k]))
+	# 3. Twice as often: a tilt every two beats, a tap on the beat between.
+	for k in 16:
+		var beat = 72+k*2
+		notes.append(tilt(beat*BEAT, k%2 == 1))
+		notes.append(tap((beat+1)*BEAT, [5,7,4,8,6,6,3,9,5,7,4,8,6,6,2,10][k]))
+	# 4. Lean: stay tilted through two notes on a side, while a hold runs on the road.
+	for k in 8:
+		var beat = 104+k*4
+		var right = k%2 == 1
+		notes.append(hold(beat*BEAT, 3 if right else 9, 3.0))
+		notes.append(tilt((beat+1)*BEAT, right)); notes.append(tilt((beat+2)*BEAT, right))
+	# 5. Together: each tilt lands with a tap, and a tap in the middle follows.
+	for k in 16:
+		var beat = 136+k*2
+		var right = k%2 == 0
+		notes.append(tilt(beat*BEAT, right)); notes.append(tap(beat*BEAT, 4 if right else 8))
+		notes.append(tap((beat+1)*BEAT, 6))
+	# 6. Finale: tilts every two beats with a quick pair of taps between, then a last hold
+	# with a tilt each way.
+	for k in 12:
+		var beat = 168+k*2
+		notes.append(tilt(beat*BEAT, k%2 == 1))
+		notes.append(tap((beat+1)*BEAT, [4,8][k%2])); notes.append(tap((beat+1.5)*BEAT, [7,5][k%2]))
+	notes.append(hold(192*BEAT, 6, 4.0))
+	notes.append(tilt(193*BEAT, false)); notes.append(tilt(195*BEAT, true))
+	notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
+	return {"name":"Tilt notes","notes":notes}
+
 static func timing_twists() -> Dictionary:
 	var notes: Array = []; var captions: Array = []
 	var t = 3.0
