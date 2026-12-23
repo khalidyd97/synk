@@ -66,9 +66,9 @@ func run():
 	check(game.ssrg_sustain_owner(entry)==-999,"Reused finger index cannot acquire the old chain")
 	game.pointers.clear();game.field.world.ssrg_theme.clear_hits()
 	game.field.world.ssrg_theme.spawn(4,"slide",entry,-999)
-	var hit_count=game.field.world.ssrg_theme.hits.size()
 	game.pass_checkpoint(entry,1.0,0,"PERFECT")
-	check(game.field.world.ssrg_theme.hits.size()==hit_count,"Checkpoints reuse the finger-following effect rather than flashing on the trail")
+	var fx=game.field.world.ssrg_theme
+	check(fx.hits.any(func(h):return int(h.channel)==1 and h.age==0.0),"A scored connector restarts its own lane's flash (SKD RenderCoolbomb, isFirst)")
 	game.song_time=1.0;game.audio.play(1.0)
 	game.toggle_pause(false)
 	check(game.mode=="paused" and is_equal_approx(game.ssrg_resume_position,1.0-game.effective_timing_ms()/1000.0),"Pause captures calibrated audio resume position")

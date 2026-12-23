@@ -86,13 +86,6 @@ func skd_hit_look() -> bool:
 	return ssrg_exact() or (world.game.ssrg_imported_run() and world.game.uses_ssrg_gameplay() and not world.game.synk_art())
 func synk_hit_look() -> bool:
 	return world.game.synk_art() and not SYNK_SSRG_HITS
-# SYNK mode's play: hits answer at once. Every flash opens on its brightest moment instead of building
-# up to it, and a held note's light rides on the note itself (ride_held_notes) instead of waiting for
-# the finger to change lanes. SSRG's look keeps SKD's own timing.
-func synk_quick_hits() -> bool:
-	return skd_channel_hits() and world.game.synk_art()
-# Where a quick flash opens: the peak of road_hit.gdshader's bloom_heat, and the art sets' brightest frame.
-const QUICK_OPEN = 2.02/HIT_FPS
 var active = false
 var countdown_sweep_number = -1
 var countdown_sweep_step = -1
@@ -168,7 +161,6 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 	if not recycled: h = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
 	h.channel = channel; h.open_age = 0.0
 	style_hit(h)
-	last_spawned = h; h.riding = false
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
 	# SYNK mode: its own saved flash frames (tools/make_synk_mode_art.py), drawn like SSRG's.
@@ -208,8 +200,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("tint",color)
 		h.material.set_shader_parameter("lumen",h.style=="lumen")
 		h.material.set_shader_parameter("seed",randf()*100.0)
-		if synk_quick_hits(): h.age = QUICK_OPEN; h.open_age = h.age
-		update_road_hit(h,h.age)
+		update_road_hit(h,0.0)
 		h.node.visible = true
 		if not recycled: hits.append(h)
 		return
@@ -278,9 +269,6 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("swirl_seed", randf()*TAU)
 		h.material.set_shader_parameter("swirl_t", 0.0)
 		h.material.set_shader_parameter("cover_tint", Color.from_string(world.game.hit_color, SWIRL_TINT) if world.game.hit_color != "" else SWIRL_TINT)
-	if synk_quick_hits() and not frames.is_empty():
-		h.age = maxf(float(h.age),QUICK_OPEN); h.open_age = h.age
-		h.material.set_shader_parameter("atlas", frames[mini(frames.size()-1,int(h.age*HIT_FPS))])
 	h.node.visible = true; hits.append(h)
 	# SYNK mode: a flick lights the same hit as every other note, without SSRG's splash.
 	if kind == "flick" and not synk_hit_look() and not replica:
@@ -743,6 +731,14 @@ func road_hit_mesh() -> ArrayMesh:
 	road_mesh = surface.commit()
 	return road_mesh
 
+# SYNK's road flash keeps SKD's timing: at each of the 11 frames of SKD's flash (33 a second), the moment of
+# road_hit.gdshader's own bloom that is as bright, against its peak, as SKD's frame is against its own. So
+# it peaks on frame 2 (60 ms) as SKD's does, not at 95 ms, just before a held lane restarts it.
+const SKD_FLASH_PHASES = [0.040, 0.129, 0.291, 0.466, 0.520, 0.541, 0.554, 0.576, 0.610, 0.768, 0.897, 1.000]
+func skd_flash_phase(age: float) -> float:
+	var frame = clampf(age*HIT_FPS, 0.0, float(SKD_FLASH_PHASES.size()-1))
+	var from = mini(int(frame), SKD_FLASH_PHASES.size()-2)
+	return lerpf(SKD_FLASH_PHASES[from], SKD_FLASH_PHASES[from+1], frame-from)
 func update_road_hit(h: Dictionary, shown: float) -> void:
 	var game = world.game
 	if h.x != h.lane.x:
@@ -750,6 +746,7 @@ func update_road_hit(h: Dictionary, shown: float) -> void:
 		h.material.set_shader_parameter("lane",h.lane)
 	var air = fmod(h.spark_age,HIT_LIFE) if h.looping else minf(h.spark_age/HIT_LIFE,1.0)
 	var phase = h.age/(2.0*HOLD_RETRIGGER) if h.pulse else shown/HIT_LIFE
+	if not h.pulse and skd_channel_hits(): phase = skd_flash_phase(shown)
 	h.material.set_shader_parameter("clocks",Vector3(phase,air,float(h.pulse)))
 	h.material.set_shader_parameter("particles",game.features.effect("Particles"))
 	h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
@@ -776,19 +773,28 @@ func lumen_tint(kind: String) -> Color:
 	return world.element_color("hits", LUMEN_COLORS.get(kind, LUMEN_COLORS.tap))
 
 func release(h: Dictionary) -> void:
-	h.riding = false; h.sustain_entry = {}
 	h.node.visible = false; hit_pool.append(h)
 
 func resume_sustain(entry:Dictionary) -> void:
 	# SKD: a touch back on its long note just drives that note's lane again.
 	if skd_channel_hits():
 		drive(entry, str(entry.note.kind), int(entry.get("pointer",-999)))
-		if synk_quick_hits(): ride_held_notes()
-		else: drive_held_channels(false)
+		drive_held_channels(false)
 		return
 	for hit in hits:
 		if hit.sustain_entry.get("key","")==entry.get("key",""):return
 	spawn(SynkChart.lane_at(entry.note,world.game.song_time),str(entry.note.kind),entry,int(entry.pointer))
+
+# A connector or the end of a hold or slide was scored. SKD calls RenderCoolbomb(note, isFirst) for every
+# linked note as it is first judged (UpdateViewNotes 0x143FBF4 -> 0xF56C10): that note's own lane flash
+# starts over from its first frame at once, however far along it was. (Its hold ticks call it too, but a
+# long note's repeat, isFirst false, returns without drawing.)
+func node_hit(entry: Dictionary, lane: float) -> void:
+	if not skd_channel_hits(): resume_sustain(entry); return
+	spawn(lane, str(entry.note.kind), {}, int(entry.get("pointer",-999)))
+	for h in hits:
+		if int(h.get("channel",-1)) == flash_lane_index(world.note_x(lane)): stop_cover(h)   # no note head sits there: no swirl
+	drive(entry, str(entry.note.kind), int(entry.get("pointer",-999)))
 
 # --- SKD's held-note flashes (IngameView.UpdateViewNotes -> RenderLongCoolbomb -> RenderLongCoolbombTouch) ---
 # SKD keeps one flash per lane and ties none of them to a note. Every frame it collects the touches
@@ -806,11 +812,14 @@ func drive(entry: Dictionary, kind: String, pointer_id: int) -> void:
 # on the chart's keys; -1 for a touch outside the track area.
 func held_channel(entry: Dictionary) -> int:
 	var game = world.game
-	# No touch to read (forced runs, tests): the lane under the finger, else under the displayed note.
+	# Autoplay and previews have no touch to read: the lane under the displayed note.
 	var held_x = world.note_x(SynkChart.lane_at(entry.note, world.render_time()))
-	if game.ssrg_playable_run: held_x = sustain_finger_x(entry, game.pointers, held_x)
 	var aimed = skd_touch_channel(entry, game.pointers)
 	if aimed == -1: return -1
+	# No finger on the note: SKD's UpdateLongTouch (0x14437C4) returns -1, so nothing drives a lane.
+	if aimed == -2 and not (game.auto_play or game.highway_preview):
+		if not holds_note(entry, game.pointers): return -1
+		held_x = sustain_finger_x(entry, game.pointers, held_x)
 	if aimed >= 0: held_x = world.note_x(float(aimed)*float(SynkChart.MAX_LANE)/12.0)
 	return flash_lane_index(held_x)
 
@@ -824,77 +833,6 @@ func drive_held_channels(playing: bool) -> void:
 		if not sustain_effect_active(d.entry, world.render_time(), game.ssrg_playable_run): driven.remove_at(i); continue
 		var channel = held_channel(d.entry)
 		if channel >= 0: poke_channel(channel, d, playing)
-
-# SYNK mode's held notes. The light sits on the note where it is drawn crossing the judgment line, every
-# frame, so it never trails the finger or waits for the next lane. Each connector and the end burst the
-# moment they reach the line, and a lane it only passes gets a ripple. Both go by the drawn note, not by
-# its judgment, which may come a little earlier or later.
-var last_spawned: Dictionary = {}
-func ride_held_notes() -> void:
-	var game = world.game
-	if game.mode not in ["play", "paused"] and not game.highway_preview: driven.clear(); return
-	var now: float = world.render_time()
-	for i in range(driven.size()-1, -1, -1):
-		var d: Dictionary = driven[i]
-		var note: Dictionary = d.entry.note
-		var active = sustain_effect_active(d.entry, now, game.ssrg_playable_run)
-		# A touch outside the track lights nothing, as in SSRG.
-		var touching = skd_touch_channel(d.entry, game.pointers) != -1
-		if not d.entry.has("missed_at"): burst_reached_nodes(d, now, touching)
-		var h: Dictionary = d.get("rider", {})
-		var riding = not h.is_empty() and h.get("riding", false) and is_same(h.sustain_entry, d.entry)
-		if not active or not touching:
-			if riding: stop_riding(h)
-			d.rider = {}
-			if not active: driven.remove_at(i)
-			continue
-		var x: float = world.note_x(SynkChart.lane_at(note, now))
-		if not riding:
-			# The head's own flash becomes the light that rides; a hold picked up again gets a new one.
-			h = {}
-			for other in hits:
-				if is_same(other.sustain_entry, d.entry): h = other
-			if h.is_empty():
-				spawn(world.world_lane(x), str(d.kind), {}, int(d.pointer))
-				h = last_spawned; stop_cover(h)
-			h.riding = true; h.sustain_entry = d.entry; d.rider = h
-		h.channel = -1   # no lane's flash: a tap on the lane it passes leaves it alone
-		h.pointer_id = int(d.pointer); h.x = x
-		h.node.position = flash_point(x)
-
-# Let go or finished: the light plays out from where it is.
-func stop_riding(h: Dictionary) -> void:
-	h.riding = false; h.age = ride_age(float(h.age)); h.sustain_entry = {}
-
-# A held light stays lit: it shimmers between the flash's peak and SSRG's rewind point.
-func ride_age(age: float) -> float:
-	var span = HOLD_RETRIGGER-QUICK_OPEN
-	return QUICK_OPEN+pingpong(maxf(0.0, age-QUICK_OPEN), span)
-
-# The lanes, connectors and end a note has reached since the last frame, each lit on its own spot.
-# Full bursts closer together than this would add up to a white blur under the riding light.
-const BURST_GAP = .14
-func burst_reached_nodes(d: Dictionary, now: float, touching: bool) -> void:
-	var note: Dictionary = d.entry.note
-	var start = float(note.time); var length = float(note.duration)
-	var before: float = d.get("ridden_to", now)
-	d.ridden_to = now
-	if now <= before or not touching: return
-	var lit = {}   # lane index -> whether it bursts (a connector or the end) or only ripples
-	var offsets: Array = note.get("checkpoints", []).duplicate(); offsets.append(length)
-	for value in offsets:
-		var at = start+float(value)
-		if before < at and at <= now and (float(value) >= length or at-float(d.get("burst_at", start)) >= BURST_GAP):
-			d.burst_at = at; lit[flash_lane_index(world.note_x(SynkChart.lane_at(note, at)))] = true
-	# Only the road flash has a ripple of its own; imported songs' flash art is far wider than a lane.
-	if note.kind == "slide" and road_hits():
-		var from = SynkChart.lane_at(note, before); var to = SynkChart.lane_at(note, now)
-		for index in world.game.gameplay_lane_count():
-			var lane = flash_lane_value(index)
-			if not lit.has(index) and ((from < lane and lane <= to) or (to <= lane and lane < from)): lit[index] = false
-	for index in lit:
-		spawn(flash_lane_value(index), str(d.kind), {}, int(d.pointer), -1, not lit[index])
-		stop_cover(last_spawned)   # no note head sits there: no swirl
 
 # RenderLongCoolbombTouch(channel): start the lane's flash if it has none; rewind it once past .3 of
 # its run. A SYNK-mode replica flash restarts on the bright frame it opened on (open_age).
@@ -985,6 +923,11 @@ static func skd_touch_channel(entry:Dictionary,contacts:Dictionary) -> int:
 		if contacts.has(id) and int(contacts[id].get("ssrg_identity",0))==int(entry.get(keys[1],-1)) and contacts[id].has("ssrg_channel"):
 			return int(contacts[id].ssrg_channel)
 	return -2
+
+# Whether the finger that last held this note is still on the screen.
+static func holds_note(entry: Dictionary, contacts: Dictionary) -> bool:
+	var touch: Dictionary = contacts.get(int(entry.get("sustain_last_pointer",entry.get("pointer",-999))), {})
+	return not touch.is_empty() and not touch.get("ssrg_ended",false) and int(touch.get("ssrg_identity",0)) == int(entry.get("sustain_last_identity",-1))
 
 static func sustain_finger_x(entry:Dictionary,contacts:Dictionary,fallback:float) -> float:
 	var owner=int(entry.get("sustain_last_pointer",entry.get("pointer",-999)))
@@ -1104,15 +1047,11 @@ func advance_hits(delta: float, playing: bool) -> void:
 	advance_flick_flares(delta, playing)
 	var game = world.game
 	var exact = skd_channel_hits()
-	var quick = synk_quick_hits()
-	if quick: ride_held_notes()
 	for i in range(hits.size() - 1, -1, -1):
 		var h: Dictionary = hits[i]
 		# SKD's flashes belong to no note: held touches drive them after this loop (drive_held_channels),
 		# so here every flash just plays on and hides at the end of its run.
-		# (SYNK mode's riding light lasts as long as its note is held.)
-		var riding: bool = quick and h.get("riding", false)
-		var held = riding if exact else sustain_effect_active(h.sustain_entry,world.render_time(),game.ssrg_playable_run)
+		var held = false if exact else sustain_effect_active(h.sustain_entry,world.render_time(),game.ssrg_playable_run)
 		# A slide too quick for the flash to keep up: once it ends, the flash finishes its way to
 		# the last connector for a moment instead of stopping short.
 		var finishing = false
@@ -1175,8 +1114,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 				h.placed = true
 				h.node.position = flash_point(h.x)
 		var shown_age = h.age
-		if riding: shown_age = ride_age(h.age)
-		elif h.get("looping",false): shown_age = loop_age(h.age)
+		if h.get("looping",false): shown_age = loop_age(h.age)
 		elif pulse: shown_age = h.age if h.age <= HOLD_RETRIGGER else maxf(0.0, HOLD_RETRIGGER*2.0-h.age)
 		var frame_index = int(shown_age*HIT_FPS)
 		if h.road:
@@ -1212,4 +1150,4 @@ func advance_hits(delta: float, playing: bool) -> void:
 			for key in ["tint","recolor","opacity"]: h.spark_material.set_shader_parameter(key,h.material.get_shader_parameter(key))
 		elif not frames.is_empty(): h.material.set_shader_parameter("atlas",frames[mini(frames.size()-1,frame_index)])
 		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
-	if exact and not quick: drive_held_channels(playing)
+	if exact: drive_held_channels(playing)

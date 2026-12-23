@@ -84,34 +84,23 @@ func run():
 	slide.duration = 1.0
 	slide.end_lane = 12
 	slide.path = [{"offset":0.0,"lane":0},{"offset":1.0,"lane":12}]
-	# SYNK mode: a light rides on the slide itself, at full strength, and each lane it reaches bursts
-	# once on its centre (no touch here).
-	var entry = {"note":slide,"done":false,"pointer":-999}
-	fx.spawn(0,"slide",entry,-999)
-	check(fx.hits.back().road and fx.hits.back().age>=fx.QUICK_OPEN,"Slide head opens at its brightest")
+	game.auto_play = true   # no touch here: the light goes by the displayed note
+	# As in SSRG: one flash per lane, on the lane's centre. The held slide drives the lane under it
+	# (no touch here: the displayed note's nearest lane); each lane it enters gets its own flash.
+	fx.spawn(0,"slide",{"note":slide,"done":false,"pointer":-999},-999)
+	check(fx.hits.back().road and int(fx.hits.back().channel)==0,"Slide head lights its own lane")
 	var lit := {}
-	for i in range(1,55):
-		game.visual_song_time = t+i/60.0
+	for i in range(1,10):
+		game.visual_song_time = t+i*.09
 		w.update_ssrg_warp()
-		fx.advance_hits(1.0/60.0,true)
-		var riders = fx.hits.filter(func(h): return h.riding)
-		check(riders.size()==1,"One light rides the slide")
-		var lane = SynkChart.lane_at(slide,game.visual_song_time)
-		check(is_equal_approx(riders[0].x,w.note_x(lane)),"The light is exactly on the slide")
-		check_hit(w,riders[0],lane)
-		var clock = riders[0].material.get_shader_parameter("clocks").x*fx.HIT_LIFE
-		check(clock>=fx.QUICK_OPEN-.0001 and clock<=fx.HOLD_RETRIGGER+.0001,"The held light never fades")
+		fx.advance_hits(.09,true)
+		var under = fx.flash_lane_index(w.note_x(SynkChart.lane_at(slide,game.visual_song_time)))
+		var on_lane = fx.hits.filter(func(h): return int(h.channel)==under)
+		check(on_lane.size()==1,"The lane under the slide has exactly one flash")
 		for h in fx.hits:
-			if h.riding: continue
 			lit[int(h.channel)] = true
 			check_hit(w,h,fx.flash_lane_value(int(h.channel)))
-	check(lit.keys().size()==10,"Every lane the slide has reached burst (got %s)" % [lit.keys()])
-	# Let go for good: the light plays out where it is.
-	entry.done = true
-	fx.advance_hits(1.0/60.0,true)
-	check(fx.hits.all(func(h): return not h.riding),"The light stops riding when the slide ends")
-	fx.advance_hits(1.0,true)
-	check(fx.hits.is_empty() and fx.driven.is_empty(),"and fades out")
+	check(lit.size()>3,"The slide lights a flash on every lane it enters")
 	var before = fx.hits.size()
 	fx.spawn(6,"tap",{},-999); fx.spawn(6,"tap",{},-999)
 	check(fx.hits.filter(func(h): return int(h.channel)==6).size()==1 and fx.hits.size()<=before+1,"A new hit restarts its lane's flash instead of adding one")

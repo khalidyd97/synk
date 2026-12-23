@@ -2324,7 +2324,7 @@ func pass_checkpoint(entry: Dictionary, lane: float, error: float = 0.0, source_
 	if ssrg_playable_run:entry.sustain_grade=grade
 	var weight=1.0 if grade=="PERFECT" else (.8 if grade=="GREAT" else .5)
 	performance_samples.append({"time":song_time,"weight":weight,"amount":1})
-	if ssrg_playable_run:field.world.ssrg_theme.resume_sustain(entry)
+	if ssrg_playable_run:field.world.ssrg_theme.node_hit(entry,lane)
 	else:field.world.spawn_hit(lane,str(entry.note.kind))
 	judged+=1; earned+=weight; judgment_counts[grade]+=1
 	combo+=1; combo_pulse=1.0; max_combo=maxi(combo,max_combo)
@@ -4026,11 +4026,13 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 		timing_label.add_theme_color_override("font_color",Color("65dcff") if ms<0 else Color("ff82d2"))
 	var end_at=float(entry.note.time)+float(entry.note.duration)
 	if ssrg_playable_run and error>=0 and complete and entry.note.kind in ["hold","slide"]:
-		entry.ssrg_effect_until=end_at
+		# SKD keeps lighting a finger still held on the scored end until that note has slid just past the line
+		# (Note.End at Pos01 1.025).
+		entry.ssrg_effect_until=end_at+.025*note_travel_seconds()
 	# An early lift completes a slide before its end reaches the line; flashing then would land
 	# on the head's flash, so the end flashes on its own puck when it gets there.
 	if effects and ssrg_playable_run and error>=0 and complete and entry.note.kind in ["hold","slide"] and not entry.note.has("ssrg_special"):
-		field.world.ssrg_theme.resume_sustain(entry)
+		field.world.ssrg_theme.node_hit(entry,SynkChart.lane_at(entry.note,end_at))
 	elif effects and error>=0 and complete and entry.note.kind=="slide" and song_time<end_at: pending_end_hits.append({"at":end_at,"note":entry.note})
 	elif effects and error>=0 and SynkVariants.untouched(entry.note): pass   # a tilt note bursts beside the road (tilt_note_overlay.gd)
 	elif effects and error>=0: field.world.spawn_hit(SynkChart.lane_at(entry.note,song_time),("special" if ssrg_playable_run and entry.note.has("ssrg_special") else str(entry.note.kind)),int(entry.note.direction),entry if entry.note.kind in ["hold","slide"] and not complete else {},int(entry.get("pointer",-999)))

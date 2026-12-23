@@ -11,6 +11,7 @@ func run() -> void:
 	await process_frame;await process_frame
 	freeze(game)
 	game.ssrg_playable_run=true;game.set_mode("play");game.countdown=0
+	game.auto_play=true   # no finger here: SKD lights a held lane only for a touch, autoplay goes by the note
 	var world=game.field.world;var effect=world.ssrg_theme
 	var slide=SynkChart.note(0,0,"slide");slide.duration=2.0;slide.end_lane=9
 	slide.ssrg_path=true;slide.path=[{"offset":0.0,"lane":0.0},{"offset":2.0,"lane":9.0}]

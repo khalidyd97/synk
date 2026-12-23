@@ -36,8 +36,13 @@ func run() -> void:
 	var shots: Array = []
 	for i in range(1, 58):
 		game.visual_song_time = t + i/60.0; game.song_time = game.visual_song_time
+		# A finger on the slide; connectors and the end are scored as they reach the line.
+		var lane = SynkChart.lane_at(slide, game.visual_song_time)
+		game.pointers = {7: {"world": Vector3(world.note_x(lane), .035, 0), "ssrg_identity": 41, "ssrg_channel": roundi(lane)}}
+		entry.ssrg_long_touch = 7; entry.ssrg_long_identity = 41
+		if i == 31: fx.node_hit(entry, 11.0)
 		world._process(1.0/60.0); fx.advance_hits(1.0/60.0, true)
-		if i in [1, 9, 17, 25, 33, 50]:
+		if i in [2, 9, 17, 25, 33, 50]:
 			await process_frame; await RenderingServer.frame_post_draw
 			var img: Image = game.field.viewport.get_texture().get_image(); img.convert(Image.FORMAT_RGB8); shots.append(img)
 	var w: int = shots[0].get_width(); var h: int = shots[0].get_height(); var top := int(h*.5)
