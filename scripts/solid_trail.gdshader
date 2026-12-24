@@ -69,6 +69,12 @@ vec2 straight_trim(vec2 a, vec2 b){
 // connector, with no cut, step or seam where two segments meet. CUSTOM0 holds the segment's two ends and
 // CUSTOM2 the ends before and after it (track x and z), equal to its own where there is none.
 uniform bool band=false;
+// Half the width and height of the gem a hold or slide ends on (an ellipse lying level), at the line.
+// The trail ends across the gem's middle, from the point where one edge of the trail touches the gem's
+// outline to the point where the other does, so the gem covers all of the end whatever the slant.
+// A trail wider than the gem seen from its own direction narrows to it on the way in.
+uniform vec2 end_gem=vec2(1.0);
+float gem_reach(vec2 gem, vec2 normal){ return max(length(gem*normal),0.00001); }
 varying flat vec4 band_ends;       // this segment's ends on screen
 varying flat vec4 band_around;     // the points before and after it on screen
 varying flat vec4 band_open;       // x: nothing before it, y: nothing after it, z: it starts below the
@@ -175,12 +181,16 @@ void vertex(){
         // `point`): a level cut on a slanted slide pokes a flat corner out past the end gem.
         // The recorder's markers are round, not long gems: its takes cut both ends level too, so
         // no square-cut corner sticks out past the marker on a slanted trail.
-        if(synk_beam && (!pill_beam || recorder_take) && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
+        // The gem designs' far end is cut to fit under its gem (end_gem).
+        if(synk_beam && (!pill_beam || (recorder_take && !trail_end)) && (trail_start || trail_end) && abs(cut_normal.x)>0.00001)
             point=center+vec2(UV2.y*width*sign(cut_normal.x),0.0);
         // ... but square to a strongly slanted trail, that end reaches above and below its gem
         // and its two corners show. Shorten the cut there so it stays within the gem's height;
         // the beam is back to its full width by the end of its first piece.
-        else if(pill_beam && (trail_start || trail_end)){
+        else if(pill_beam && trail_end){
+            vec2 gem=end_gem*ssrg_scale(section); float reach_gem=gem_reach(gem,cut_normal);
+            point=center+gem*gem*cut_normal/reach_gem*min(1.0,width/reach_gem)*UV2.y;
+        }else if(pill_beam && trail_start){
             float rise=abs(cut_normal.y)*width;
             if(rise>PILL_END_RISE*width) point=center+cut_normal*(width*PILL_END_RISE*width/rise)*UV2.y;
         }
@@ -200,7 +210,8 @@ void vertex(){
             // and notches at connectors on steep/sideways stretches. Blend toward the perpendicular
             // mitered ribbon (already in `point`) as the segment turns sideways, so steep and zigzag
             // slides flow smoothly through their connectors. levelness = |miter.x|: 1 straight down, 0 sideways.
-            float levelness=abs(miter.x);
+            // COLOR.g (make_ribbon): 1 at the round far end, where the ribbon must be square to the trail.
+            float levelness=abs(miter.x)*(1.0-COLOR.g);
             point=mix(point,level_point,levelness);
         }
         float reach=max(length(point-center),0.00001);
@@ -275,7 +286,13 @@ void fragment(){
             bool starts=band_open.x>0.5 && band_open.z<0.5; bool ends=band_open.y>0.5;
             float own=band_distance(p,a,b,starts || band_open.z>0.5?-1000.0:0.0,ends?1000.0:1.0);
             vec2 dir=distance(a,b)>0.00001?normalize(b-a):vec2(0.0,-1.0);
-            // At its note and its end note the band is cut level through their centres, so it meets them
+            // How far this pixel is before the cut under the end gem, along the trail (end_gem).
+            vec2 gem=end_gem*band_width(b.y)/ssrg_half_width; vec2 normal=vec2(-dir.y,dir.x);
+            vec2 across_gem=gem*gem*normal;
+            float cut_side=across_gem.x*dir.y-across_gem.y*dir.x;
+            float before_end=(across_gem.x*(b.y-p.y)-across_gem.y*(b.x-p.x))/(abs(cut_side)>0.0000001?cut_side:0.0000001);
+            if(ends && before_end<0.0) discard;
+            // At its note the band is cut level through the centre, so it meets it
             // edge to edge. A strongly slanted one would reach out past them on that line: there the cut
             // turns square to the band, a little inside the note, and a band taller than its low note
             // (end_rise) is narrowed for a short way.
@@ -285,13 +302,13 @@ void fragment(){
             float slim=mix(min(1.0,end_rise/max(abs(dir.x),0.0001)),1.0,steep);
             float room=1.0;
             if(starts) room=min(room,mix(slim,1.0,smoothstep(0.0,width*1.4,dot(p-a,dir))));
-            if(ends) room=min(room,mix(slim,1.0,smoothstep(0.0,width*1.4,dot(b-p,dir))));
+            if(ends) room=min(room,mix(min(1.0,gem_reach(gem,normal)/band_width(b.y)),1.0,smoothstep(0.0,max(min(width*1.4,distance(a,b)),0.0001),before_end)));
             across=own/(width*room);
             beam_aa=fwidth(own/width);
             // Each pixel belongs to the segment nearest to it, so two never overlap at a bend. Round the
             // outside of an elbow both are equally near (the bend itself): the later one takes it.
             float tie=width*0.002;
-            if((starts && dot(p-a,cut)<inset) || (ends && dot(b-p,cut)<inset)) discard;
+            if((starts && dot(p-a,cut)<inset)) discard;
             if(band_open.x<0.5 && band_open.z<0.5 && band_distance(p,band_around.xy,a,band_open.w>0.5?-1000.0:0.0,1.0)<own-tie) discard;
             if(!ends && band_distance(p,b,band_around.zw,0.0,1.0)<=own+tie) discard;
             if(across>=1.0) discard;

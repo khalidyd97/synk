@@ -1846,6 +1846,8 @@ func add_band(st: SurfaceTool, note: Dictionary, half_width: float) -> void:
 	for point in path:
 		var bend=Vector2(note_x(float(point.lane)),-float(point.offset)*travel_speed())
 		if bends.is_empty() or bends[-1].distance_to(bend)>.0001: bends.append(bend)
+	add_band_points(st,bends,half_width)
+func add_band_points(st: SurfaceTool, bends: Array, half_width: float) -> void:
 	for i in bends.size()-1:
 		var a: Vector2=bends[i]; var b: Vector2=bends[i+1]
 		var before: Vector2=bends[maxi(i-1,0)]; var after: Vector2=bends[mini(i+2,bends.size()-1)]
@@ -1955,6 +1957,8 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# inside their half-width) and right at a bend's collar, 1 once clear of them. Distances are
 	# measured on screen at the judgment line's scale.
 	var beam_thicken: Array=[]
+	# 1 at the far end, where the trail stays square to its path to fit under its end gem, 0 clear of it.
+	var beam_square: Array=[]
 	if synk_beam and game.synk_gem_notes():
 		var ends: Array=[centers[0],centers[centers.size()-1]]
 		var bends: Array=[]
@@ -1969,6 +1973,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			for n in ends: at_end=minf(at_end,screen.call(c,n))
 			for n in bends: at_bend=minf(at_bend,screen.call(c,n))
 			beam_thicken.append(minf(smoothstep(reach*.45,reach*.95,at_end),smoothstep(reach*.05,reach*.5,at_bend)))
+			beam_square.append(1.0-smoothstep(reach*.2,reach*1.6,screen.call(c,ends[1])))
 	# SYNK mode slides that change lanes in straight lines: every point carries the two bend points
 	# around it (CUSTOM3), so the trail shader draws each segment as one straight line on screen,
 	# bend marker to bend marker, instead of bowing with the highway's speed curve.
@@ -2022,7 +2027,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 				st.set_custom(0,Color(a.x,a.z,b.x,b.z) if source else Color(0,0,0,0))
 				st.set_custom(2,Color(previous.x,previous.z,following.x,following.z))
 				st.set_custom(3,bend_around[anchor] if straight else Color(0,0,0,0))
-				st.set_color(Color(beam_thicken[anchor] if anchor<beam_thicken.size() else 1.0,0,0,1))
+				st.set_color(Color(beam_thicken[anchor] if anchor<beam_thicken.size() else 1.0,beam_square[anchor] if anchor<beam_square.size() else 0.0,0,1))
 				st.add_vertex([a-sa*half_width,b-sb*half_width,b+sb*half_width,a+sa*half_width][index])
 		for side in [-1,1]:
 			var lift = Vector3(0,.01,0)
@@ -2036,7 +2041,9 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var trail_material: ShaderMaterial
 	if solid:
 		var pill_beam=synk_beam and game.synk_gem_notes()
-		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam,[band,game.synk_flat_notes()]], func():
+		# A little inside the gem's own edge, so its soft edge and lean never uncover the trail.
+		var end_gem: Vector2=start_gem_half(recording)*end_gem_scale(half_width,recording)*.92 if pill_beam else Vector2.ZERO
+		trail_material=shared("solid_trail|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [trail_color(palette),half_width,source_visual,enhanced_synk_long_visuals(),game.uses_ssrg_gameplay(),old_source,recorder_slide,synk_beam,thin_line,straight,skd_line,pill_beam,[band,game.synk_flat_notes(),end_gem]], func():
 			var m=ShaderMaterial.new(); m.shader=preload("res://scripts/solid_trail.gdshader")
 			if uses_projected_highway() and not recording: m.render_priority=-4
 			m.set_shader_parameter("source_art",source_visual)
@@ -2044,6 +2051,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			m.set_shader_parameter("thin_line",thin_line); m.set_shader_parameter("line_glow",synk_bar_glow(palette))
 			m.set_shader_parameter("pill_beam",pill_beam)
 			m.set_shader_parameter("band",band)
+			m.set_shader_parameter("end_gem",end_gem)
 			if game.synk_flat_notes(): m.set_shader_parameter("end_rise",.85)
 			m.set_shader_parameter("straight_segments",straight)
 			if synk_beam: m.set_shader_parameter("beam_profile",preload("res://assets/synk_mode/trail_profile.png")); m.set_shader_parameter("beam_tone",synk_tone("hold"))
@@ -2103,9 +2111,11 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	var end_lane=SynkChart.lane_at(note,note.time+duration)
 	var end_cap: MeshInstance3D
 	if synk_beam and game.synk_gem_notes():
-		# The slide/hold ends on a full gem, the same as its start note, instead of a thin collar
-		# (Ceramic and Prism: their own tail gem, notched underneath where the band comes in).
-		end_cap=make_cap(parent,end_lane,duration,palette,recording,1.0,game.synk_gem_end_art())
+		# The slide/hold ends on its start note's own gem, smaller, so it reads as the place to let go
+		# and not as another note: just wide enough to cover the trail's end (end_gem_scale).
+		# Ceramic and Prism wear their tail frames, notched on the side the band comes in.
+		end_cap=make_cap(parent,end_lane,duration,palette,recording,1.0,game.synk_notched_gem())
+		end_cap.scale=Vector3.ONE*end_gem_scale(half_width,recording)
 		end_cap.name="SustainEndCap"
 		# The end gem is not the head (which vanishes under the hit flash when the note is hit), so
 		# clear that mark: it stays shown the whole way down and covers the beam's end cleanly.
@@ -2132,6 +2142,22 @@ func solid_trail_offsets(note: Dictionary) -> Array:
 
 # How much larger than the tail cap SYNK mode draws a slide's bend marker and the trail's end:
 # a little wider than its thin beam.
+# A gem hold or slide ends on its start gem, sized from that gem and the trail: this much wider than the
+# trail, never under half the start gem nor over all of it. The trail's end is cut to fit under the gem
+# (solid_trail.gdshader end_gem), so none of it shows past the gem at any slant or trail width.
+const SYNK_END_GEM_COVER=1.1
+const SYNK_END_GEM_LEAST=.5
+# How much of its frame each design's gem fills, half width over frame width, and its height over width.
+const SYNK_GEM_FACES={"prism_circle":Vector2(.425,.615),"circle":Vector2(.395,.588),"pill":Vector2(.47,.326),"ceramic":Vector2(.494,.347),"prism":Vector2(.494,.347)}
+# Half the width and height of the start gem as drawn at the judgment line.
+func start_gem_half(recording: bool) -> Vector2:
+	var frame: float=212.0*SSRG_UNIT*ssrg_art_scale()
+	if recording and game.uses_skd_recorder_surface() and not game.uses_recorder_real_notes():
+		return Vector2(.5,.5*116.0/212.0)*frame*RECORDER_CALM_SCALE   # the recorder's flat disc fills its frame
+	var face: Vector2=SYNK_GEM_FACES.get(game.synk_note_design,Vector2(.4,.588))
+	return Vector2(face.x,face.x*face.y)*frame
+func end_gem_scale(half_width: float, recording: bool) -> float:
+	return clampf(half_width*SYNK_END_GEM_COVER/start_gem_half(recording).x,SYNK_END_GEM_LEAST,1.0)
 const SYNK_CONNECTOR_SCALE=1.6
 const SYNK_PILL_CONNECTOR_SCALE=1.12   # the collar frame is the tail's, so its band spans the pill beam exactly
 const SYNK_NOTCHED_CONNECTOR_SCALE=.87   # Ceramic and Prism's collars fill their 132 px frame: a little wider than their beam
@@ -2225,7 +2251,7 @@ func build_note_node(key: String, note: Dictionary, recording = false) -> void:
 	if recording and wild_mark != "": game.variants.add_badge(self,node,"star",float(note.lane),0.0,.5,SynkWildScenes.TINTS[wild_mark],Vector2(.62,.3))
 	var lines: Array = []
 	if recording: lines = make_alignment_lines(node,note,palette)
-	var signature = (hash(note) if recording or game.mode=="record" else 0)^hash([game.note_speed,game.ssrg_speed_setting() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
+	var signature = (hash(note) if recording or game.mode=="record" else 0)^hash([game.note_speed,game.ssrg_note_speed() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
 	if uses_projected_highway() and not recording:
 		for child in node.get_children():
 			if child is GeometryInstance3D:
@@ -2283,7 +2309,7 @@ func sync_note(key: String, note: Dictionary, visible_keys: Dictionary, recordin
 	visible_keys[key] = true
 	if look_signature_frame != Engine.get_process_frames():
 		look_signature_frame = Engine.get_process_frames()
-		look_signature = hash([game.note_speed,game.ssrg_speed_setting() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
+		look_signature = hash([game.note_speed,game.ssrg_note_speed() if game.ssrg_playable_run else 0,game.note_shape,game.gameplay_note_size(),game.trail_style,game.uses_ssrg_gameplay(),game.ssrg_skin(),game.uses_skd_recorder_surface(),game.uses_even_correct_view(),game.note_travel_seconds()])
 	var signature = (hash(note) if recording or game.mode=="record" else 0)^look_signature
 	if notes.has(key) and notes[key].signature != signature:
 		notes[key].node.queue_free(); notes.erase(key)
@@ -2447,8 +2473,8 @@ func animate_miss_shake(delta: float) -> void:
 			miss_shake_remaining=maxf(0,miss_shake_remaining-delta)
 		else:ssrg_shake_x=0
 		apply_camera(Vector3(-ssrg_shake_x,0,0))
-		# effects-7: imported SSRG songs shake only the gameplay layer, as SKD's MainPanel/objects.
-		if ssrg_theme: ssrg_theme.hold_backgrounds_still(-ssrg_shake_x if game.ssrg_imported_run() else 0.0)
+		# effects-7: a miss shakes only the gameplay layer, as SKD's MainPanel/objects.
+		if ssrg_theme: ssrg_theme.hold_backgrounds_still(-ssrg_shake_x if game.ssrg_playable_run else 0.0)
 		return
 	ssrg_shake_x=0
 	if game.mode!="play" or (game.stage_intro and game.stage_intro.running()): miss_shake_remaining=0

@@ -26,7 +26,12 @@ func run() -> void:
 	game.pointers[1].ssrg_ui=Vector2(60.0,-200.0)
 	check(game.ssrg_x_judged_grade(entry,"GREAT")=="GREAT" and game.ssrg_x_judged_grade(entry,"GOOD")=="GOOD","Only S.PERFECT is affected")
 	game.ssrg_forced_run=true
-	check(game.ssrg_x_judged_grade(entry,"PERFECT")=="GREAT","SYNK's own charts follow the same rule")
+	var synk_saved=game.prefs.get_value(game.SYNK_RULES,"x_judgement",false)
+	game.prefs.set_value(game.SYNK_RULES,"x_judgement",false)
+	check(game.ssrg_x_judged_grade(entry,"PERFECT")=="PERFECT","SYNK's own charts ignore SSRG's switch")
+	game.prefs.set_value(game.SYNK_RULES,"x_judgement",true)
+	check(game.ssrg_x_judged_grade(entry,"PERFECT")=="GREAT","SYNK's own charts follow the same rule with their own switch")
+	game.prefs.set_value(game.SYNK_RULES,"x_judgement",synk_saved)
 	game.ssrg_forced_run=false; game.auto_play=true
 	check(game.ssrg_x_judged_grade(entry,"PERFECT")=="PERFECT","AUTO play is not affected")
 	game.auto_play=false; game.pointers={}

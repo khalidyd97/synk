@@ -169,7 +169,7 @@ func run() -> void:
 	check(is_equal_approx(world.ssrg_shake_x,0.0) and is_equal_approx(background.position.x,0.0),"Imported: the shake ends after MissShakeAnimSec 0.3 s")
 	use_run(true)
 	world.shake_on_miss();world.animate_miss_shake(1.0/60.0)
-	check(not world.camera.unproject_position(background.to_global(marker)).is_equal_approx(rest_bg) and is_equal_approx(background.position.x,0.0),"Forced: the camera shake still moves the background, as before")
+	check(not world.camera.unproject_position(marker).is_equal_approx(rest_note) and world.camera.unproject_position(background.to_global(marker)).distance_to(rest_bg)<.01,"SYNK songs shake the same way: the highway only")
 	for i in 30:world.animate_miss_shake(1.0/60.0)
 	use_run(false)
 

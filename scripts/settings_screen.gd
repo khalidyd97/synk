@@ -437,8 +437,16 @@ func animate_page() -> void:
     preload("res://scripts/ui_motion.gd").cascade.call_deferred(root,.04,.04)
 func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
     note_speed_input=Stepper.new(1,10,.1,game.synk_speed_setting(),"",1)
-    add_control(row(items,"Note speed","1.0 to 10.0, like SSRG Playables. 3.0 is the standard speed; hold − or + to move quickly."),note_speed_input)
+    add_control(row(items,"Note speed","For SYNK's songs. 1.0 to 10.0; 3.0 is the standard speed. Hold − or + to move quickly."),note_speed_input)
     note_speed_input.value_changed.connect(game.change_synk_speed)
+    # SYNK's own copies of the SSRG rules' settings; SSRG songs have theirs in the SSRG song list.
+    var touch_sync=Stepper.new(-200,200,5,game.synk_touch_sync_ms," ms",0)
+    add_control(row(items,"Touch sync","For SYNK's songs. Positive makes up for touches that arrive late."),touch_sync)
+    touch_sync.value_changed.connect(game.change_synk_touch_sync)
+    var x_judge=Switch.new(); add_control(row(items,"X judge","For SYNK's songs. S.PERFECT also needs your touch near the lane centre."),x_judge,152)
+    x_judge.button_pressed=bool(game.prefs.get_value(game.SYNK_RULES,"x_judgement",false)); connect_switch(x_judge,game.change_synk_x_judgement)
+    var no_health=Switch.new(); add_control(row(items,"Disable health","For SYNK's songs. Health stays full and you never fail."),no_health,152)
+    no_health.button_pressed=game.synk_health_disabled; connect_switch(no_health,game.change_synk_health_disabled)
     var match_display=Switch.new(); add_control(row(items,"Match display refresh rate","Run at your screen's own rate (%d Hz) for the smoothest motion." % game.display_refresh_rate()),match_display,152)
     var fps=Stepper.new(30,120,30,float(game.frame_rate_setting() if game.frame_rate_setting()>0 else 60),"fps",0)
     add_control(row(items,"Frame rate limit","Used when matching the display is off."),fps)

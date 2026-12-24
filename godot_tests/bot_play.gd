@@ -58,7 +58,7 @@ func play(path: String) -> int:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var notes: Array = data.notes
 	game.stage_intro_enabled = false
-	game.ssrg_touch_sync_ms = 0.0
+	game.ssrg_touch_sync_ms = 0.0; game.synk_touch_sync_ms = 0.0
 	if imported:
 		game.ssrg_playable_run = true; game.ssrg_forced_run = false; game.ssrg_lane_count = 13
 	else:

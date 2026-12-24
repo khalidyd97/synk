@@ -98,9 +98,9 @@ func run() -> void:
 	check(not results.ssrg,"SSRG style keeps SYNK's results screen")
 	game.finishing=false; game.set_mode("menu")
 	check(not game.ssrg_playable_run and not game.ssrg_forced_run and game.highway_style=="ssrg" and not world.ssrg_theme.active,"Leaving play keeps the SSRG style and drops the stage")
-	# Practice keeps SYNK's own rules.
+	# Practice plays by the same rules as the real run.
 	game.start_game(notes,true,"",true)
-	check(not game.ssrg_playable_run,"Practice keeps SYNK rules")
+	check(game.ssrg_playable_run and game.ssrg_forced_run,"Practice uses SSRG rules")
 	game.set_mode("menu")
 	game.queue_free(); await process_frame
 	print("Shared SSRG gameplay failures: ",failures)

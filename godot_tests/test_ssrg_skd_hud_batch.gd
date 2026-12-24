@@ -185,8 +185,8 @@ func run() -> void:
 	check(is_equal_approx(game.displayed_score,500.0),"Imported: it is linear over TopScoreAnimDelayTime .2 s")
 	game.advance_displayed_score(.1)
 	check(is_equal_approx(game.displayed_score,1000.0),"Imported: it ends exactly on the target")
-	use_run(true);game.displayed_score=0.0;game.advance_displayed_score(.05)
-	check(is_equal_approx(game.displayed_score,550.0),"Forced: SYNK's exponential ease stays")
+	use_run(true);game.displayed_score=0.0;game.top_score_target=0;game.advance_displayed_score(0.0);game.advance_displayed_score(.1)
+	check(is_equal_approx(game.displayed_score,500.0),"SYNK songs count up the same way")
 
 	# hud-17: no BEST, SKD mission/collect widgets for imported runs.
 	use_run(false);presentation.reset(100,{},1);presentation._process(0.0)

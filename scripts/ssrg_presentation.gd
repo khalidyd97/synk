@@ -95,7 +95,7 @@ func judge_state(grade:String,note:Dictionary) -> void:
 		# when CurrentFeverState >= 2 (Fever) at 0x143c5c4 'cmp w8,#2; b.lt 0x143c810'; below that the pending bonus
 		# stays pending until OnEnd (0x1444f1c). SYNK's own charts follow the same rule.
 		if state>=2:game.score=score_rules.settle()
-		if game.ssrg_health_disabled:
+		if game.run_health_disabled():
 			life=100.0
 			select_state(1)
 		else:

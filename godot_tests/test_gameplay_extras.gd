@@ -32,7 +32,8 @@ func run() -> void:
 	x.settings.sudden=false
 	# Chords, judging hooks, miss flash, milestone, touch assist
 	var chart=[SynkChart.note(10,2),SynkChart.note(10,6),SynkChart.note(11,4),SynkChart.note(12,1)]
-	# SYNK's own leniency (touch assist, lenient ends) now applies to practice; play uses SSRG rules.
+	# SYNK's own leniency (touch assist, lenient ends): play and practice use SSRG rules, so turn them off.
+	g.ssrg_rules_everywhere=false
 	g.start_game(chart,false,"",true); g.countdown=0; g.song_time=10
 	check(w.chords.is_empty(),"Gameplay draws no chord lines (recorder only)")
 	tap_at(g,1,2); tap_at(g,2,6)
@@ -52,6 +53,7 @@ func run() -> void:
 	g.start_game([hold],false,"",true); g.countdown=0; g.song_time=20.0
 	g.pointer_event(41,hp,true,false,false); g.song_time=20.8; g.pointer_event(41,hp,false,true,false)
 	check(g.judgment_counts.MISS==1,"Letting go far too early is still a miss")
+	g.ssrg_rules_everywhere=true
 	# Shared note materials and copy-on-write
 	var many=[]
 	for i in 30: many.append(SynkChart.note(40.0+i*.3,i%10))

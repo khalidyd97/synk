@@ -36,7 +36,7 @@ func run():
 	game.highway_style = "synk"
 	game.ssrg_playable_run = true; game.ssrg_lane_count = 13
 	game.ssrg_forced_run = not "--imported" in args
-	game.ssrg_touch_sync_ms = 0.0
+	game.ssrg_touch_sync_ms = 0.0; game.synk_touch_sync_ms = 0.0
 	game.features.set_effect("Hit flashes", 1.0); game.features.set_effect("Particles", 1.0)
 	var lanes = [6, 3, 9, 6, 2, 10]
 	var notes: Array = []

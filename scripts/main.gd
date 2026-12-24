@@ -136,6 +136,8 @@ var start_position = 0.0
 var timing_ms = 0.0
 var ssrg_touch_sync_ms = 0.0
 var ssrg_health_disabled = false
+var synk_touch_sync_ms = 0.0
+var synk_health_disabled = false
 var bluetooth_mode = false
 var bluetooth_latency_ms = 180.0
 var note_speed = 1.0
@@ -156,8 +158,8 @@ var ssrg_presentation:Node
 var ssrg_screens:Control
 var ssrg_playable_run = false
 var ssrg_lane_count = 13
-# A SYNK song played with SSRG rules. Every SYNK play run uses them, on every highway style;
-# the editor and practice keep SYNK's own rules.
+# A SYNK song played with SSRG rules. Every SYNK play run uses them, practice and the editor's
+# Test from here included, on every highway style.
 var ssrg_forced_run = false
 var ssrg_rules_everywhere = true  # tests of SYNK's own rules turn this off
 func forces_ssrg_mode() -> bool:
@@ -354,10 +356,25 @@ func set_highway_preview(on: bool, user: Object = null) -> void:
 	if uses_ssrg_gameplay()!=was_ssrg_look and field and field.world: field.world.refresh_highway_look()
 func gameplay_lane_count() -> int:
 	return ssrg_lane_count if ssrg_playable_run else SynkChart.LANES
-# SSRG Playables keeps its own note speed (set on that screen), separate from SYNK's.
+# SYNK's songs play on SSRG's rules but keep their own copy of every setting of those rules, in
+# Settings > Gameplay; the SSRG song list has SSRG's. Changing one never changes the other.
+# The first start copies SSRG's values, so SYNK songs go on playing exactly as they did.
+const SYNK_RULES = "synk_rules"
+func copy_rule_settings() -> void:
+	var copied=false
+	for pair in [["speed_value",ssrg_speed_setting()],["x_judgement",bool(prefs.get_value("ssrg","x_judgement",false))],["touch_sync_ms",ssrg_touch_sync_ms],["disable_health",ssrg_health_disabled]]:
+		if prefs.has_section_key(SYNK_RULES,pair[0]): continue
+		prefs.set_value(SYNK_RULES,pair[0],pair[1]); copied=true
+	if copied: prefs.save("user://preferences.cfg")
+	synk_touch_sync_ms=clampf(float(prefs.get_value(SYNK_RULES,"touch_sync_ms")),-200,200)
+	synk_health_disabled=bool(prefs.get_value(SYNK_RULES,"disable_health"))
+	note_speed=synk_speed_setting()/3.0
+# The settings of the song being played.
+func run_touch_sync_ms() -> float: return ssrg_touch_sync_ms if ssrg_imported_run() else synk_touch_sync_ms
+func run_health_disabled() -> bool: return ssrg_health_disabled if ssrg_imported_run() else synk_health_disabled
 func ssrg_speed_setting() -> float:
 	return clampf(float(prefs.get_value("ssrg","speed_value",float(prefs.get_value("ssrg","speed",1.0))*3.0)),1.0,10.0)
-func ssrg_note_speed() -> float: return ssrg_speed_setting()/3.0
+func ssrg_note_speed() -> float: return (synk_speed_setting() if ssrg_forced_run else ssrg_speed_setting())/3.0
 const SSRG_LEAD_SECONDS = {4: 5.0, 7: 4.25, 13: 3.5}
 # An imported SSRG song (not a SYNK chart played on SSRG rules): only these runs wear SKD's own
 # art, HUD, sounds, popups and silent start. Their gameplay rules are shared with SYNK charts.
@@ -390,7 +407,7 @@ func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
 const START_RAVE = 5
 const SKD_SPERFECT_X_DISTANCE = 31.8
 func ssrg_x_judgement_on() -> bool:
-	return ssrg_playable_run and not auto_play and bool(prefs.get_value("ssrg","x_judgement",false))
+	return ssrg_playable_run and not auto_play and bool(prefs.get_value("ssrg" if ssrg_imported_run() else SYNK_RULES,"x_judgement",false))
 
 func ssrg_x_judged_grade(entry: Dictionary, grade: String) -> String:
 	if grade != "PERFECT" or not ssrg_x_judgement_on() or not pointers.has(entry.get("pointer",-999)): return grade
@@ -471,6 +488,8 @@ func synk_gem_notes() -> bool: return synk_note_design in SYNK_GEM_NOTE_DESIGNS
 # band comes in) at full note size, where Pill and Circle repeat the head gem.
 const SYNK_TAILED_GEM_DESIGNS = ["ceramic","prism","prism_circle"]
 func synk_gem_end_art() -> bool: return synk_note_design in SYNK_TAILED_GEM_DESIGNS
+# Those whose gem is notched for the band: only they need tail frames, the others end on the start gem itself.
+func synk_notched_gem() -> bool: return synk_note_design in ["ceramic","prism"]
 # The gem designs that have their own collar and guide art in assets/synk_mode/<design>/ (Circle uses Pill's).
 func synk_gem_art_folder() -> String: return synk_note_design if synk_note_design in ["pill","ceramic","prism","prism_circle"] else "pill"
 func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
@@ -720,8 +739,7 @@ func _ready() -> void:
 	recorder_note_speed=clampf(snappedf(float(prefs.get_value("editor","note_speed",1.0)),.1),.1,5.0)
 	record_speed=float(prefs.get_value("editor","record_speed",1.0))
 	if record_speed not in RECORD_SPEEDS: record_speed=1.0
-	var legacy_speed = clampf(float(prefs.get_value("gameplay","note_speed",1.0)), .5, 3.0)
-	note_speed = clampf(snappedf(float(prefs.get_value("gameplay","speed_value",legacy_speed*3.0)),.1),1.0,10.0)/3.0
+	copy_rule_settings()
 	# The hit style and highway darkness settings were removed (play always uses the SKD flash,
 	# and darkness showed no change): saved values are not kept.
 	hit_style="ssrg"
@@ -1445,8 +1463,9 @@ func recorder_plate(bounds: Rect2) -> Panel:
 func set_mode(value: String,animate_transition:bool=true) -> void:
 	var was_ssrg_look=uses_ssrg_gameplay()
 	if ssrg_playable_run and value not in ["play","paused"]:
-		# Leaving an imported SSRG song: the player's frame rate and Android Back quitting return.
-		if ssrg_imported_run(): apply_frame_rate(); get_tree().set_quit_on_go_back(true)
+		# Leaving a song: Android Back quitting returns, and after an imported one the player's frame rate.
+		if ssrg_imported_run(): apply_frame_rate()
+		get_tree().set_quit_on_go_back(true)
 		ssrg_playable_run=false; ssrg_forced_run=false
 		highway_style=ssrg_playable_previous_style if ssrg_playable_previous_style in HIGHWAY_STYLES else "ssrg"
 		if field and field.world: field.world.refresh_highway_look()
@@ -1648,18 +1667,17 @@ func change_note_speed(value: float) -> void:
 	note_speed=value
 	prefs.set_value("gameplay","note_speed",value); prefs.save("user://preferences.cfg")
 
-# SYNK note speed on SSRG Playables' scale: 1.0-10.0 in 0.1 steps, where 3.0 is the
-# standard speed (note_speed 1x). note_speed stays the multiplier the highway reads.
-func synk_speed_setting() -> float: return clampf(snappedf(note_speed*3.0,.1),1.0,10.0)
+# The note speed in Settings: 1.0-10.0 in 0.1 steps, where 3.0 is the standard speed (note_speed
+# 1x). SYNK songs only; note_speed is kept in step for the previews.
+func synk_speed_setting() -> float: return clampf(float(prefs.get_value(SYNK_RULES,"speed_value",3.0)),1.0,10.0)
 func change_synk_speed(value: float) -> void:
 	var speed=clampf(snappedf(value,.1),1.0,10.0)
 	note_speed=speed/3.0
-	prefs.set_value("gameplay","speed_value",speed); prefs.set_value("gameplay","note_speed",note_speed)
-	prefs.save("user://preferences.cfg")
-# The speed the pause menu changes: SSRG rules use SSRG Playables' speed, everything else SYNK's.
-func pause_speed_setting() -> float: return ssrg_speed_setting() if ssrg_playable_run else synk_speed_setting()
+	prefs.set_value(SYNK_RULES,"speed_value",speed); prefs.save("user://preferences.cfg")
+# The speed the pause menu changes: the one of the song being played.
+func pause_speed_setting() -> float: return ssrg_speed_setting() if ssrg_imported_run() else synk_speed_setting()
 func change_pause_speed(value: float) -> void:
-	if ssrg_playable_run: ssrg_playables.change_speed(snappedf(value,.1)-ssrg_speed_setting())
+	if ssrg_imported_run(): ssrg_playables.change_speed(snappedf(value,.1)-ssrg_speed_setting())
 	else: change_synk_speed(value)
 
 func change_highway_angle(value: float) -> void:
@@ -1947,7 +1965,7 @@ func ssrg_touch_time(sampled_clock:float) -> float:
 	# SKD keeps device/user touch calibration separate from chart/audio sync.
 	# Positive values compensate late touch delivery by moving its judgment
 	# timestamp earlier; judgment windows themselves never change.
-	return sampled_clock-ssrg_touch_sync_ms/1000.0
+	return sampled_clock-run_touch_sync_ms()/1000.0
 func apply_timing_change(previous_ms: float) -> void:
 	if mode in ["play","paused","record"] and countdown==0 and (audio.playing or (mode=="paused" and pause_had_audio)):
 		song_time=maxf(0,song_time+(effective_timing_ms()-previous_ms)/1000.0)
@@ -1967,9 +1985,22 @@ func change_ssrg_touch_sync(value:float) -> void:
 func change_ssrg_health_disabled(value:bool) -> void:
 	ssrg_health_disabled=value
 	prefs.set_value("ssrg","disable_health",value);prefs.save("user://preferences.cfg")
-	if value and ssrg_presentation:
-		ssrg_presentation.life=100.0
-		if ssrg_presentation.state==0:ssrg_presentation.select_state(1)
+	if value:refill_life()
+func refill_life() -> void:
+	if not ssrg_presentation:return
+	ssrg_presentation.life=100.0
+	if ssrg_presentation.state==0:ssrg_presentation.select_state(1)
+
+# The same settings for SYNK's own songs (Settings > Gameplay).
+func change_synk_touch_sync(value: float) -> void:
+	synk_touch_sync_ms=clampf(snappedf(value,5.0),-200,200)
+	prefs.set_value(SYNK_RULES,"touch_sync_ms",synk_touch_sync_ms);prefs.save("user://preferences.cfg")
+func change_synk_health_disabled(value: bool) -> void:
+	synk_health_disabled=value
+	prefs.set_value(SYNK_RULES,"disable_health",value);prefs.save("user://preferences.cfg")
+	if value:refill_life()
+func change_synk_x_judgement(value: bool) -> void:
+	prefs.set_value(SYNK_RULES,"x_judgement",value);prefs.save("user://preferences.cfg")
 
 func toggle_note_lines() -> void:
 	note_lines=not note_lines; update_note_lines_button()
@@ -2363,8 +2394,8 @@ func warm_hud_text() -> void:
 
 func start_game(notes: Array,automated: bool = false,section: String = "",is_practice: bool=false) -> void:
 	# SSRG mode: the SYNK song is judged, scored and sped like an imported SSRG run. The editor's
-	# Test from here plays exactly like the real game, so it gets the same run.
-	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode() and not is_practice:
+	# Test from here and practice play exactly like the real game, so they get the same run.
+	if (not ssrg_playable_run or ssrg_forced_run) and forces_ssrg_mode():
 		ssrg_playable_run=true; ssrg_forced_run=true; ssrg_lane_count=13; ssrg_playable_previous_style=highway_style
 	# An imported song plays with its game's own art (game pack); everything else on the built-in art.
 	if ssrg_imported_run(): SsrgGameArt.apply(preload("res://scripts/ssrg_game_catalog.gd").category(song))
@@ -2449,7 +2480,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# Back pauses a song instead of leaving the app. SKD paces 60 fps through the display; Godot's
 	# max_fps is a sleep timer that drifts against a 120 Hz screen (uneven frames, late taps), so
 	# imported songs keep the screen's own rate, like SYNK charts.
-	if ssrg_imported_run(): get_tree().set_quit_on_go_back(false)
+	if ssrg_playable_run: get_tree().set_quit_on_go_back(false)
 	update_section_volume()
 	# A restart only replays the stage entrance; coming from a menu shows the loading card first.
 	# flow-13: SKD's retry reloads the whole IngameLoading scene, so an imported song shows its loading view again.
@@ -2539,11 +2570,11 @@ func cover_palette_for_id(id: String) -> Dictionary:
 
 # Scores read with thousands separators: 0, 12,480, 1,000,000.
 func advance_displayed_score(delta: float) -> void:
-	if ssrg_imported_run(): update_top_score(delta); return
+	if ssrg_playable_run: update_top_score(delta); return
 	displayed_score=lerpf(displayed_score,float(score),clampf(delta*11.0,0,1))
 	if absf(displayed_score-score)<1.0: displayed_score=score
 
-# hud-11: origin + (target-origin)*Clamp01(age/0.2), ending exactly on the target (imported songs only).
+# hud-11: origin + (target-origin)*Clamp01(age/0.2), ending exactly on the target (every SSRG-rules run).
 func update_top_score(delta: float) -> void:
 	if score != top_score_target:
 		top_score_origin = roundi(displayed_score); top_score_target = score; top_score_age = 0.0
@@ -3104,9 +3135,9 @@ func _notification(what: int) -> void:
 		if features and mode=="editor": features.autosave()
 		if mode in ["play","record"]: toggle_pause(false)
 		elif mode=="editor" and audio!=null: stop_audition()
-	# Android Back in an imported SSRG song works as in SKD: it pauses play, and resumes from the pause
+	# Android Back in a song works as in SKD: it pauses play, and resumes from the pause
 	# menu (a failed run's menu stays until a button is chosen).
-	if what==NOTIFICATION_WM_GO_BACK_REQUEST and ssrg_imported_run() and not finishing:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and ssrg_playable_run and not finishing:
 		if mode=="play" or (mode=="paused" and not ssrg_failed): toggle_pause()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if document.dirty: set_mode("editor"); tell("Save your draft or RELOAD to discard edits before closing.")
@@ -3935,7 +3966,7 @@ func update_game() -> void:
 			var auto_miss_delay=SsrgRules.good_window() if ssrg_playable_run and n.kind in ["tap","flick"] else hit_good_window(str(n.kind))
 			# Positive touch sync stamps a delayed event earlier. Give the input queue the
 			# same allowance so a valid calibrated press cannot lose a race to auto-miss.
-			if ssrg_playable_run: auto_miss_delay+=maxf(ssrg_touch_sync_ms,0.0)/1000.0
+			if ssrg_playable_run: auto_miss_delay+=maxf(run_touch_sync_ms(),0.0)/1000.0
 			if song_time>=float(n.time)+auto_miss_delay:
 				judge(entry,-1)
 				count_unstarted_tail(entry)
@@ -4064,10 +4095,10 @@ func judge(entry: Dictionary,error: float,complete: bool = true,source_grade: St
 	if effects and judgement!="MISS" and SynkWildScenes.of(entry.note)!="" and not entry.get("wild_fired",false):
 		entry.wild_fired=true; field.world.go_wild(SynkWildScenes.of(entry.note),float(entry.note.lane),entry)
 	variants.after_judged(entry,judgement)
-	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not ssrg_health_disabled and not practice.active and not editor_test:ssrg_game_over()
+	if effects and ssrg_playable_run and ssrg_presentation and judgement=="MISS" and ssrg_presentation.life<=0 and not run_health_disabled() and not practice.active and not editor_test:ssrg_game_over()
 
 func ssrg_game_over() -> void:
-	if ssrg_health_disabled or ssrg_failed or finishing or mode!="play":return
+	if run_health_disabled() or ssrg_failed or finishing or mode!="play":return
 	ssrg_failed=true;audio.stream_paused=true;pointers.clear();ssrg_touch_router.reset();ssrg_contact_ids.clear()
 	paused_mode="play";set_mode("paused",false)
 	# audio-4: SKD ShowGameOverPopup (0x1438878) plays the Game_Over voice only with a member voice card
