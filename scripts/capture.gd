@@ -325,15 +325,62 @@ static func snap_path(path:Array,duration:float)->Array:
 			if bend<weakest_bend:weakest_bend=bend;weakest=k
 		if weakest<0:break
 		result.remove_at(weakest)
-	return lane_points(result) if lane_connectors else result
+	return lane_points(result) if lane_connectors else predicted_points(result)
+
+# --- Where the connectors belong -------------------------------------------------------------
+# The default: the fitted shape is read as what the player meant. A connector belongs where the
+# finger turned round, where it stopped and where it went on, and where it clearly changed pace.
+# Lanes merely crossed on the way get none, and neither do the marks a hand leaves around a
+# corner: settling into a lane, easing out of it, speeding up a little half-way.
+# Every point sits on a whole lane.
+# Two points this close together in time and at most a lane apart are one corner.
+const SETTLE_TIME=.12
+# A turn eases in and out: the finger is at the far lane this long without resting there.
+const TURN_TIME=.2
+# Going on in the same direction, a corner needs this bend (in lanes, and as a share of the
+# distance between its neighbours), and one side this many times as fast as the other.
+const PACE_BEND=.75
+const PACE_SHARE=.16
+const PACE_RATIO=1.8
+static func predicted_points(path:Array)->Array:
+	if path.size()<3:return path
+	var result:Array=[]
+	for point in path:
+		var corner:Dictionary=point.duplicate()
+		corner.lane=float(clampi(roundi(float(corner.lane)),0,SynkChart.MAX_LANE))
+		result.append(corner)
+	while result.size()>2:
+		var drop=-1;var weakest=INF
+		for k in range(1,result.size()-1):
+			var before:Dictionary=result[k-1];var here:Dictionary=result[k];var after:Dictionary=result[k+1]
+			var t0=float(here.offset)-float(before.offset);var t1=float(after.offset)-float(here.offset)
+			var into=float(here.lane)-float(before.lane);var out=float(after.lane)-float(here.lane)
+			# On a straight line, or in the middle of a rest.
+			if absf(into*t1-out*t0)<.001*(t0+t1):drop=k;weakest=-1;break
+			# The two ends of a rest that was only a turn, or one corner marked twice.
+			if k+1<result.size()-1:
+				var on=float(result[k+2].lane)-float(after.lane)
+				var turn=out==0 and into*on<0 and t1<TURN_TIME
+				var twice=absf(out)==1 and t1<SETTLE_TIME and (into==0 or on==0 or (into*out>0 and on*out>0))
+				if turn or twice:
+					# Of two marks of a settling finger, the lane it rested on is the real one.
+					var lane=float(here.lane) if out==0 or into==0 or on!=0 else float(after.lane)
+					here.offset=(float(here.offset)+float(after.offset))*.5;here.lane=lane
+					drop=k+1;weakest=-1;break
+			if into*out<=0:continue
+			var pace=maxf(absf(into)/t0,absf(out)/t1)/maxf(.0001,minf(absf(into)/t0,absf(out)/t1))
+			var bend=absf(into-(into+out)*t0/(t0+t1))
+			var needed=maxf(PACE_BEND,PACE_SHARE*absf(into+out))
+			if (bend<needed or pace<PACE_RATIO) and bend<weakest:weakest=bend;drop=k
+		if drop<0:break
+		result.remove_at(drop)
+	return result
 
 # --- A connector on every lane ----------------------------------------------------------------
-# The fitted shape above follows the finger: a sweep across five lanes is one straight span with
-# no connectors. With lane_connectors on, the slide follows the lanes instead, like an SSRG
-# chain: every corner sits on a whole lane, and a span that crosses lanes gets a point (so a
-# connector) on each whole lane it passes, evenly spaced along the span. Off: the fitted shape
-# as it is, corners only where the finger turned or rested.
-static var lane_connectors=true
+# With lane_connectors on (Recording setup, Slide connectors: Every lane), the slide follows the
+# lanes instead, like an SSRG chain: every corner sits on a whole lane, and a span that crosses
+# lanes gets a point (so a connector) on each whole lane it passes, evenly spaced along the span.
+static var lane_connectors=false
 # Connectors are never closer together than this: a very fast swipe gets one every second or
 # third lane instead, so its connectors can still be played one after another.
 const LANE_STEP_TIME=.04

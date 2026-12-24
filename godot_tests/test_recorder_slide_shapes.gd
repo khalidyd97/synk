@@ -4,7 +4,7 @@ func check(ok:bool,message:String):
  if not ok:failures+=1;push_error(message)
 func position(lane:float)->Vector2:return Vector2(.07+.86*(lane+.5)/13,.8)
 func _initialize():
- # The fitted shape itself (Recording setup, Slide connectors: Turns and rests only).
+ # Slide connectors: Smart (the default): only where the finger turned, stopped or changed pace.
  SynkCapture.lane_connectors=false
  for hz in [30,60,120]:
   var capture=SynkCapture.new();capture.begin(1,1,position(2.3))
@@ -113,7 +113,7 @@ func _initialize():
     back.move(8,t,position(3+landing+there+sin(i*1.3+hz)*.04))
    var turned=back.end(8,.6,position(3+landing))
    check(turned.path.size()==3 and float(turned.path[1].lane)==6.0,"There and back is one pointed turn, not a flat top (%d Hz, landing %.2f, got %d points)" % [hz,landing,turned.path.size()])
- # Slide connectors: Every lane (the default). A slide follows the lanes: a connector on each
+ # Slide connectors: Every lane. A slide follows the lanes: a connector on each
  # whole lane it crosses, evenly along the span, and every corner on a whole lane.
  SynkCapture.lane_connectors=true
  for hz in [30,60,120]:
