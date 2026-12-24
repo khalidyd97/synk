@@ -28,8 +28,6 @@ func run() -> void:
                         check(tail.position.y+.0001>=w.trail_height(),"Filled endpoint stays above its trail")
                         check(tail.rotation.is_equal_approx(head.rotation),"Endpoint keeps the original note silhouette")
                         check(is_equal_approx(tail.position.x,w.lane_x(note.end_lane)) and is_equal_approx(tail.position.z,.5*w.travel_speed()*(1 if recording else -1)),"Endpoint stays at the exact release time and lane")
-                        w.set_trail_clip(group,0)
-                        check(tail.material_override.get_shader_parameter("clip_z")==0,"Endpoint respects sustain clipping")
                         group.queue_free()
     g.note_shape="circle"; g.note_size=1.0; g.trail_style="solid"
     var hold=SynkChart.note(2,2,"hold"); hold.duration=.7

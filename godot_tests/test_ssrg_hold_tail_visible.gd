@@ -17,7 +17,8 @@ func run() -> void:
 	game.song_time=3.9; entry.started=true; entry.done=true
 	world._process(0.0)
 	check(world.notes.has(entry.key) and world.notes[entry.key].node.visible,"Completed hold keeps drawing until its tail reaches the line")
-	game.song_time=4.05
+	# SKD (Note.End): once its end is .025 of the travel time past the line.
+	game.song_time=4.0+.03*game.note_travel_seconds()
 	world._process(0.0)
 	check(not (world.notes.has(entry.key) and world.notes[entry.key].node.visible),"Completed hold hides once its tail has passed")
 	game.queue_free(); await process_frame

@@ -1879,8 +1879,8 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 	# cream core, a slow shimmer flowing toward the line, and SSRG pucks at every turn.
 	var recorder_slide=recording and note.kind in ["hold","slide"] and not recorder_beam
 	if recorder_slide: half_width = 116.0*.4*.5*SSRG_UNIT*game.note_size*1.05
-	# Imported SSRG songs keep one constant, full-thickness line width (the user found SKD's 116->72
-	# taper too thin and uneven); only the segment reveal follows SKD there.
+	# Imported SSRG songs: one constant line width, as SKD's (both ends of a segment read Size2d, 116 high,
+	# for every note of the chain), and SKD's segment reveal.
 	var skd_line = source_visual and not recording and game.ssrg_imported_run() and not game.synk_stage() and not old_source
 	half_width *= TRAIL_THICKNESS
 	# Player setting (Settings > Gameplay > Trail width): scale hold/slide trails wider or thinner.
@@ -2058,7 +2058,7 @@ func make_ribbon(parent: Node3D, note: Dictionary, palette: int, recording = fal
 			m.set_shader_parameter("ssrg_line_x_scale",ssrg_art_scale()*1.3 if source_visual else 1.0)
 			m.set_shader_parameter("ssrg_ribbon",recorder_slide)
 			# notes-5: SKD's LineCutOut shows each node-to-node segment whole once its near node passes 0.5.
-			m.set_shader_parameter("segment_reveal",skd_line)
+			m.set_shader_parameter("segment_reveal",skd_line or band)
 			m.set_shader_parameter("tint",trail_color(palette)); m.set_shader_parameter("ssrg_half_width",half_width); return m)
 	else:
 		var still = note.kind=="hold"
@@ -2192,7 +2192,6 @@ func make_alignment_lines(parent: Node3D, note: Dictionary, palette: int) -> Arr
 		result.append(row)
 	return result
 
-# held: the note is a hold or slide being held, so its trail is eaten up at the judgment bar.
 # --- Chart prebuild -------------------------------------------------------------------
 # During the loading screen every note of the chart is built once (head, trail mesh, ring,
 # materials) and kept hidden. Play then only shows, moves and hides notes, so nothing is
@@ -2290,15 +2289,10 @@ func sync_note(key: String, note: Dictionary, visible_keys: Dictionary, recordin
 		notes[key].node.queue_free(); notes.erase(key)
 	if not notes.has(key): build_note_node(key, note, recording)
 	notes[key].node.visible = true
+	# As in SKD, being held changes nothing on the note: its head, connectors and trail slide on through the
+	# judgment line until the end has passed it (sustain_passed).
 	if held: notes[key].head_hit=true
-	if notes[key].held != held:
-		notes[key].held = held
-		set_trail_clip(notes[key].node, 0.02 if held else 1000.0, held)
-		# A hold or slide head goes the instant it is hit, under the hit flash, instead of being
-		# drawn on until it has slid over the line.
-		if held and not recording:
-			for part in notes[key].node.get_children():
-				if part.get_meta("ssrg_long_start", false): part.visible = false
+	notes[key].held = held
 	for alignment_line in notes[key].lines: alignment_line.visible = game.note_lines
 	notes[key].node.position.z = (visible_time-float(note.time))*travel_speed()
 	if recording: notes[key].node.position.z *= -1
@@ -2346,9 +2340,9 @@ func ssrg_beam_center(lane: float) -> float:
 func ssrg_beam_width() -> float:
 	return 295.0*(520.0/606.0)*SSRG_UNIT
 var ssrg_beam_release: Dictionary={}
-const SYNK_BEAM_COLOR = Color("ff9a3c")
-# How much wider SYNK mode's touch glow is than the SKD touch column.
-const SYNK_BEAM_SPREAD = 1.6
+# SYNK mode's lit lane is as wide as a note's face (180 of its 212 px frame), a little inside its edges.
+const SYNK_TOUCH_BEAM_WIDTH = 176.0*SSRG_UNIT
+var synk_beam_press: Dictionary = {}   # lane -> seconds since the finger touched it
 func update_finger_beams(delta: float = 0.0) -> void:
 	var touches: Array = game.pointers.values() if game.mode=="play" else (game.capture.gestures.values() if game.mode=="record" and game.capture else [])
 	var ssrg=game.uses_skd_stage()
@@ -2365,14 +2359,15 @@ func update_finger_beams(delta: float = 0.0) -> void:
 	for i in finger_beams.size():
 		var beam: MeshInstance3D = finger_beams[i]
 		# Reuse one mesh per view; rebuild only when switching view/lane layout.
-		# SYNK mode's glow is wider than the SKD column (SYNK_BEAM_SPREAD).
-		var beam_width=ssrg_beam_width()*(SYNK_BEAM_SPREAD if game.synk_art() else 1.0)
-		var signature=hash([game.gameplay_lane_count(),game.gameplay_note_size(),beam_width]) if ssrg else (-2 if uses_projected_highway() else -1)
+		# SYNK mode's lit lane lies on the lane itself and runs to the road's own vanishing point.
+		var synk=ssrg and game.synk_art()
+		var beam_width=SYNK_TOUCH_BEAM_WIDTH*ssrg_art_scale() if synk else ssrg_beam_width()
+		var signature=hash([game.gameplay_lane_count(),game.gameplay_note_size(),beam_width,synk]) if ssrg else (-2 if uses_projected_highway() else -1)
 		if beam.get_meta("layout",-99)!=signature:
 			var mesh=PlaneMesh.new()
 			var near=SSRG_BEAM_NEAR if uses_projected_highway() else JUDGMENT_DEPTH*.5
-			var reach=SSRG_BEAM_REACH if uses_projected_highway() else 58.0
-			mesh.size=Vector2(beam_width if ssrg else NOTE_WIDTH,reach+near)
+			var reach=(SSRG_STAGE_DISTANCE if synk else SSRG_BEAM_REACH) if uses_projected_highway() else 58.0
+			mesh.size=Vector2(beam_width*(1.15 if synk else 1.0) if ssrg else NOTE_WIDTH,reach+near)
 			beam.mesh=mesh; beam.position.z=(near-reach)*.5
 			beam.material_override=ssrg_finger_beam_material.duplicate() if ssrg else finger_beam_material
 			beam.extra_cull_margin=SSRG_STAGE_DISTANCE if ssrg else 0.0
@@ -2380,19 +2375,23 @@ func update_finger_beams(delta: float = 0.0) -> void:
 		if ssrg:
 			var age=float(ssrg_beam_release.get(i,SsrgCurves.BEAM_RELEASE_SECONDS))
 			if pressed.has(i):
-				age=0.0;beam.position.x=ssrg_beam_center(pressed[i])
-			else: age+=delta
+				if age>0.0 or not synk_beam_press.has(i): synk_beam_press[i]=0.0
+				else: synk_beam_press[i]+=delta
+				age=0.0;beam.position.x=note_x(pressed[i])*width_at(1.0) if synk else ssrg_beam_center(pressed[i])
+			else:
+				age+=delta; synk_beam_press[i]=float(synk_beam_press.get(i,10.0))+delta
 			ssrg_beam_release[i]=age
 			var alpha=SsrgCurves.beam_alpha(age) if game.mode in ["play","record"] and game.countdown<=0 else 0.0
 			beam.material_override.set_shader_parameter("release_alpha",alpha)
 			for parameter in ["tint","intensity"]: beam.material_override.set_shader_parameter(parameter,ssrg_finger_beam_material.get_shader_parameter(parameter))
-			# SYNK mode: an amber glow on the road under the finger, in place of the column.
-			var synk=game.synk_art()
-			if synk: beam.material_override.set_shader_parameter("tint",element_color("beams",SYNK_BEAM_COLOR))
+			# SYNK mode: the lit lane, in the hit flash's colour, in place of the column.
+			if synk: beam.material_override.set_shader_parameter("tint",element_color("beams",synk_toned("stage",Color("ffb43c"))))
 			beam.material_override.set_shader_parameter("synk_glow",synk)
 			if synk:
 				beam.material_override.set_shader_parameter("beam_half_width",beam_width*.5)
-				beam.material_override.set_shader_parameter("beam_near",SSRG_BEAM_NEAR)
+				beam.material_override.set_shader_parameter("ssrg_beam_reach",SSRG_STAGE_DISTANCE)
+				beam.material_override.set_shader_parameter("press_age",float(synk_beam_press.get(i,10.0)))
+				beam.material_override.set_shader_parameter("bar_half",ssrg_theme.original_stage.judgment_bar_half(self) if ssrg_theme and ssrg_theme.original_stage else 1.08)
 			beam.visible=alpha>0.0
 			continue
 		beam.visible=i<touches.size()
@@ -2400,24 +2399,9 @@ func update_finger_beams(delta: float = 0.0) -> void:
 			var lane=SynkCapture.lane(touches[i].position.x)
 			beam.position.x=ssrg_beam_center(ssrg_beam_lane(lane)) if ssrg else clampf(lane_world_x(roundf(lane)),-BEAM_MAX_X,BEAM_MAX_X)
 
-func set_trail_clip(node: Node3D, clip_z: float, held: bool = false) -> void:
-	for mesh in node.get_children():
-		if not mesh is GeometryInstance3D: continue
-		var current: Material = mesh.material_override
-		if current == null and mesh is MeshInstance3D and mesh.mesh: current = mesh.mesh.surface_get_material(0)
-		if not current is ShaderMaterial: continue
-		# Unclipped is the shared default, so only a held note needs its own copy.
-		if current.has_meta("shared") and clip_z >= 999.0 and not held: continue
-		var mat: Material = own_material(mesh)
-		if mat is ShaderMaterial:
-			mat.set_shader_parameter("clip_z",clip_z)
-			# SYNK mode's beam glows while its hold or slide is held (solid_trail.gdshader).
-			mat.set_shader_parameter("held",held)
-
 # fade=false keeps the note fully visible (missed holds stay gray and scroll past).
 func fade_missed_slide(key: String, age: float, fade_out: bool = true) -> void:
 	if source_long_visuals():
-		set_trail_clip(notes[key].node,1000.0)
 		for mesh in notes[key].node.get_children():
 			if not mesh is GeometryInstance3D: continue
 			var mat=own_material(mesh)
@@ -2494,10 +2478,13 @@ func stage_reveal_from(rest: float) -> float:
 	var projected=lerpf(1.0,pow(rest,power),a)
 	return pow(projected,1.0/power)
 
-# A completed hold or slide is judged slightly before its tail is drawn at the line (early
-# release, and the render clock trails the judgment clock), so keep drawing it until then.
+# SKD keeps drawing a whole hold or slide, judged or missed, until its end is this far past the judgment line
+# (UpdateViewNotes: Note.End once the judged end's Pos01 is over 1.025), just off the bottom of the screen.
+const SUSTAIN_PASSED = .025
+func sustain_passed(note: Dictionary) -> bool:
+	return render_time()>float(note.time)+float(note.duration)+SUSTAIN_PASSED*game.note_travel_seconds()
 func finishing_sustain(entry: Dictionary) -> bool:
-	return entry.done and entry.started and entry.note.kind in ["hold","slide"] and not entry.has("missed_at") and render_time()<float(entry.note.time)+float(entry.note.duration)
+	return entry.done and entry.started and entry.note.kind in ["hold","slide"] and not entry.has("missed_at") and not sustain_passed(entry.note)
 
 # A missed sustain remains visible until its tail exits, even after judgment retires it.
 func first_visible_play_index() -> int:
@@ -2505,7 +2492,7 @@ func first_visible_play_index() -> int:
 		var entry: Dictionary=game.live[play_render_cursor]
 		if not entry.done: break
 		if entry.note.kind in ["hold","slide"] and entry.has("missed_at"):
-			if (render_time()-float(entry.note.time)-float(entry.note.duration))*travel_speed()<=5: break
+			if not sustain_passed(entry.note): break
 		if finishing_sustain(entry): break
 		play_render_cursor+=1
 	return play_render_cursor
@@ -2590,7 +2577,7 @@ func _process(delta: float) -> void:
 			elif finishing_sustain(game.live[i]):
 				sync_note(game.live[i].key,game.live[i].note,visible_keys,false,-1.0,true)
 				animate_variant(game.live[i],visible_keys)
-			elif game.live[i].note.kind in ["hold","slide"] and game.live[i].has("missed_at"):
+			elif game.live[i].note.kind in ["hold","slide"] and game.live[i].has("missed_at") and not sustain_passed(game.live[i].note):
 				# A missed hold or slide turns gray and keeps travelling down the highway until it leaves.
 				var key: String=game.live[i].key
 				sync_note(key,game.live[i].note,visible_keys)

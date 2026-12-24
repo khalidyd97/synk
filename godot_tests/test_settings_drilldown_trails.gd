@@ -53,9 +53,6 @@ func run() -> void:
     for child in node.get_children():
         if child.has_meta("solid_trail_joint"): joints.append(child)
     check(joints.size()==3 and w.solid_trail_offsets(slide)==[.35,.95,1.5],"Only recorded points and the endpoint have connector discs")
-    w.set_trail_clip(node,-3)
-    for joint in joints: check(joint.material_override.get_shader_parameter("clip_z")==-3,"Round joints obey hold clipping")
-    w.set_trail_clip(node,1000)
     var camera=w.camera.transform; var note_size=g.note_size
     await shot("solid-ribbon")
     w.fade_missed_slide("play0",.8)

@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 #include "res://scripts/highway_clip.gdshaderinc"
 uniform vec3 tint : source_color=vec3(1.0,.73,.16);
-uniform float clip_z=1000.0;
 uniform float ghost_fade=1.0;
 uniform float desaturate=0.0;
 uniform bool joint=false;
@@ -40,14 +39,10 @@ const float PILL_MIN_THICKNESS=.42;
 const float PILL_END_RISE=.42;
 // SYNK mode slides of straight lane changes (make_ribbon): CUSTOM3 holds the bend points before
 // and after each point (track x and z, relative to the trail), and every segment is drawn as one
-// straight line on screen between its bend markers. While held, the segment crossing the
-// judgment line runs straight from where the note is on the line.
+// straight line on screen between its bend markers.
 uniform bool straight_segments=false;
 uniform sampler2D beam_profile : source_color, filter_linear, repeat_disable;
 uniform vec3 beam_tone = vec3(0.0, 1.0, 1.0);   // SYNK mode adaptive colours
-// The hold or slide is being held: the beam glows, its heart turning white-hot with a soft
-// light flowing down it toward the judgment line.
-uniform bool held = false;
 #include "res://scripts/synk_tone.gdshaderinc"
 varying vec3 source_chip;
 varying float source_layer;
@@ -60,10 +55,13 @@ varying float world_z;
 varying vec2 beam_side;
 #include "res://scripts/ssrg_warp.gdshaderinc"
 vec2 straight_canvas(vec2 v, float base){ return vec2(ssrg_canvas_x(v.x,base+v.y),ssrg_warp_z(base+v.y)); }
-// a moved along a-b to the judgment cut, when a has passed it and b has not.
-vec2 straight_pin(vec2 a, vec2 b, float base, float cut){
-    float sa=base+a.y; float sb=base+b.y;
-    return (sa>cut && sb<cut)?mix(a,b,(cut-sa)/(sb-sa)):a;
+// SKD does nothing to a trail when it is hit: RenderLongLine (0x1056164) draws each segment whole, from one
+// note to the next, and a note keeps flying on down past the line by the same curve (p^6), so the trail slides
+// through the line and off the bottom of the screen. That curve soon puts a passed note millions of units
+// down: a segment is cut here, well below the screen (whose bottom is 86 canvas units under the line).
+const float PASSED_LOW=5.0;
+vec2 straight_trim(vec2 a, vec2 b){
+    return (a.y>PASSED_LOW && b.y<PASSED_LOW)?b+(a-b)*((PASSED_LOW-b.y)/(a.y-b.y)):a;
 }
 // The gem designs' holds and straight-segment slides as one continuous band (make_band in highway_3d.gd):
 // one quad per segment, each pixel shaded by how far it is from the slide's path on screen. Both edges
@@ -73,8 +71,8 @@ vec2 straight_pin(vec2 a, vec2 b, float base, float cut){
 uniform bool band=false;
 varying flat vec4 band_ends;       // this segment's ends on screen
 varying flat vec4 band_around;     // the points before and after it on screen
-varying flat vec4 band_open;       // x: nothing before it, y: nothing after it, z: it starts on the line,
-                                   // w: the segment before it does
+varying flat vec4 band_open;       // x: nothing before it, y: nothing after it, z: it starts below the
+                                   // screen, w: the segment before it does
 // How far above or below its note's centre the band's square end may reach, as a share of its half-width:
 // PILL_END_RISE under the low pills; the round notes that lie on the road are taller and cover most of it.
 uniform float end_rise=.42;
@@ -89,36 +87,38 @@ void vertex(){
     source_layer=CUSTOM1.x;
     beam_lead=CUSTOM1.w;
     beam_side=vec2(UV.x*2.0-1.0,1.0);
-    // world_z stays the linear track position, so clip_z and the far fade are unchanged.
+    // world_z stays the linear track position, so the far fade is unchanged.
     world_z=(MODEL_MATRIX*vec4(VERTEX,1.0)).z;
     // Ribbons carry their centreline depth in UV2 (make_ribbon in highway_3d.gd).
     if(band && ssrg_warp.x>0.5){
         float base=MODEL_MATRIX[3].z;
         vec2 a=CUSTOM0.xy; vec2 b=CUSTOM0.zw;
-        // Held: the segment crossing the line runs from where the note is on it.
-        bool pinned=base+a.y>clip_z && base+b.y<clip_z;
-        vec2 from=straight_canvas(straight_pin(a,b,base,clip_z),base);
+        segment_near=ssrg_progress(base+a.y);
+        vec2 before=straight_canvas(CUSTOM2.xy,base); vec2 near=straight_canvas(a,base);
         vec2 to=straight_canvas(b,base);
+        bool passed=near.y>PASSED_LOW;
+        vec2 from=straight_trim(near,to);
         band_ends=vec4(from,to);
-        band_around=vec4(straight_canvas(straight_pin(CUSTOM2.xy,a,base,clip_z),base),straight_canvas(CUSTOM2.zw,base));
-        band_open=vec4(float(distance(CUSTOM2.xy,a)<0.00001),float(distance(CUSTOM2.zw,b)<0.00001),float(pinned),
-            float(base+CUSTOM2.y>clip_z && base+a.y<clip_z));
+        band_around=vec4(straight_trim(before,near),straight_canvas(CUSTOM2.zw,base));
+        band_open=vec4(float(distance(CUSTOM2.xy,a)<0.00001),float(distance(CUSTOM2.zw,b)<0.00001),float(passed),
+            float(before.y>PASSED_LOW && !passed));
         world_z=base+mix(a.y,b.y,UV2.x);
         vec2 dir=distance(from,to)>0.00001?normalize(to-from):vec2(0.0,-1.0);
         vec2 at=UV2.x<0.5?from:to;
         // Room for the elbow past each end, and for the level cuts on the line and through its notes.
         float room=band_width(at.y)*1.3;
-        if(UV2.x<0.5?(pinned || band_open.x>0.5):band_open.y>0.5) room*=1.0+min(6.0,abs(dir.x)/max(abs(dir.y),0.05));
+        if(UV2.x<0.5?(passed || band_open.x>0.5):band_open.y>0.5) room*=1.0+min(6.0,abs(dir.x)/max(abs(dir.y),0.05));
         at+=dir*(UV2.x<0.5?-room:room);
         vec2 point=at+vec2(-dir.y,dir.x)*UV2.y*band_width(max(at.y,UV2.x<0.5?from.y:to.y))*1.4;
-        // A segment wholly past the line while held is gone.
-        if(base+b.y>=clip_z) point=to;
+        // A segment wholly below the screen is gone.
+        if(to.y>=PASSED_LOW) point=to;
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
         VERTEX=inverse(mat3(MODEL_MATRIX))*(target-MODEL_MATRIX[3].xyz);
     }else if(!joint && joined_source && ssrg_warp.x>0.5){
         // The two adjacent segments use this anchor's same projected miter.
         // Width is perpendicular to the projected path, including at bends.
-        float section=MODEL_MATRIX[3].z+UV2.x;
+        // Points far past the line stay just below the screen (PASSED_LOW).
+        float section=min(MODEL_MATRIX[3].z+UV2.x,ssrg_warp.w*0.1);
         bool at_start=abs(UV2.x-CUSTOM0.y)<0.00001;
         float center_x=at_start?CUSTOM0.x:CUSTOM0.z;
         vec2 center=vec2(ssrg_canvas_x(center_x,section),ssrg_warp_z(section));
@@ -131,17 +131,17 @@ void vertex(){
             float span=bn.y-bp.y;
             float t=abs(span)>0.00001?(here.y-bp.y)/span:0.0;
             bool on_line=t>-0.0001 && t<1.0001 && abs(mix(bp.x,bn.x,clamp(t,0.0,1.0))-here.x)<0.002;
-            // A corner already past the line: its outgoing segment runs on from the line.
-            if(!on_line && base+here.y>clip_z){ bp=here; on_line=true; }
+            // A corner already below the screen: only its outgoing segment still shows.
+            if(!on_line && ssrg_warp_z(base+here.y)>PASSED_LOW){ bp=here; on_line=true; }
             if(on_line){
-                vec2 from=straight_canvas(straight_pin(bp,bn,base,clip_z),base);
                 vec2 to=straight_canvas(bn,base);
+                vec2 from=straight_trim(straight_canvas(bp,base),to);
                 float zc=ssrg_warp_z(section);
                 float dz=to.y-from.y;
                 center=vec2(abs(dz)>0.00001?mix(from.x,to.x,(zc-from.y)/dz):from.x,zc);
                 previous=from; following=to;
             }else{
-                previous=straight_canvas(straight_pin(bp,here,base,clip_z),base);
+                previous=straight_trim(straight_canvas(bp,base),straight_canvas(here,base));
                 following=straight_canvas(bn,base);
             }
         }
@@ -212,12 +212,14 @@ void vertex(){
         // Original RenderLongLine measures its normal AFTER projecting endpoints.
         vec2 a=vec2(ssrg_canvas_x(CUSTOM0.x,MODEL_MATRIX[3].z+CUSTOM0.y),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM0.y));
         vec2 b=vec2(ssrg_canvas_x(CUSTOM0.z,MODEL_MATRIX[3].z+CUSTOM0.w),ssrg_warp_z(MODEL_MATRIX[3].z+CUSTOM0.w));
+        vec2 far_end=b; b=straight_trim(b,a); a=straight_trim(a,far_end);
         vec2 delta=b-a;
         vec2 normal=length(delta)>0.00001?normalize(vec2(-delta.y,delta.x)):vec2(1.0,0.0);
-        float section=MODEL_MATRIX[3].z+UV2.x;
         bool at_start=abs(UV2.x-CUSTOM0.y)<0.00001;
-        float perspective_width=enhanced_synk?mix(.72,1.0,clamp(ssrg_scale(section),0.0,1.0)):1.0;
-        vec2 point=(at_start?a:b)+normal*vec2(ssrg_line_x_scale,1.0)*UV2.y*ssrg_half_width*ssrg_scale(section)*perspective_width;
+        vec2 at=at_start?a:b;
+        float scale=max(1.0+at.y/ssrg_warp.z,0.0);
+        float perspective_width=enhanced_synk?mix(.72,1.0,clamp(scale,0.0,1.0)):1.0;
+        vec2 point=at+normal*vec2(ssrg_line_x_scale,1.0)*UV2.y*ssrg_half_width*scale*perspective_width;
         // UV2.y carries the side (sign) and SKD's per-node width taper (size); chip offsets use the side only.
         point.x+=sign(UV2.y)*CUSTOM1.x;
         vec3 target=vec3(point.x,(MODEL_MATRIX*vec4(VERTEX,1.0)).y,point.y);
@@ -233,11 +235,9 @@ uniform bool note_brightness_applies = true;
 void fragment(){
     if(outside_rails(INV_VIEW_MATRIX[3].xyz)) discard;
     if(ssrg_warp.x>0.5){
-        // Clip on the drawn judgment plane, not interpolated obsolete timing Z.
-        if(rail_position.z>ssrg_warp_z(clip_z)) discard;
         if(segment_reveal && !joint){ if(segment_near<ssrg_reveal_from) discard; }
         else if(rail_position.z<ssrg_reveal_z()) discard;
-    }else if(world_z>clip_z) discard;
+    }
     vec3 color=source_art?source_chip:tint*.87;
     float opacity=source_art?.2:.8;
     if(ssrg_ribbon && !joint){
@@ -267,7 +267,7 @@ void fragment(){
         if(source_layer>0.0001) discard;
         float beam_aa;
         // A glass channel: two thin bright rims, a solid coral inside and a fine light down its
-        // middle. Held, it fills with brighter light flowing down it toward the judgment line.
+        // middle.
         float across=clamp(abs(beam_side.x/beam_side.y),0.0,1.0);
         if(band && ssrg_warp.x>0.5){
             vec2 p=rail_position.xz; vec2 a=band_ends.xy; vec2 b=band_ends.zw;
@@ -306,10 +306,7 @@ void fragment(){
         vec3 gold=synk_turn(vec3(1.0,.74,.34),beam_tone);
         vec3 coral=synk_turn(vec3(1.0,.45,.24),beam_tone);
         float inside=1.0-smoothstep(.86,.96,across);
-        float flow=.5+.5*sin(world_z*.7+TIME*(held?9.0:3.0));
-        float fill=held?.80+.15*flow:.55;
-        vec3 light=coral*fill*inside+gold*(rim*1.1+rim_glow)+vec3(1.0,.95,.88)*core*(held?.9:.45);
-        if(held) light+=mix(coral,vec3(1.0,.93,.8),.5)*pow(max(0.0,1.0-across),2.0)*.35*(.7+.3*flow);
+        vec3 light=coral*.55*inside+gold*(rim*1.1+rim_glow)+vec3(1.0,.95,.88)*core*.45;
         color=light/max(max(light.r,max(light.g,light.b)),1.0);
         // Solid across its whole width, not see-through: only the edge just outside the rims fades.
         opacity=max(inside*.95,clamp(max(max(light.r,light.g),light.b),0.0,1.0)*.95);
@@ -321,23 +318,20 @@ void fragment(){
             vec3 gold=synk_turn(vec3(1.0,.78,.22),beam_tone);
             vec3 cream=synk_turn(vec3(1.0,.94,.68),beam_tone);
             float centre=pow(max(0.0,1.0-across),1.6);
-            float flow2=.5+.5*sin(world_z*.5-TIME*(held?8.0:2.0));
-            vec3 body=mix(gold*.86,cream,centre*.55)*(held?1.2+.15*flow2:1.0);
+            vec3 body=mix(gold*.86,cream,centre*.55);
             float rim2=exp(-pow((across-.92)/max(.04,aa*1.5),2.0));
             float halo=exp(-pow((across-.92)/.10,2.0))*.4;
             vec3 light=body*inside+vec3(1.0,.97,.86)*(rim2*1.8+halo);
             color=light/max(max(light.r,max(light.g,light.b)),1.0);
-            opacity=max(inside*(held?.97:.94),clamp(rim2+halo,0.0,1.0));
+            opacity=max(inside*.94,clamp(rim2+halo,0.0,1.0));
         }
         if(thin_line){
             float hot=1.0-smoothstep(.15,.85,across);
-            color=mix(min(line_glow*1.2+.1,vec3(1.0)),vec3(1.0,.98,.93),hot*(held?1.0:.85));
+            color=mix(min(line_glow*1.2+.1,vec3(1.0)),vec3(1.0,.98,.93),hot*.85);
             opacity=1.0-smoothstep(1.0-aa*2.0,1.0,across);
         }
         opacity*=edge_aa;
         // Its far end sits under the round end marker (make_ribbon in highway_3d.gd).
-        // It melts into the judgment line where it is being played, rather than a hard cut.
-        if(ssrg_warp.x>0.5) opacity*=smoothstep(0.0,max(source_chip.y*1.4,0.0001),ssrg_warp_z(clip_z)-rail_position.z);
         // It rises out of its note ring and sinks under its end marker: faded over the short
         // piece at each end.
         // The Pill beam runs solid right up to its note and end note (level-cut through their
@@ -364,6 +358,9 @@ void fragment(){
     float gray=dot(color,vec3(.299,.587,.114));
     ALBEDO=mix(color,vec3(gray*.6),desaturate)*source_tint.rgb;
     float missed_alpha=source_tint.a;
+    // SKD greys a missed trail's three stacked layers at .25 each. SYNK mode's trail is one face: as solid as
+    // those three together, with its own smooth edge.
+    if(synk_beam && !joint) missed_alpha=(1.0-pow(1.0-missed_alpha,3.0))*opacity;
     ALPHA=(ssrg_warp.x>0.5 && source_tint.a<1.0?missed_alpha:opacity)*ghost_fade*(ssrg_warp.x>0.5?1.0:smoothstep(-60.0,-55.0,world_z));
 	if(note_brightness_applies) ALBEDO*=synk_note_brightness;
 }

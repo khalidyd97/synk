@@ -386,7 +386,7 @@ func run() -> void:
 	world.animate_effects(.9)
 	check(world.bursts.any(func(burst): return burst.node==held_impact.node) and held_impact.flash.material_override.get_shader_parameter("opacity")>.4,"Hold hit continues animating beyond an ordinary hit burst")
 	world._process(0)
-	check(world.notes.has("play0") and world.notes["play0"].held,"A held hold trail is clipped at the judgment bar")
+	check(world.notes.has("play0") and world.notes["play0"].held,"A held hold stays on the road")
 	game.combo_pulse=0; game._process(.1)
 	var first_hold_scale=game.combo_hud.scale.x
 	game._process(.1)

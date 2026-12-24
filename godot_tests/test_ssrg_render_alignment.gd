@@ -40,12 +40,11 @@ func run():
  world.build_note_node("held",hold)
  var held_node:Node3D=world.notes.held.node
  held_node.position.z=.2*world.travel_speed()
- world.set_trail_clip(held_node,.02)
  await process_frame;await RenderingServer.frame_post_draw
  image=game.field.viewport.get_texture().get_image()
  var below=Vector3(world.ssrg_x(0)*(1.0+.15/world.SSRG_STAGE_DISTANCE),.13,.15)
  var below_color=image.get_pixelv(Vector2i(world.camera.unproject_position(below)))
- check(Vector3(below_color.r,below_color.g,below_color.b).distance_to(Vector3(bar_below_color.r,bar_below_color.g,bar_below_color.b))<.03,"Held ribbon clips at the drawn judgment line instead of painting over the gold bar")
+ check(Vector3(below_color.r,below_color.g,below_color.b).distance_to(Vector3(bar_below_color.r,bar_below_color.g,bar_below_color.b))>.03,"A held ribbon runs on past the judgment line, as in SKD")
  for lanes in [4,7,13]:
   game.ssrg_lane_count=lanes
   for slot in [0,int((lanes-1)/2),lanes-1]:

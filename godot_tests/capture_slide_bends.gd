@@ -1,6 +1,6 @@
 extends SceneTree
 # Slides with bends of every kind on the Horizon road, still, for each design given after -- (default
-# prism_circle): recordings/slide_bends/<design>.png; "held" as the second argument plays them at the line.
+# prism_circle): recordings/slide_bends/<design>.png; "held" as the second argument plays them at the line, "missed" misses them there.
 # Run with a window, APPDATA on a scratch folder.
 func _initialize() -> void: run.call_deferred()
 func freeze(node: Node) -> void:
@@ -15,7 +15,8 @@ func slide(at: float, points: Array) -> Dictionary:
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var design: String = args[0] if args.size() > 0 else "prism_circle"
-	var held: bool = args.size() > 1 and args[1] == "held"
+	var played: String = args[1] if args.size() > 1 else ""
+	var held := played != ""
 	root.size = Vector2i(2000, 921)
 	AudioServer.set_bus_mute(0, true)
 	var game = load("res://scenes/main.tscn").instantiate(); root.add_child(game)
@@ -38,6 +39,8 @@ func run() -> void:
 	for at in ([t] if not held else [t+.12, t+.185, t+.25]):
 		if held:
 			for entry in game.live: entry.started = true; entry.note_hit = true; entry.pointer = 1; entry.ssrg_contact = true
+			if played == "missed":
+				for entry in game.live: entry.done = true; entry.missed_at = t
 			game.pointers = {1: {"world": Vector3.ZERO, "position": Vector2(.5,.8)}}
 		game.visual_song_time = at; game.song_time = at
 		for _i in 3: world._process(0.0); await process_frame
@@ -47,5 +50,5 @@ func run() -> void:
 	var w: int = shots[0].get_width(); var h: int = shots[0].get_height()
 	var out := Image.create(w, h*shots.size(), false, Image.FORMAT_RGB8)
 	for i in shots.size(): out.blit_rect(shots[i], Rect2i(0,0,w,h), Vector2i(0,i*h))
-	out.save_png("res://recordings/slide_bends/%s%s.png" % [design, "_held" if held else ""])
+	out.save_png("res://recordings/slide_bends/%s%s.png" % [design, "_"+played if held else ""])
 	print("slide bends done"); quit(0)

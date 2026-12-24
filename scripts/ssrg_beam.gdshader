@@ -12,13 +12,14 @@ uniform float ssrg_beam_reach=9.90234375;
 uniform sampler2D ssrg_beam_art : filter_linear, repeat_disable;
 // The SBTS skin's beams (press line_1-5) carry their own colours and stars: drawn as they are.
 uniform bool art_color = false;
-// SYNK mode's beam: a lane glow. Amber light pools on the road at the judgment line under
-// the finger and fades away up the road and out to the sides, with no hard edge anywhere.
+// SYNK mode's beam: the lit lane. A clean column of light as wide as a note, on the lane itself, with
+// fine bright edges running to the vanishing point, brightest on the judgment bar under the finger. A
+// pulse of light runs up it on the touch, and it closes in as it fades when the finger lifts.
 uniform bool synk_glow = false;
-// The beam quad's half-width and how far it extends past the judgment line toward the
-// player, in world units (set from highway_3d.gd).
+uniform float press_age = 10.0;       // seconds since the finger touched this lane
+uniform float bar_half = 1.08;        // half the judgment bar's depth: the light stops at its near rim
+// The column's half-width on the judgment line, in world units (set from highway_3d.gd).
 uniform float beam_half_width = 2.4;
-uniform float beam_near = 1.64;
 varying float beam_centre;
 
 varying float world_z;
@@ -50,19 +51,34 @@ void fragment() {
 	if(synk_glow){
 		// Worked out from this point's real place on the road, not the quad's UV: the quad
 		// is two triangles squeezed into perspective, and UV would break along their seam.
-		float taper=max(0.001,1.0+rail_position.z/ssrg_beam_reach);
-		float across=abs(rail_position.x/taper-beam_centre)/beam_half_width;   // 0 mid-lane, 1 at the quad's edge
-		float from_line=-rail_position.z/(ssrg_beam_reach+beam_near);            // 0 at the judgment line, growing up the road
-		float far_end=smoothstep(1.0,0.7,-rail_position.z/ssrg_beam_reach);     // gone before the highway's far end
-		// Sideways: a soft bell that has melted away well before the quad's edge.
-		float spread=exp(-pow(across/0.42,2.0))*(1.0-smoothstep(0.55,0.95,across));
-		// Up the road: strongest at the line, a long gentle tail beyond it; a short, soft
-		// fall-off toward the player so the near end never shows as a cut.
-		float run=from_line>=0.0?exp(-from_line*3.4):exp(-pow(from_line/0.07,2.0));
-		// The pool of light at the line itself, round and soft.
-		float pool=exp(-pow(from_line/0.10,2.0))*exp(-pow(across/0.5,2.0));
-		float light=spread*run*0.42+pool*0.5;
-		ALBEDO=mix(tint,vec3(1.0,0.95,0.85),clamp(pool*0.6,0.0,1.0));
-		ALPHA=clamp(light,0.0,1.0)*intensity*release_alpha*far_end;
+		float z=rail_position.z;
+		float q=max(0.001,1.0+z/ssrg_beam_reach);                    // 1 on the line, 0 at the vanishing point
+		float closing=0.72+0.28*release_alpha;
+		float a=(rail_position.x/q-beam_centre)/(beam_half_width*closing);   // -1 and 1 on the column's edges
+		float px=max(length(vec2(dFdx(a),dFdy(a))),0.0001);
+		float side=abs(a);
+		float inside=smoothstep(1.0+px,1.0-px,side);
+		// Along the road: full on the bar, thinning up the road; it ends softly at the bar's near rim.
+		float near=1.0-smoothstep(bar_half*0.80,bar_half,z);
+		float up=clamp(q,0.0,1.0);
+		float tip=smoothstep(0.03,0.22,up);
+		float on_bar=smoothstep(bar_half*1.9,bar_half*0.5,abs(z));
+		// The touch: a band of light leaving the bar and racing up the lane.
+		float run=press_age/0.26;
+		float front=pow(1.0-clamp(run,0.0,1.0),2.0);
+		float pulse=run<1.0?exp(-pow((up-front)/0.07,2.0))*(1.0-run*run):0.0;
+		float flash=exp(-press_age/0.07);
+		// Fine lit edges, colour gathering just inside them, and a glow rising off the bar that is
+		// brightest under the finger and stays its own colour instead of greying out.
+		float line=exp(-pow((side-1.0)/(px*1.2),2.0));
+		float rim=exp(-max(1.0-side,0.0)/0.20)*inside;
+		float bell=exp(-pow(a/0.62,2.0))*inside;
+		float spot=exp(-pow(a/0.50,2.0)-pow(z/(bar_half*0.62),2.0));
+		float light=inside*0.05*pow(up,1.5)+bell*(0.20*pow(up,3.2)+0.16*on_bar)+rim*(0.30*pow(up,1.8)+0.10*on_bar)+line*0.90*pow(up,0.9)+spot*0.42;
+		float white=line*0.70+spot*0.55;
+		light+=pulse*(bell*0.55+rim*0.35+line*0.6)+flash*spot*0.45;
+		white=clamp(white+pulse*0.6+flash*0.5,0.0,1.0);
+		ALBEDO=mix(tint,vec3(1.0),0.06+0.84*white);
+		ALPHA=clamp(light,0.0,1.0)*near*tip*intensity*release_alpha;
 	}
 }

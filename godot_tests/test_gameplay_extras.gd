@@ -67,17 +67,18 @@ func run() -> void:
 	g.start_game([held_hold,other_hold],false)
 	while w.prebuilding: w.step_prebuild()
 	var keys=w.notes.keys()
-	w.set_trail_clip(w.notes[keys[0]].node,.02)
-	var clipped_any=false; var other_clean=true
+	for child in w.notes[keys[0]].node.get_children():
+		if child is GeometryInstance3D: w.own_material(child).set_shader_parameter("ghost_fade",.5)
+	var changed_any=false; var other_clean=true
 	for child in w.notes[keys[0]].node.get_children():
 		if child is GeometryInstance3D and child.material_override is ShaderMaterial and not child.material_override.has_meta("shared"):
-			var clip=child.material_override.get_shader_parameter("clip_z")
-			if clip!=null and float(clip)<1.0:clipped_any=true
+			var fade=child.material_override.get_shader_parameter("ghost_fade")
+			if fade!=null and float(fade)<1.0:changed_any=true
 	for child in w.notes[keys[1]].node.get_children():
 		if child is GeometryInstance3D and child.material_override is ShaderMaterial:
-			var clip=child.material_override.get_shader_parameter("clip_z")
-			if clip!=null and float(clip)<1.0:other_clean=false
-	check(clipped_any and other_clean,"Holding one note clips only that note's trail")
+			var fade=child.material_override.get_shader_parameter("ghost_fade")
+			if fade!=null and float(fade)<1.0:other_clean=false
+	check(changed_any and other_clean,"Changing one note's look changes only that note")
 	check(Engine.max_fps==0 or g.frame_rate_setting()>0,"Auto frame pacing leaves synchronization to VSync")
 	# Stats
 	var key="test_stats_"+str(Time.get_ticks_usec())

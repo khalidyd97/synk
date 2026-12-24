@@ -99,7 +99,6 @@ func run():
 			check(entry.done and entry.started and is_zero_approx(float(entry.error)),"Touching the visible bar judges the on-time note in each outer/center lane")
 		var hold=SynkChart.note(5,0,"hold");hold.duration=1.0
 		world.build_note_node("held",hold);world.notes.held.node.position.z=.2*world.travel_speed()
-		world.set_trail_clip(world.notes.held.node,.02)
 		world.notes.held.node.hide()
 		await process_frame;await RenderingServer.frame_post_draw
 		var baseline=game.field.viewport.get_texture().get_image()
@@ -108,7 +107,7 @@ func run():
 		var image=game.field.viewport.get_texture().get_image()
 		var pixel=Vector2i(world.camera.unproject_position(Vector3(world.note_x(0),.035,.3)))
 		var a=image.get_pixelv(pixel);var b=baseline.get_pixelv(pixel)
-		check(Vector3(a.r-b.r,a.g-b.g,a.b-b.b).length()<.03,"Held ribbon ends at judgment instead of drawing across the bottom band")
+		check(Vector3(a.r-b.r,a.g-b.g,a.b-b.b).length()>.03,"A held ribbon runs on past the judgment line, as in SKD")
 		image.save_png("res://.tools/synk-judgment-fit-%d.png" % dimensions.x)
 		world.clear_notes()
 	game.set_mode("record");world.apply_camera();world.update_ssrg_warp()
