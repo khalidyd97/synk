@@ -1,5 +1,5 @@
 extends "res://scripts/neon_action.gd"
-# Pause menu button in the app's card style: a rounded tile with a drawn icon above its label.
+# Pause card button (scripts/pause_card.gd): a rounded plate with a drawn icon beside its label.
 # The icon follows the label, so recorder pauses (RESUME REC / RETRY TAKE / REVIEW TAKE) and
 # practice (‹ EDITOR) get matching symbols without extra wiring.
 const CYAN = Color("50daec")
@@ -9,11 +9,29 @@ var press_amount = 0.0
 func _ready() -> void:
 	super._ready()
 	backdrop.visible = false
-	caption.anchor_top = .60; caption.anchor_bottom = .92
 	caption.add_theme_constant_override("outline_size", 0)
 	button_down.connect(func(): press_amount = 1.0)
 
-func keeps_caption_size() -> bool: return true
+# The icon and the label sit side by side, centred as one group; long labels shrink to fit.
+const SIDE = 13.0
+var icon_side = 30.0
+var icon_x = 0.0
+func fit_caption() -> void:
+	fitted_for = caption.text + str(size) + str(caption_size)
+	if size.x <= 0: return
+	var font = caption.get_theme_font("font"); var font_size = caption_size
+	var gap = 14.0; var wide = 0.0
+	while true:
+		icon_side = font_size * 1.1
+		wide = font.get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		if font_size <= 16 or icon_side + gap + wide <= size.x - SIDE * 2: break
+		font_size -= 1
+	caption.add_theme_font_size_override("font_size", font_size)
+	var left = (size.x - icon_side - gap - wide) * .5
+	icon_x = left + icon_side * .5
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	caption.anchor_left = 0; caption.anchor_right = 0; caption.anchor_top = 0; caption.anchor_bottom = 1
+	caption.offset_left = left + icon_side + gap; caption.offset_right = size.x; caption.offset_top = -1; caption.offset_bottom = -1
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -42,9 +60,9 @@ func soft_role() -> String: return "primary" if variant == "primary" else "surfa
 
 func _draw() -> void:
 	var role = soft_role()
-	Soft.draw_plate(self, size, role, hover_amount, press_amount, 0.0, disabled, minf(26.0, minf(size.x, size.y) * .2))
-	var center = Vector2(size.x * .5, size.y * .36 + 2.0 * press_amount)
-	var r = minf(size.x * .14, size.y * .17) * (1.0 + .04 * hover_amount)
+	Soft.draw_plate(self, size, role, hover_amount, press_amount, 0.0, disabled, 24.0)
+	var center = Vector2(icon_x, size.y * .5 - 1.0 + 2.0 * press_amount)
+	var r = icon_side * .5 * (1.0 + .04 * hover_amount)
 	draw_icon(icon_kind(), center, r, Soft.text_color(role, 0.0, disabled))
 
 # Rounded rectangle with a smooth left-to-right gradient (each outline point coloured by x).

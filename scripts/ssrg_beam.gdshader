@@ -20,7 +20,15 @@ uniform float press_age = 10.0;       // seconds since the finger touched this l
 uniform float bar_half = 1.08;        // half the judgment bar's depth: the light stops at its near rim
 // The column's half-width on the judgment line, in world units (set from highway_3d.gd).
 uniform float beam_half_width = 2.4;
+// The two outermost lanes: the light runs on to the rail beside them, so no dark strip is left.
+// rail_side is -1 or 1 there (0 on every other lane), rail_reach where the rail's inner side is on
+// the judgment line (world units from the middle), rail_lift how high the rail floats over the road.
+uniform float rail_side = 0.0;
+uniform float rail_reach = 9.0;
+uniform float rail_lift = 0.0;
 varying float beam_centre;
+// Where the rail's inner side shows on the canvas at depth z: a straight line.
+float rail_at(float z){ return rail_reach*max(z+ssrg_beam_reach,0.0)/max(ssrg_beam_reach-rail_lift,0.001); }
 
 varying float world_z;
 
@@ -31,6 +39,8 @@ void vertex() {
 	if(ssrg_warp.x>0.5){
 		float section=max(0.0,1.0+world_z/ssrg_beam_reach);
 		rail_position.x*=section;
+		// The quad's outer side lies along the rail (a touch past it, for the edge's own softness).
+		if(synk_glow && VERTEX.x*rail_side>0.0) rail_position.x=rail_side*(rail_at(world_z)+0.15);
 		VERTEX=inverse(mat3(MODEL_MATRIX))*(rail_position-MODEL_MATRIX[3].xyz);
 	}
 }
@@ -54,7 +64,10 @@ void fragment() {
 		float z=rail_position.z;
 		float q=max(0.001,1.0+z/ssrg_beam_reach);                    // 1 on the line, 0 at the vanishing point
 		float closing=0.72+0.28*release_alpha;
-		float a=(rail_position.x/q-beam_centre)/(beam_half_width*closing);   // -1 and 1 on the column's edges
+		float across=rail_position.x/q-beam_centre;
+		// The light stays centred on the lane; only its outer half stretches to the rail.
+		float half_width=across*rail_side>0.0?max(rail_at(z)/q-abs(beam_centre),0.05):beam_half_width;
+		float a=across/(half_width*closing);   // -1 and 1 on the column's edges
 		float px=max(length(vec2(dFdx(a),dFdy(a))),0.0001);
 		float side=abs(a);
 		float inside=smoothstep(1.0+px,1.0-px,side);

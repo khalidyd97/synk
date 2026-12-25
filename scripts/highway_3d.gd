@@ -2369,6 +2369,15 @@ var ssrg_beam_release: Dictionary={}
 # SYNK mode's lit lane is as wide as a note's face (180 of its 212 px frame), a little inside its edges.
 const SYNK_TOUCH_BEAM_WIDTH = 176.0*SSRG_UNIT
 var synk_beam_press: Dictionary = {}   # lane -> seconds since the finger touched it
+# Where the rail beside the outermost lanes begins, so their light can run right up to it: x its
+# inner side on the judgment line, y how high it floats above the road (ssrg_beam.gdshader rail_reach).
+const SYNK_RAIL_INNER = 480.0*SSRG_UNIT   # the classic rails' inner line (assets/synk_mode/rail*.png)
+const HORIZON_RAIL_HALF = .21   # synk_horizon_floor.gdshader RAIL_TUBE, in lanes
+const HORIZON_RAIL_LIFT = .45   # synk_horizon_floor.gdshader RAIL_LIFT
+func synk_rail_inner() -> Vector2:
+	if game.synk_highway_design=="horizon" and ssrg_theme and ssrg_theme.original_stage:
+		return Vector2((ssrg_theme.original_stage.horizon_edge(self)-HORIZON_RAIL_HALF)*SSRG_STEP*width_at(1.0),HORIZON_RAIL_LIFT)
+	return Vector2(SYNK_RAIL_INNER,0.0)
 func update_finger_beams(delta: float = 0.0) -> void:
 	var touches: Array = game.pointers.values() if game.mode=="play" else (game.capture.gestures.values() if game.mode=="record" and game.capture else [])
 	var ssrg=game.uses_skd_stage()
@@ -2415,6 +2424,10 @@ func update_finger_beams(delta: float = 0.0) -> void:
 			beam.material_override.set_shader_parameter("synk_glow",synk)
 			if synk:
 				beam.material_override.set_shader_parameter("beam_half_width",beam_width*.5)
+				var rail=synk_rail_inner()
+				beam.material_override.set_shader_parameter("rail_side",-1.0 if i==0 else (1.0 if i==finger_beams.size()-1 else 0.0))
+				beam.material_override.set_shader_parameter("rail_reach",rail.x)
+				beam.material_override.set_shader_parameter("rail_lift",rail.y)
 				beam.material_override.set_shader_parameter("ssrg_beam_reach",SSRG_STAGE_DISTANCE)
 				beam.material_override.set_shader_parameter("press_age",float(synk_beam_press.get(i,10.0)))
 				beam.material_override.set_shader_parameter("bar_half",ssrg_theme.original_stage.judgment_bar_half(self) if ssrg_theme and ssrg_theme.original_stage else 1.08)

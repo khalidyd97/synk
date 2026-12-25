@@ -16,13 +16,12 @@ func run() -> void:
     g.start_game([SynkChart.note(3,4)],false)
     check(g.pause_button.anchor_right>.08 and g.pause_button.anchor_bottom>.105,"Gameplay pause control has a larger touch target")
     g.toggle_pause()
-    var gameplay_pause=g.primary.get_global_rect().size
+    var gameplay_pause=g.primary.size; var gameplay_card=g.modal.size
     g.set_mode("editor"); g.record_here()
     check(is_equal_approx(g.pause_button.anchor_right,.08) and is_equal_approx(g.pause_button.anchor_bottom,.105),"Recorder pause button retains its original dimensions")
     g.toggle_pause()
-    check(is_equal_approx(g.modal.anchor_top,0.0) and is_equal_approx(g.modal.anchor_bottom,1.0) and is_equal_approx(g.modal.anchor_left,0.0) and is_equal_approx(g.modal.anchor_right,1.0),"Recorder pause uses the same full-screen card as gameplay, without note speed")
-    check(is_equal_approx(g.primary.anchor_top,.45) and is_equal_approx(g.primary.anchor_bottom,.70) and not g.pause_speed.visible,"Recorder pause actions are large tiles")
-    check(g.primary.get_global_rect().size.y<gameplay_pause.y,"Gameplay pause actions enlarge independently of recorder actions")
+    check(g.modal.size.y<gameplay_card.y and is_equal_approx(g.modal.size.x,gameplay_card.x) and not g.pause_speed.visible,"Recorder pause is the same card without note speed")
+    check(is_equal_approx(g.primary.size.y,gameplay_pause.y),"Recorder pause actions are as tall as gameplay's")
     for n in editor_buttons: check(anchors(n).is_equal_approx(editor_buttons[n]),"Editor control geometry stays unchanged")
     for n in recorder_buttons: check(anchors(n).is_equal_approx(recorder_buttons[n]),"Recorder control geometry stays unchanged")
     check(anchors(g.studio.record_button).is_equal_approx(Vector4(.46,.02,.56,.075)),"Editor Record keeps its existing toolbar footprint")

@@ -1005,7 +1005,7 @@ func settings_gear(parent: Node,x: float,y: float,right: float,bottom: float) ->
 
 func pause_action(parent: Node,text: String,x: float,y: float,right: float,bottom: float,action: Callable,variant: String) -> Button:
 	var result=load("res://scripts/pause_action.gd").new()
-	result.text=text; result.caption_size=19; result.compact=true; result.variant=variant
+	result.text=text; result.caption_size=30; result.compact=true; result.variant=variant
 	rect(result,parent,x,y,right,bottom); result.pressed.connect(action)
 	return result
 
@@ -1068,35 +1068,25 @@ func build_ui() -> void:
 	var play_cover=preload("res://scripts/play_cover.gd").new(); play_cover.game=self
 	safe_parent("SafePlayCover").add_child(play_cover); stage_intro.play_cover=play_cover
 	results_screen=ResultsScreen.new(); results_screen.game=self; results_screen.theme=preload("res://scripts/game_theme.gd").arcade(); ui.add_child(results_screen)
-	# Pause uses a solid full-screen background and an opaque card.
+	# Pause: a compact card (scripts/pause_card.gd) over the dimmed stage.
 	pause_layer=CanvasLayer.new();pause_layer.name="PauseOverlay";pause_layer.layer=1000;add_child(pause_layer)
 	var pause_root=Control.new();pause_root.name="PauseRoot";pause_layer.add_child(pause_root)
 	pause_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# The pause card uses the menus' look (Inter Tight, sentence case, frosted card), not the gameplay theme.
 	pause_root.theme=preload("res://scripts/game_theme.gd").arcade()
-	pause_backdrop=ColorRect.new(); rect(pause_backdrop,pause_root,0,0,1,1); pause_backdrop.color=Color("101010")
-	pause_backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	modal=Panel.new(); rect(modal,safe_parent("SafeModal",pause_root),.19,.11,.81,.89)
-	preload("res://scripts/modal_input.gd").register(modal)
-	var pause_panel=StyleBoxFlat.new();pause_panel.bg_color=Color(1,1,1,.055);pause_panel.set_corner_radius_all(28);pause_panel.anti_aliasing=true
-	modal.add_theme_stylebox_override("panel",pause_panel)
-	modal_title=label(modal,"synk",.04,.025,.96,.17,48); modal_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	modal_title.add_theme_font_override("font",preload("res://scripts/arcade_style.gd").mono_bold()); modal_title.add_theme_color_override("font_color",Color("f4f1ea"))
-	modal_body=label(modal,"",.06,.17,.94,.43,22); modal_body.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; modal_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	pause_settings=settings_gear(modal,.885,.04,.955,.15)
-	primary=pause_action(modal,"PLAY",.23,.88,.77,.97,primary_action,"primary")
-	pause_restart=pause_action(modal,"RESTART",.36,.88,.64,.97,restart_from_pause,"secondary")
-	pause_home=pause_action(modal,"HOME",.66,.88,.94,.97,return_home,"nav")
-	# Test from here only: shares the BACK TO EDITOR slot, stacked under it.
-	pause_editor_here=pause_action(modal,"EDITOR AT THIS POINT",.66,.88,.94,.97,editor_at_pause_point,"nav")
+	pause_backdrop=ColorRect.new(); rect(pause_backdrop,pause_root,0,0,1,1); pause_backdrop.color=Color(0,0,0,.6)
+	# Takes the touches outside the card, so the pause button dimmed behind it cannot be tapped by accident.
+	pause_backdrop.mouse_filter=Control.MOUSE_FILTER_STOP
+	modal=preload("res://scripts/pause_card.gd").new(); rect(modal,safe_parent("SafeModal",pause_root),.25,.2,.75,.8)
+	preload("res://scripts/modal_input.gd").register(modal); modal.build(self)
+	modal_title=modal.state_label; modal_body=modal.body; pause_info=modal.info; pause_progress=modal.progress
+	pause_speed=modal.speed; pause_speed_label=modal.speed_label; pause_speed.value_changed.connect(change_pause_speed)
+	pause_settings=settings_gear(modal,.885,.04,.955,.15); modal.gear=pause_settings
+	primary=pause_action(modal,"PLAY",0,0,.1,.1,primary_action,"primary"); modal.primary=primary
+	pause_restart=pause_action(modal,"RESTART",0,0,.1,.1,restart_from_pause,"secondary"); modal.restart=pause_restart
+	pause_home=pause_action(modal,"HOME",0,0,.1,.1,return_home,"secondary"); modal.home=pause_home
+	pause_editor_here=pause_action(modal,"EDITOR AT THIS POINT",0,0,.1,.1,editor_at_pause_point,"secondary"); modal.editor_here=pause_editor_here
 	pause_editor_here.visible=false
-	pause_info=label(modal,"",.06,.20,.94,.30,22); pause_info.add_theme_color_override("font_color",Color("bcb7ad"))
-	pause_info.clip_text=true
-	pause_progress=Control.new(); rect(pause_progress,modal,.06,.31,.94,.335); pause_progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	pause_progress.draw.connect(draw_pause_progress)
-	pause_speed_label=label(modal,"Note speed",.06,.78,.40,.92,24); pause_speed_label.add_theme_color_override("font_color",Color("f4f1ea"))
-	pause_speed=preload("res://scripts/settings_screen.gd").Stepper.new(1,10,.1,3,"",1); rect(pause_speed,modal,.50,.78,.94,.92)
-	pause_speed.value_changed.connect(change_pause_speed)
 	actions=Control.new(); rect(actions,safe_parent("SafeActions"),0,0,1,1); actions.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	button(actions,"●  RECORD NEW",.02,.91,.20,.98,start_new_recording,"record")
 	button(actions,"PLAY SAVED",.22,.91,.39,.98,func(): start_game(saved_notes),"primary")
@@ -1527,47 +1517,12 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 	pause_home.visible=mode=="paused"; pause_restart.visible=mode=="paused"
 	settings_panel.visible=false; sync_helper.visible=false
 	var large_pause=mode=="paused" and paused_mode!="record"
-	var record_pause=mode=="paused" and paused_mode=="record"
 	# Recorder controls retain their compact layout; the recorder pause card matches the gameplay one minus note speed.
 	pause_button.anchor_right=.095 if mode=="play" or large_pause else .08
 	pause_button.anchor_bottom=.125 if mode=="play" or large_pause else .105
 	pause_button.caption_size=22 if mode=="play" or large_pause else 17
-	# Paused, the card fills the safe area (less a small margin) over the full-screen backdrop.
-	var pause_margin=preload("res://scripts/popup_fit.gd").MARGIN*size.y/819.0 if mode=="paused" else 0.0
-	modal.anchor_left=0.0 if mode=="paused" else .19; modal.anchor_right=1.0 if mode=="paused" else .81
-	modal.anchor_top=0.0 if mode=="paused" else .11
-	modal.anchor_bottom=1.0 if mode=="paused" else .89
-	modal.offset_left=pause_margin; modal.offset_top=pause_margin; modal.offset_right=-pause_margin; modal.offset_bottom=-pause_margin
-	modal_title.anchor_top=(.05 if large_pause else .07) if mode=="paused" else .025
-	modal_title.anchor_bottom=(.20 if large_pause else .25) if mode=="paused" else .17
-	modal_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if mode=="paused" else HORIZONTAL_ALIGNMENT_CENTER
-	modal_title.anchor_left=.06 if mode=="paused" else .04
-	for part in [pause_speed,pause_speed_label]: part.visible=large_pause
-	for part in [pause_info,pause_progress]: part.visible=mode=="paused"
-	pause_info.anchor_top=.20 if large_pause else .26; pause_info.anchor_bottom=.30 if large_pause else .38
-	pause_progress.anchor_top=.31 if large_pause else .40; pause_progress.anchor_bottom=.335 if large_pause else .432
-	if record_pause: pause_info.text=str(song.get("title",""))+"   ·   Recording"
-	if large_pause:
-		pause_info.text=str(song.get("title",""))+"   ·   "+preload("res://scripts/chart_levels.gd").label(features.current_variant)
-		pause_speed.sync_value(pause_speed_setting())
-	# Both pause cards fill the screen; the recorder's actions stay a little smaller than gameplay's.
-	var button_top=(.40 if large_pause else .45) if mode=="paused" else .88
-	var button_bottom=(.72 if large_pause else .70) if mode=="paused" else .97
-	for action_button in [primary,pause_restart,pause_home]:
-		action_button.anchor_top=button_top; action_button.anchor_bottom=button_bottom
-		action_button.caption_size=23 if mode=="paused" else (19 if action_button==primary else 17)
-	# Test from here: BACK TO EDITOR (the test's start) above EDITOR AT THIS POINT (the pause point).
-	var editor_pair=mode=="paused" and editor_test and paused_mode!="record"
-	pause_editor_here.visible=editor_pair
-	if editor_pair:
-		var middle=(button_top+button_bottom)*.5
-		pause_home.anchor_bottom=middle-.008
-		pause_editor_here.anchor_left=.66; pause_editor_here.anchor_right=.94
-		pause_editor_here.anchor_top=middle+.008; pause_editor_here.anchor_bottom=button_bottom
-		pause_home.caption_size=19; pause_editor_here.caption_size=19
-	modal_body.anchor_bottom=.65 if mode=="paused" else .43
-	primary.anchor_left=.06 if mode=="paused" else .23
-	primary.anchor_right=.34 if mode=="paused" else .77
+	if mode=="paused": modal.present()
+	else: pause_editor_here.visible=false
 	if mode=="menu":
 		lobby.show_gateway()
 		lobby.refresh()
@@ -1846,14 +1801,6 @@ func return_home(to_lobby: bool = false) -> void:
 		else: open_ssrg_playables()
 
 # Thin song progress bar with elapsed and total time.
-func draw_pause_progress() -> void:
-	var total=maxf(1.0,length()); var at=clampf(song_time/total,0.0,1.0)
-	var track=StyleBoxFlat.new(); track.bg_color=Color(1,1,1,.1); track.set_corner_radius_all(3)
-	pause_progress.draw_style_box(track,Rect2(0,0,pause_progress.size.x,pause_progress.size.y))
-	if at>0:
-		var fill=StyleBoxFlat.new(); fill.bg_color=Color("f3ece1"); fill.set_corner_radius_all(3)
-		pause_progress.draw_style_box(fill,Rect2(0,0,maxf(pause_progress.size.y,pause_progress.size.x*at),pause_progress.size.y))
-
 func restart_from_pause() -> void:
 	if mode!="paused": return
 	if pause_tween and pause_tween.is_running(): pause_tween.kill()
@@ -2767,8 +2714,7 @@ func toggle_pause(animate_transition:bool=true) -> void:
 			for entry in live:
 				if entry.started and not entry.done: entry.pointer=-999
 		if skd_flow: skd_flow.lobby_check=false
-		set_mode("paused",animate_transition); modal_title.text="Paused"; modal_body.text=""; primary.text="RESUME"
-		if paused_mode=="record": primary.text="RESUME REC"; pause_restart.text="RETRY TAKE"; pause_home.text="REVIEW TAKE"
+		set_mode("paused",animate_transition); modal_body.text=""
 		if pause_tween and pause_tween.is_running(): pause_tween.kill()
 		modal.pivot_offset=modal.size*.5; modal.scale=Vector2(.86,.86); modal.modulate.a=0
 		pause_backdrop.modulate.a=1
@@ -3264,19 +3210,6 @@ func _process(delta: float) -> void:
 	# songs hide the timing label; SYNK's own charts keep it.
 	timing_label.visible=mode=="play" and not auto_play and not counting and flash>0 and not finishing and not ssrg_imported_run()
 	timing_label.modulate.a=clampf(flash,0,1)
-	if mode=="paused" and ssrg_failed:
-		# A failed run cannot be resumed: only Retry and Song list, side by side.
-		primary.visible=false
-		pause_restart.text="RETRY"; pause_home.text="SONG LIST"
-		pause_restart.anchor_left=.06; pause_restart.anchor_right=.49
-		pause_home.anchor_left=.51; pause_home.anchor_right=.94
-	elif mode=="paused":
-		primary.visible=true
-		pause_restart.anchor_left=.36; pause_restart.anchor_right=.64
-		pause_home.anchor_left=.66; pause_home.anchor_right=.94
-		pause_home.text="REVIEW TAKE" if paused_mode=="record" else ("BACK TO EDITOR" if editor_test else ("EDITOR" if practice.active else "HOME"))
-		pause_restart.text="RETRY TAKE" if paused_mode=="record" else "RESTART"
-		primary.text="RESUME REC" if paused_mode=="record" else "RESUME"
 	var active_hold=mode=="play" and not counting and has_active_hold()
 	hold_pulse_time=hold_pulse_time+delta if active_hold else 0.0
 	var hold_pulse=(0.5+0.5*sin(hold_pulse_time*TAU*2.0))*.55 if active_hold else 0.0
@@ -4117,10 +4050,6 @@ func ssrg_game_over() -> void:
 	# audio-4: SKD ShowGameOverPopup (0x1438878) plays the Game_Over voice only with a member voice card
 	# (VoiceControl.IsVoiceUse); SYNK has none, so its fallback INGAME_SFX.GAMEOVER (PlaySfx(9) at 0x1438958) plays.
 	if ssrg_imported_run(): SkdAudio.play(self,"gameover")
-	# The reason sits on the line under the title, clear of the buttons.
-	modal_title.text="Failed";modal_body.text=""
-	pause_restart.text="RETRY";pause_home.text="SONG LIST"
-	pause_info.text=str(song.get("title",""))+"   ·   Life reached zero"
 
 func _audio_finished() -> void:
 	if mode=="record": stop_take()

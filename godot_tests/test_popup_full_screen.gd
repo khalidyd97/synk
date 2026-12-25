@@ -116,7 +116,10 @@ func run() -> void:
 	await fit_checks.call("Colour picker",sheet.shade,sheet.card)
 	sheet.queue_free()
 	game.start_game([SynkChart.note(5.0,6)],false,"full");game.toggle_pause()
-	await fit_checks.call("Pause menu",game.pause_backdrop,game.modal)
+	for i in 4: await process_frame
+	# SYNK's pause is a compact card (test_pause_card.gd), but its dimming still covers the whole display.
+	check(covers(game.pause_backdrop,Rect2(Vector2.ZERO,game.size)),"Pause menu: the shade covers the whole screen")
+	check(game.safe_area_rect.encloses(game.modal.get_global_rect()),"Pause menu: the card stays inside the safe area")
 	var f=FileAccess.open(prefs_path,FileAccess.WRITE);f.store_buffer(saved);f.close()
 	print("popup full screen: ","PASS" if failures==0 else "FAIL %d" % failures)
 	quit(1 if failures>0 else 0)
