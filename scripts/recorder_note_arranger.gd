@@ -8,6 +8,9 @@ var buttons: Dictionary = {}
 var shape_buttons: Dictionary = {}
 var selected_point_index = -1
 var selected_note_ref: Dictionary = {}
+# The end of the slide picked last ("start" or "end"), or "". With selected_point_index this is
+# the one point the nudge buttons act on; nothing picked, they move the whole note.
+var selected_end = ""
 var delete_point_button: Button
 # The second and third rows stay folded away until MORE is tapped, so the panel covers less of the track.
 var expanded = false
@@ -58,6 +61,10 @@ func _ready() -> void :
 		var preset = preset_names[i]
 		var b = tool_button(["ZIGZAG", "WAVE", "S-CURVE", "SWEEP", "MIRROR", "FLIP"][i], 2, i)
 		b.pressed.connect( func(): apply_preset(preset));preset_buttons[preset] = b
+	# After the shapes on its own row: puts a slide that broke in two back together.
+	join_button = tool_button("JOIN NEXT", 1, 5);join_button.pressed.connect(join_next)
+	join_button.tooltip_text = "Joins this slide with the next note into one slide"
+var join_button: Button
 var snap_button: Button
 var curve_button: Button
 var endpoint_buttons: Dictionary = {}
@@ -80,7 +87,7 @@ func more_column(list: Array, x: Array, panel: Panel) -> void:
 	panel.visible = not shown.is_empty()
 	panel.anchor_left = x[0];panel.anchor_right = x[1];panel.anchor_top = MORE_TOP;panel.anchor_bottom = y
 func lay_out_more() -> void:
-	more_column([shape_buttons.get("straighten"), shape_buttons.get("smooth"), curve_button, preset_buttons.get("zigzag"), preset_buttons.get("wave"), preset_buttons.get("s_curve"), preset_buttons.get("sweep"), preset_buttons.get("mirror"), preset_buttons.get("flip"), snap_button, delete_point_button], MORE_OUTER, plate)
+	more_column([join_button, shape_buttons.get("straighten"), shape_buttons.get("smooth"), curve_button, preset_buttons.get("zigzag"), preset_buttons.get("wave"), preset_buttons.get("s_curve"), preset_buttons.get("sweep"), preset_buttons.get("mirror"), preset_buttons.get("flip"), snap_button, delete_point_button], MORE_OUTER, plate)
 	more_column([endpoint_buttons.get("start"), endpoint_buttons.get("end")], MORE_INNER, inner_plate)
 const COLUMN_LEFT = 0.14
 const COLUMN_STEP = 0.0865
@@ -102,13 +109,21 @@ func selected_note() -> Dictionary: return game.arrange_selection.get("note", {}
 func _process(_delta: float) -> void :
 	var note = selected_note()
 	# The aids menu opens over this panel, so step aside while it is up.
-	visible = game.mode == "record" and game.arranging and not note.is_empty() and note.kind in ["hold", "slide"] and not (game.aids_drawer and game.aids_drawer.visible)
+	if not game.arranging and edit_mode == "draw": edit_mode = "shape"
+	var drawing_new = note.is_empty() and edit_mode == "draw"
+	visible = game.mode == "record" and game.arranging and (drawing_new or (not note.is_empty() and note.kind in ["hold", "slide"])) and not (game.aids_drawer and game.aids_drawer.visible)
 	if not visible:
 		for id in drags: game.arrange_touches.erase(id)
 		for id in draw_touches: game.arrange_touches.erase(id)
-		drags.clear();draw_touches.clear();blocked_touches.clear();selected_point_index = -1;selected_note_ref = {};return
+		drags.clear();draw_touches.clear();blocked_touches.clear();clear_picked();selected_note_ref = {};return
+	if drawing_new:
+		# Drawing a new slide: no note yet, so only the trace shows.
+		clear_picked();selected_note_ref = {}
+		plate.visible = false;inner_plate.visible = false;snap_button.visible = false;delete_point_button.visible = false
+		for b in extra_buttons: b.visible = false
+		queue_redraw();return
 	if not is_same(selected_note_ref, note):
-		selected_point_index = -1
+		clear_picked()
 		selected_note_ref = note
 	if selected_point_index >= note.path.size() - 1: selected_point_index = -1
 	var writable = game.recorder.writable(note) and drags.is_empty() and draw_touches.is_empty()
@@ -118,6 +133,7 @@ func _process(_delta: float) -> void :
 	# On the SKD surface the button turns its grid on and off.
 	snap_button.visible = expanded
 	for b in extra_buttons: b.visible = expanded
+	join_button.disabled = not writable or next_part(note).is_empty()
 	delete_point_button.visible = slide and expanded
 	delete_point_button.disabled = selected_point_index <= 0 or not writable
 	for operation in shape_buttons:
@@ -162,6 +178,8 @@ func handles() -> Array:
 			if count >= 24: break
 	return result
 var draw_touches: Dictionary = {}
+# The time under a finger that is on a trail: measured where the trail lies, not on the road below it.
+func trail_time_at(p: Vector2) -> float: return game.stage_time_at(p, game.field.world.trail_height())
 # Screen position of a (time, lane) point on the recorder highway, or null when off screen.
 func screen_point(at: float, lane: float) -> Variant:
 	var w = game.field.world
@@ -187,27 +205,169 @@ func _draw() -> void :
 	for handle in handles():
 		var point: Vector2 = handle.position
 		var color = Color("7ee9ff") if handle.kind == "start" else (Color("ffafcb") if handle.kind == "end" else Color("fff0ae"))
-		if handle.kind == "point" and handle.index == selected_point_index: color = Color("ffffff")
-		var radius = 14.0 if handle.kind == "point" else 19.0
+		var is_picked = (handle.kind == "point" and handle.index == selected_point_index) or handle.kind == selected_end
+		var radius = 18.0 if handle.kind == "point" else 22.0
 		draw_circle(point, radius + 4, Color(0, 0, 0, 0.75))
 		draw_arc(point, radius, 0, TAU, 32, color, 3, true)
-		draw_circle(point, 4, color)
+		# The picked one is filled: it is what the buttons move.
+		draw_circle(point, radius - 6 if is_picked else 4.0, color)
 		if handle.kind != "point": draw_string(preload("res://scripts/arcade_style.gd").sans(600), point + Vector2(-25, - radius - 10), handle.kind.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+	for id in drags: draw_readout(drags[id])
+	# The same while a new point is pulled out of the trail.
+	for id in game.arrange_touches:
+		var pulled: Dictionary = game.arrange_touches[id]
+		if pulled.get("gesture", "") == "bend" and pulled.has("bend_index"): draw_readout({"note": pulled.note, "kind": "point", "index": pulled.bend_index})
+
+# While a point is dragged the finger covers it, so its lane and row light up across the road and
+# a label above says where it is.
+func draw_readout(drag: Dictionary) -> void:
+	var at = handle_time(drag.note, drag.kind, int(drag.index)); var lane = handle_lane(drag.note, drag.kind, int(drag.index))
+	var left = screen_point(at, -.5); var right = screen_point(at, SynkChart.MAX_LANE + .5)
+	if left != null and right != null: draw_line(left, right, Color(1, 1, 1, .55), 2, true)
+	var column: Array = []
+	for i in 25:
+		var spot = screen_point(game.song_time - game.note_travel_seconds() * i / 24.0, lane)
+		if spot != null: column.append(spot)
+	if column.size() >= 2: draw_polyline(PackedVector2Array(column), Color(1, 1, 1, .3), 2, true)
+	var point = screen_point(at, lane)
+	if point == null: return
+	var font = preload("res://scripts/arcade_style.gd").sans(600); var text = place_text(at, lane)
+	var wide = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 32
+	var box = Rect2(clampf(point.x - wide * .5, 8, maxf(8, size.x - wide - 8)), point.y - size.y * .155, wide, 42)
+	# Near the top there is no room above the finger: beside it instead.
+	if box.position.y < size.y * .19: box.position = Vector2(minf(point.x + size.y * .1, size.x - wide - 8), maxf(size.y * .19, point.y - 21))
+	var back = StyleBoxFlat.new();back.bg_color = Color("f4f1ea");back.set_corner_radius_all(14);draw_style_box(back, box)
+	draw_string(font, box.position + Vector2(16, 29), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("17181b"))
+
+static func place_text(at: float, lane: float) -> String:
+	var number = lane + 1.0
+	return "Lane %s · %.2f s" % [str(roundi(number)) if absf(number - roundf(number)) < .01 else "%.1f" % number, at]
+
+# --- One picked point ------------------------------------------------------------------
+func clear_picked() -> void: selected_point_index = -1;selected_end = ""
+func pick_point(note: Dictionary, index: int) -> void: selected_note_ref = note;selected_point_index = index;selected_end = ""
+func picked() -> Dictionary:
+	var note = selected_note()
+	if note.is_empty() or note.kind not in ["hold", "slide"]: return {}
+	if selected_end != "": return {"kind": selected_end, "index": -1}
+	if note.kind == "slide" and selected_point_index > 0 and selected_point_index < note.path.size() - 1: return {"kind": "point", "index": selected_point_index}
+	return {}
+func picked_help() -> String:
+	var pick = picked()
+	if pick.is_empty(): return ""
+	var note = selected_note()
+	var title = {"start": "Start", "end": "End"}.get(pick.kind, "Point %d of %d" % [int(pick.index), note.path.size() - 2])
+	return "%s: %s. Drag it, or use Lane, Earlier and Later." % [title, place_text(handle_time(note, pick.kind, pick.index), handle_lane(note, pick.kind, pick.index)).to_lower()]
+
+# The nudge buttons on the picked point: one lane, or one grid step. False when they should move
+# the whole note instead (nothing picked, or a hold's lane, which has only one).
+func nudge_picked(steps: int, lanes: int) -> bool:
+	var pick = picked(); var note = selected_note()
+	if pick.is_empty() or (lanes != 0 and note.kind == "hold"): return false
+	if not drags.is_empty() or not game.recorder.writable(note): return true
+	var dt = 0.0; var at = handle_time(note, pick.kind, pick.index)
+	if steps != 0:
+		var step = game.recorder_grid_step()
+		var along = (at - game.chart_offset()) / step
+		var row = floorf(along + .02) + 1.0 if steps > 0 else ceilf(along - .02) - 1.0
+		dt = game.chart_offset() + row * step - at
+		var earliest = game.recorder.region.x if game.recorder.active and not game.arrange_selection.get("document", false) else 0.0
+		if at + dt < earliest - .001: return true
+	var lane = handle_lane(note, pick.kind, pick.index)
+	var edited = edit(note, pick.kind, dt, clampf(lane + lanes, 0, SynkChart.MAX_LANE) - lane, pick.index, game.length())
+	if steps != 0 and absf(handle_time(edited, pick.kind, pick.index) - at - dt) > .002:
+		game.tell("The next point is in the way.");return true
+	if edited == note: return true
+	begin_change()
+	if edited.kind == "slide": SynkChart.sync_connectors(edited)
+	replace_note(note, edited)
+	end_change()
+	return true
+
+# --- Joining two parts -------------------------------------------------------------------
+const JOIN_REACH = 1.0   # seconds: how far after this note the next part may start
+const JOIN_GAP = .2      # a break this short was a slip of the finger: one point, not a rest
+func note_list() -> Array: return game.document.notes if game.arrange_selection.get("document", false) else game.capture.notes
+# The nearest note that starts after this one ends.
+func next_part(note: Dictionary) -> Dictionary:
+	if note.is_empty() or note.kind not in ["hold", "slide"]: return {}
+	var finish = float(note.time) + float(note.duration); var best: Dictionary = {}; var soonest = JOIN_REACH
+	for other in note_list():
+		if is_same(other, note) or other.kind not in ["hold", "slide", "tap"] or not game.recorder.writable(other): continue
+		var gap = float(other.time) - finish
+		if gap >= -.03 and gap < soonest: soonest = gap;best = other
+	return best
+func join_next() -> void:
+	var note = selected_note(); var other = next_part(note)
+	if other.is_empty() or not drags.is_empty() or not game.recorder.writable(note): return
+	if note.kind == "hold" and "slide" in game.recorder.locks(): return
+	begin_change()
+	ensure_slide(note)
+	var path: Array = note.path.duplicate(true); var shift = float(other.time) - float(note.time)
+	var rest: Array = []
+	if other.kind == "slide": for point in other.path: rest.append(point.duplicate())
+	else:
+		rest.append({"offset": 0.0, "lane": float(other.lane)})
+		if other.kind == "hold": rest.append({"offset": float(other.duration), "lane": float(other.lane)})
+	for point in rest: point.offset = float(point.offset) + shift
+	var gap = float(rest[0].offset) - float(path[-1].offset)
+	if gap < JOIN_GAP and absf(float(rest[0].lane) - float(path[-1].lane)) <= 1.0 and rest.size() > 1:
+		# The finger slipped for a moment: the two ends are one point.
+		path[-1].offset = (float(path[-1].offset) + float(rest[0].offset)) * .5
+		path[-1].lane = float(rest[0].lane);rest.remove_at(0)
+	for point in rest:
+		if float(point.offset) > float(path[-1].offset) + .005: path.append(point)
+	note.duration = float(path[-1].offset)
+	var list = note_list()
+	for i in list.size():
+		if is_same(list[i], other): list.remove_at(i);break
+	if path.all(func(point): return is_equal_approx(float(point.lane), float(path[0].lane))):
+		note.kind = "hold";note.end_lane = note.lane;note.path = [];note.erase("checkpoints");note.erase("ssrg_path")
+	else: write_path(note, straight_only(path))
+	reselect(note)
+	clear_picked()
+	end_change()
+	if game.overlap_tools: game.overlap_tools.refresh()
+
+# Points that lie on the straight line between their neighbours say nothing.
+static func straight_only(path: Array) -> Array:
+	var result: Array = [path[0]]
+	for i in range(1, path.size() - 1):
+		var before: Dictionary = result[-1]; var after: Dictionary = path[i + 1]
+		var along = (float(path[i].offset) - float(before.offset)) / maxf(.001, float(after.offset) - float(before.offset))
+		if absf(float(path[i].lane) - lerpf(float(before.lane), float(after.lane), along)) > .02: result.append(path[i])
+	result.append(path[-1])
+	return result
+
+# Selects a note by itself, wherever it now sits in its list.
+func reselect(note: Dictionary) -> void:
+	var list = note_list()
+	for i in list.size():
+		if is_same(list[i], note): game.arrange_selection = {"note": note, "document": game.arrange_selection.get("document", false), "index": i};return
+
 func handle_event(id: int, p: Vector2, began: bool, ended: bool, canceled: bool) -> bool:
 	if draw_touches.has(id):
 		if canceled: draw_touches.erase(id);game.arrange_touches.erase(id)
 		elif ended:
-			finish_draw(draw_touches[id].samples)
+			var trace: Dictionary = draw_touches[id]
 			draw_touches.erase(id);game.arrange_touches.erase(id)
+			if p.distance_to(trace.start) < .012 and trace.samples.size() < 4:
+				# A tap, not a trace: it picks what is there, as always.
+				edit_mode = "shape"
+				game.arrange_pointer_event(id, p, true, false, false);game.arrange_pointer_event(id, p, false, true, false)
+				game.refresh_arrange_controls()
+			elif selected_note().is_empty(): draw_new(trace.samples)
+			else: finish_draw(trace.samples)
 		else:
 			var samples: Array = draw_touches[id].samples
-			var sample = Vector2(game.stage_time_at(p), game.arrange_lane_at(p))
+			var sample = Vector2(trail_time_at(p), game.arrange_lane_at(p))
 			if samples.is_empty() or samples[-1].distance_to(sample) > 0.02: samples.append(sample)
 		queue_redraw();return true
 	if began and edit_mode == "draw" and not game.dots_mode and draw_touches.is_empty() and drags.is_empty():
 		var draw_note = selected_note()
-		if not draw_note.is_empty() and game.recorder.writable(draw_note) and not game.outside_highway(p):
-			draw_touches[id] = {"samples": [Vector2(game.stage_time_at(p), game.arrange_lane_at(p))]}
+		var ready = can_draw_new() if draw_note.is_empty() else (draw_note.kind in ["hold", "slide"] and game.recorder.writable(draw_note))
+		if ready and not game.outside_highway(p):
+			draw_touches[id] = {"start": p, "samples": [Vector2(trail_time_at(p), game.arrange_lane_at(p))]}
 			game.arrange_touches[id] = {"kind": "handle"}
 			queue_redraw();return true
 	if blocked_touches.has(id):
@@ -222,7 +382,10 @@ func handle_event(id: int, p: Vector2, began: bool, ended: bool, canceled: bool)
 				game.document.undo_stack.resize(drag.undo_size);game.document.redo_stack = drag.redo
 				game.document.dirty = drag.was_dirty
 		elif not ended:
-			var dt = game.stage_time_at(p) - float(drag.pointer_time)
+			# A touch that only meant to pick the point must not shift it.
+			if not drag.moved and p.distance_to(drag.start) < .012: return true
+			drag.moved = true
+			var dt = trail_time_at(p) - float(drag.pointer_time)
 			var dl = game.arrange_lane_at(p) - float(drag.pointer_lane)
 			var before_time=handle_time(drag.note,drag.kind,int(drag.index))
 			var before_lane=handle_lane(drag.note,drag.kind,int(drag.index))
@@ -242,20 +405,35 @@ func handle_event(id: int, p: Vector2, began: bool, ended: bool, canceled: bool)
 	var note = selected_note()
 	if not began or edit_mode == "move" or game.dots_mode or note.is_empty() or not game.recorder.writable(note): return false
 	var local = get_global_transform_with_canvas().affine_inverse() * (p * game.size)
-	var best: Dictionary = {}; var distance = 29.0
+	# A fingertip is far wider than the ring it aims at: the nearest point within a fingertip is
+	# taken, unless another note is right under the finger.
+	var best: Dictionary = {}; var distance = maxf(29.0, size.y * GRAB)
 	for handle in handles():
 		var gap = local.distance_to(handle.position)
 		if gap < distance: distance = gap;best = handle
-	if best.is_empty(): return false
+	if not best.is_empty() and distance > 29.0 and other_note_nearer(note, p, distance / maxf(1.0, size.y)): best = {}
+	if best.is_empty():
+		if selected_point_index > 0 or selected_end != "":
+			# On the slide itself: the buttons move all of it again.
+			if game.arrange_note_distance(note, p) < .09: clear_picked();game.refresh_arrange_controls()
+		return false
 	for active in drags.values():
 		if is_same(active.note,note) and active.kind==best.kind and active.index==best.index:
 			blocked_touches[id]=true;return true
 	selected_note_ref = note
 	selected_point_index = int(best.index) if best.kind == "point" else -1
+	selected_end = "" if best.kind == "point" else str(best.kind)
 	var in_document = bool(game.arrange_selection.get("document", false))
-	drags[id] = {"kind": best.kind, "index": best.index, "note": note, "pointer_time": game.stage_time_at(p), "pointer_lane": game.arrange_lane_at(p), "applied_dt":0.0,"applied_dl":0.0,"changed": false, "document": in_document, "undo_size": game.document.undo_stack.size(), "redo": game.document.redo_stack.duplicate(true) if in_document else [], "was_dirty": game.document.dirty}
+	drags[id] = {"kind": best.kind, "index": best.index, "note": note, "pointer_time": trail_time_at(p), "pointer_lane": game.arrange_lane_at(p), "applied_dt":0.0,"applied_dl":0.0,"start": p, "moved": false, "changed": false, "document": in_document, "undo_size": game.document.undo_stack.size(), "redo": game.document.redo_stack.duplicate(true) if in_document else [], "was_dirty": game.document.dirty}
 	game.arrange_touches[id] = {"kind": "handle"};game.arrange_preview.request(best.at)
+	game.refresh_arrange_controls()
 	return true
+const GRAB = .07   # how far from a point a touch still takes it, in screen heights (about 5 mm)
+func other_note_nearer(note: Dictionary, p: Vector2, gap: float) -> bool:
+	for list in [game.capture.notes, game.document.notes]:
+		for other in list:
+			if not is_same(other, note) and other.kind not in game.recorder.locks() and game.arrange_note_distance(other, p) < gap: return true
+	return false
 static func replace_note(note: Dictionary, value: Dictionary) -> void :
 	note.clear();note.merge(value.duplicate(true))
 static func handle_time(note:Dictionary,kind:String,index:int)->float:
@@ -474,13 +652,41 @@ func apply_preset(preset: String) -> void:
 func finish_draw(samples: Array) -> void:
 	var note = selected_note()
 	if note.is_empty() or not game.recorder.writable(note): return
+	if trace_note(note, samples): edit_mode = "shape"
+	else: game.tell("Trace a longer line along the road.")
+	clear_picked();game.refresh_arrange_controls()
+
+func can_draw_new() -> bool:
+	return "slide" not in game.recorder.locks() and game.recorder.current_pass() in ["all", "slide"]
+
+# A trace on the empty road becomes a new slide of the take (a hold, if it stays on one lane).
+# Afterwards it is selected and ready to adjust.
+func draw_new(samples: Array) -> void:
+	if not can_draw_new(): return
+	var first = game.recorder.region.x if game.recorder.active else 0.0
+	var last = minf(game.song_time, game.length())
+	var note = SynkChart.note(0.0, 0, "slide")
+	if not trace_note(note, samples.filter(func(sample): return sample.x >= first and sample.x <= last), true):
+		game.tell("Trace a longer line along the road.");return
+	note.time = maxf(first, float(note.time))
+	if float(note.time) + float(note.duration) > game.length(): note.duration = game.length() - float(note.time);note.path[-1].offset = note.duration
+	if note.path.all(func(point): return is_equal_approx(float(point.lane), float(note.path[0].lane))) and "hold" not in game.recorder.locks() and game.recorder.current_pass() == "all":
+		note.kind = "hold";note.path = [];note.erase("ssrg_path");note.erase("checkpoints")
+	game.capture.notes.append(note)
+	game.capture.notes.sort_custom(func(a, b): return float(a.time) < float(b.time))
+	game.arrange_selection = {"note": note, "document": false, "index": 0};reselect(note)
+	edit_mode = "shape"
+	end_change()
+	if game.overlap_tools: game.overlap_tools.refresh()
+
+func trace_note(note: Dictionary, samples: Array, fresh: bool = false) -> bool:
 	var ordered = samples.duplicate();ordered.sort_custom( func(a, b): return a.x < b.x)
 	var clean: Array = []
 	for sample in ordered:
 		if sample.x < 0: continue
 		if clean.is_empty() or sample.x - clean[-1].x >= 0.01: clean.append(sample)
-	if clean.size() < 2 or clean[-1].x - clean[0].x < 0.1: return
-	begin_change()
+	if clean.size() < 2 or clean[-1].x - clean[0].x < 0.1: return false
+	if not fresh: begin_change()
 	var start = game.snap_slide_time(clean[0].x)
 	var finish = maxf(start + 0.1, game.snap_slide_time(clean[-1].x))
 	if note.kind == "hold": note.kind = "slide"
@@ -506,4 +712,5 @@ func finish_draw(samples: Array) -> void:
 		nodes.append(path[-1]);path=nodes
 	write_path(note, path)
 	selected_point_index = -1
-	end_change()
+	if not fresh: end_change()
+	return true

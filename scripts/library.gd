@@ -142,6 +142,8 @@ func delete_song(id: String) -> Error:
 	for path in [root_path.path_join("songs/" + str(entry.file)), root_path.path_join("covers/" + id + ".png")]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	SynkChartVersions.remove_all(id)
+	var tune = preload("res://scripts/melody_guide.gd").file_for(id)
+	if FileAccess.file_exists(tune): DirAccess.remove_absolute(tune)
 	songs.remove_at(index)
 	return atomic_write(root_path.path_join("songs/library.json"), songs)
 

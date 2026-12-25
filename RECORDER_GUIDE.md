@@ -249,6 +249,14 @@ Press **CORRECT** at the top. The transport pauses and the highway becomes edita
 4. Scroll from beside the highway to reach another time while keeping the selection.
 5. Use the type buttons to convert the selected note, or **DELETE** to remove it.
 6. For a hold or slide, **ADD POINTS** enables checkpoint editing along its trail.
+
+**Slides**
+
+- **Draw slide** (nothing selected): trace the slide on the road with one finger and lift. It lands on whole lanes and the grid, and stays selected. A straight trace becomes a hold. With a slide selected the button is **Redraw** and replaces its shape.
+- Touch near a point, or an end, to pick it (it fills in). Drag it, or use **◂ Lane**, **Lane ▸**, **Earlier** and **Later** to move only that point one step. **Delete point** removes it.
+- Pull the trail anywhere to add a point there. Touch the trail to let go of the point; the buttons then move the whole slide again.
+- **More → Join next** puts a slide that broke in two back together (the next part must start within a second).
+- Undo keeps the slide selected.
 7. Press **RECORD** to resume recording from the correction position.
 
 Locked types cannot be selected for correction. A focused pass also restricts the available conversion types.

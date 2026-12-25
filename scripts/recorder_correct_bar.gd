@@ -127,7 +127,8 @@ func _ready() -> void:
 	buttons.text.tooltip_text = "Insert typed letters or numbers as shaped slides"
 	buttons.number.tooltip_text = "Insert a number (0-9) drawn by at most two slides"
 	buttons.letter.tooltip_text = "Turn this hold or slide into a letter or number"
-	buttons.shape.tooltip_text = "Drag the trail to bend or stretch it"
+	buttons.shape.tooltip_text = "Drag a point to move it, or drag the trail to add one"
+	buttons.draw.tooltip_text = "Trace a slide on the road with your finger; it lands on whole lanes and the grid"
 	buttons.points.tooltip_text = "Tap the trail to add or remove a connector"
 	buttons.more.tooltip_text = "Snap, curves, endpoints and one-tap shapes"
 	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
@@ -151,7 +152,10 @@ func add(key: String, text: String, action: Callable) -> void:
 
 func choose_mode(key: String) -> void:
 	var arranger = game.note_arranger
-	arranger.edit_mode = "shape" if key == "points" else key
+	# Draw again turns drawing off.
+	arranger.edit_mode = "shape" if key == "points" or (key == "draw" and arranger.edit_mode == "draw" and not game.dots_mode) else key
+	arranger.clear_picked()
+	if key == "draw" and game.step_entry: game.toggle_step_entry()
 	game.dots_mode = key == "points" and not game.dots_mode
 	game.refresh_arrange_controls()
 
@@ -181,15 +185,17 @@ func wanted() -> Array:
 	if not game.overlap_tools.groups.is_empty(): keys.append("overlaps")
 	if note.is_empty():
 		keys.append_array(["text", "number", "step", "copy", "stagger"])
+		if game.note_arranger.can_draw_new(): keys.append("draw")
 		if not clipboard.is_empty(): keys.append("paste")
 		if game.step_entry: keys.append_array(["back", "rest"])
 		return keys
 	keys.append_array(["delete", "earlier", "later", "lane_left", "lane_right", "wild"])
 	if note.kind in ["hold", "slide"]:
 		if game.uses_skd_recorder_surface():
-			# SKD authors an ordered chain of discrete channel nodes. Freehand curves and
-			# text silhouettes belong to SYNK's Classic recorder, not the source format.
-			keys.append_array(["move","shape","points","more"])
+			# SKD authors an ordered chain of discrete channel nodes. A trace drawn here comes out
+			# as such a chain (whole lanes, on the grid); text silhouettes and curves belong to
+			# SYNK's Classic recorder, not the source format.
+			keys.append_array(["move","shape","draw","points","more"])
 		else: keys.append_array(MODES.keys()); keys.append_array(["more", "letter"])
 	return keys
 
@@ -455,6 +461,10 @@ func refresh() -> void:
 	buttons.fx.text = "✦ %d" % fx_list.cached_count if fx_list.cached_count > 0 else "✦ FX"
 	buttons.fx.set_selected(fx_list.card.visible)
 	buttons.step.set_selected(game.step_entry)
+	var arranger_now = game.note_arranger
+	buttons.draw.text = "Draw slide" if selected_note().is_empty() else "Redraw"
+	buttons.draw.set_selected(game.arranging and not game.dots_mode and arranger_now.edit_mode == "draw")
+	buttons.delete.text = "Delete point" if arranger_now.picked().get("kind", "") == "point" else "Delete"
 	var locks = game.recorder.locks()
 	var pass_name = game.recorder.current_pass()
 	if not game.arranging:

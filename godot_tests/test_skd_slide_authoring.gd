@@ -14,7 +14,7 @@ func run()->void:
 	check(not arranger.curve_button.visible and not arranger.preset_buttons.wave.visible,"SKD view hides curved and wave authoring")
 	check(arranger.shape_buttons.straighten.visible and not arranger.shape_buttons.smooth.visible,"SKD view keeps straight node-chain cleanup only")
 	var wanted:Array=game.correct_bar.wanted()
-	check(wanted.has("shape") and wanted.has("points") and not wanted.has("draw") and not wanted.has("letter"),"SKD toolbar exposes node and connector editing without freehand silhouettes")
+	check(wanted.has("shape") and wanted.has("points") and wanted.has("draw") and not wanted.has("letter"),"SKD toolbar exposes node, connector and trace editing without text silhouettes")
 	check(game.snap_slide_lane(4.37)==4.0,"SKD authoring always snaps to a whole channel")
 	var step=60.0/game.chart_bpm()/float(game.recorder.division)
 	var snapped=game.snap_slide_time(game.chart_offset()+step*2.37)
@@ -22,6 +22,11 @@ func run()->void:
 	var edited=arranger.edit(note,"point",.07,.42,1,5.0);arranger.snap_point(edited,1)
 	check(float(edited.path[1].lane)==6.0 and not edited.path[1].has("curve"),"Dragging a connector produces one straight whole-channel node")
 	var path=[{"offset":0.0,"lane":2.0,"curve":true},{"offset":step,"lane":4.4,"curve":true},{"offset":step*2.0,"lane":7.6,"curve":true},{"offset":1.0,"lane":8.0,"curve":true}]
+	var trace:Array=[]
+	for i in 41:trace.append(Vector2(1.0+i*.05,2.3+5.4*sin(i*.1)))
+	arranger.finish_draw(trace)
+	check(note.path.all(func(p):return not p.has("curve") and is_equal_approx(float(p.lane),roundf(float(p.lane)))),"A trace lands on the SKD grid as straight whole-channel nodes")
+	note.time=1.0;note.duration=1.0
 	arranger.write_path(note,path)
 	check(note.get("ssrg_path",false) and note.path.all(func(p):return not p.has("curve") and is_equal_approx(float(p.lane),roundf(float(p.lane)))),"Saved SKD slide is an ordered straight-segment channel chain")
 	check(note.get("checkpoints",[]).size()==note.path.size()-2,"Every inner SKD node is a playable connector")

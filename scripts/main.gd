@@ -38,6 +38,7 @@ var capture = SynkCapture.new()
 var recorder: Node
 var audio = AudioStreamPlayer.new()
 var mr: Node
+var melody: Node
 var beat_clock: Node
 var menu_music: AudioStreamPlayer
 var extras: Node
@@ -789,6 +790,7 @@ func _ready() -> void:
 	song = eclipse_song()
 	add_child(audio); demo_stream = SynkLibrary.synth_demo(); audio.stream = demo_stream
 	mr=load("res://scripts/mr_audio.gd").new(); mr.game=self; add_child(mr); mr.set_source(demo_stream)
+	melody=load("res://scripts/melody_guide.gd").new(); melody.game=self; add_child(melody); melody.set_source(demo_stream,"eclipse")
 	beat_clock=load("res://scripts/beat_clock.gd").new(); beat_clock.game=self; add_child(beat_clock)
 	menu_music=load("res://scripts/menu_music.gd").new(); menu_music.game=self; add_child(menu_music)
 	recorder=load("res://scripts/recorder_session.gd").new(); recorder.game=self; add_child(recorder)
@@ -1229,6 +1231,9 @@ func build_ui() -> void:
 	r = cell.call(2, 1);space_chords_button = button(aids_drawer, "", r[0], r[1], r[2], r[3], toggle_space_close_chords)
 	space_chords_button.tooltip_text = "Notes played together keep at least one empty lane between them: lanes 2 and 3 become 2 and 4."
 	update_space_chords_button()
+	r = cell.call(2, 2);melody.button = button(aids_drawer, "", r[0], r[1], r[2], r[3], melody.toggle)
+	melody.button.tooltip_text = "Draws the song's melody across the lanes to follow with a finger, with a bar where each note starts. Worked out on this device, once per song."
+	melody.refresh_button()
 	# Song and take: mark the song's parts at the playhead, and the next take's setup.
 	r = cell.call(3, 0);record_mark_buttons["verse2"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("verse2", song_time))
 	r = cell.call(3, 1);record_mark_buttons["bridge"] = button(aids_drawer, "", r[0], r[1], r[2], r[3], func(): mark_section("bridge", song_time))
@@ -2246,6 +2251,8 @@ func nudge_arrange_note(steps: int, lanes: int) -> void:
 	if not arranging or arrange_selection.is_empty(): return
 	var n: Dictionary = arrange_selection.note
 	if n.kind in recorder.locks(): return
+	# With one point of a slide picked, the buttons move that point.
+	if note_arranger and note_arranger.nudge_picked(steps, lanes): return
 	var in_document = bool(arrange_selection.get("document", false))
 	if in_document: document.checkpoint()
 	if steps != 0:
@@ -2825,8 +2832,8 @@ func refresh_arrange_controls() -> void :
 	dots_button.text = "●  CONNECTOR: ON" if dots_mode else "●  CONNECTOR: OFF"
 	dots_button.set_selected(dots_mode)
 	# One short line for what you can do right now.
-	if arranging and note_arranger and note_arranger.edit_mode == "draw" and not arrange_selection.is_empty():
-		record_help.text = "Trace the slide with one finger, then lift to apply."
+	if arranging and note_arranger and note_arranger.edit_mode == "draw" and not dots_mode:
+		record_help.text = "Trace the new slide on the road with one finger, then lift." if arrange_selection.is_empty() else "Trace the slide again with one finger, then lift."
 	elif arranging and dots_mode:
 		var dots_note: Dictionary = arrange_selection.get("note", {})
 		if dots_note.is_empty() or dots_note.kind not in ["hold", "slide"]: record_help.text = "Select a hold or slide, then tap its trail to add a connector."
@@ -2841,8 +2848,9 @@ func refresh_arrange_controls() -> void :
 		else:
 			var n: Dictionary = arrange_selection.note
 			if n.kind in ["hold", "slide"]:
-				var how = "Drag to move it." if note_arranger and note_arranger.edit_mode == "move" else "Drag the trail to bend or stretch it."
-				record_help.text = "%s, %.2f–%.2f s. %s" % [str(n.kind).capitalize(), float(n.time), float(n.time) + float(n.duration), how]
+				var how = "Drag to move it." if note_arranger and note_arranger.edit_mode == "move" else "Drag a point, or drag the trail to add one."
+				if note_arranger and note_arranger.picked_help() != "": record_help.text = note_arranger.picked_help()
+				else: record_help.text = "%s, %.2f–%.2f s. %s" % [str(n.kind).capitalize(), float(n.time), float(n.time) + float(n.duration), how]
 			else: record_help.text = "%s, lane %d, %.2f s. Drag to move it." % [str(n.kind).capitalize(), int(n.lane) + 1, float(n.time)]
 	else:
 		record_help.text = "Play the notes on the lanes. Listening for %s." % ", ".join(record_types.map(func(kind):return str(kind)))
@@ -2875,6 +2883,8 @@ func undo_record_note() -> void :
 func delete_arrange_note() -> void :
 	if not arranging or arrange_selection.is_empty(): return
 	if arrange_selection.note.kind in recorder.locks(): return
+	# With one point of a slide picked, Delete removes that point, not the slide.
+	if note_arranger and note_arranger.picked().get("kind", "") == "point": note_arranger.delete_selected_point();return
 	var index = int(arrange_selection.index)
 	if arrange_selection.document:
 		document.selected = index
@@ -3072,7 +3082,9 @@ func arrange_pointer_event(id: int, p: Vector2, began: bool, ended: bool, cancel
 		else:
 			arrange_selection = selected
 			refresh_arrange_controls()
-			arrange_touches[id] = {"kind": "note", "note": selected.note, "document": selected.document, "changed": false, "start_time": float(selected.note.time), "start_lane": float(selected.note.lane), "touch_time": stage_time_at(p), "touch_lane": arrange_lane_at(p), "start_p": p, "gesture": ""}
+			# A hold or slide is touched where its trail lies, a little above the road.
+			var height: float = field.world.trail_height() if selected.note.kind in ["hold", "slide"] else 0.0
+			arrange_touches[id] = {"kind": "note", "note": selected.note, "document": selected.document, "changed": false, "start_time": float(selected.note.time), "start_lane": float(selected.note.lane), "touch_time": stage_time_at(p, height), "height": height, "touch_lane": arrange_lane_at(p), "start_p": p, "gesture": ""}
 	if canceled or ended:
 		var finished: Dictionary = arrange_touches.get(id, {})
 		if ended and not canceled and finished.get("tap_clears", false) and p.distance_to(finished.start_p) < 0.012:
@@ -3101,12 +3113,12 @@ func arrange_pointer_event(id: int, p: Vector2, began: bool, ended: bool, cancel
 			point.lane = snap_slide_lane(lane)
 			var old_offset=float(point.offset)
 			var bend_index=int(touch.bend_index)
-			var raw_offset=float(touch.bend_offset)+stage_time_at(p)-float(touch.touch_time)
+			var raw_offset=float(touch.bend_offset)+stage_time_at(p,float(touch.height))-float(touch.touch_time)
 			raw_offset=snap_slide_time(float(n.time)+raw_offset)-float(n.time)
 			point.offset=clampf(raw_offset,float(n.path[bend_index-1].offset)+.005,float(n.path[bend_index+1].offset)-.005)
 			SynkChart.sync_connectors(n)
 			refresh_arrange_controls();return
-		var target_time = stage_time_at(p) - float(touch.touch_time) + float(touch.start_time)
+		var target_time = stage_time_at(p, float(touch.height)) - float(touch.touch_time) + float(touch.start_time)
 
 		if absf(target_time - float(touch.start_time)) > 0.001:
 			target_time = snap_recorder_move(target_time, minf(song_time, maxf(0, length() - float(n.duration))), n)
@@ -4437,7 +4449,7 @@ func select_song(index: int, open_studio: bool = false) -> bool:
 
 func apply_song(entry: Dictionary,stream: AudioStream, prepared: Dictionary = {}) -> void:
 	stop_audition(); song=entry; audio.stream=stream; cursor=0; loop_a=0; loop_b=minf(8,length()); loop_enabled=false
-	mr.set_source(stream)
+	mr.set_source(stream); melody.set_source(stream,str(entry.id))
 	var metadata=prepared if not prepared.is_empty() else song_metadata.get(str(song.id),{})
 	saved_notes=metadata.notes.duplicate(true) if metadata.has("notes") else library.load_chart(song.id)
 	document.load_notes(baseline_notes())
@@ -4586,11 +4598,18 @@ func commit_take_history() -> void :
 
 
 func restore_take(state: Dictionary) -> void :
+	var kept = arrange_selection.duplicate()
 	capture.notes = state.capture.duplicate(true)
 	if JSON.stringify(state.document) != JSON.stringify(document.notes):
 		document.notes = state.document.duplicate(true);document.selected = -1;document.dirty = true
 	take_state = state.duplicate(true)
-	arrange_selection.clear();arrange_touches.clear()
+	arrange_selection = {};arrange_touches.clear()
+	# The note being worked on stays selected through undo and redo.
+	if arranging and not kept.is_empty():
+		var list: Array = document.notes if kept.get("document", false) else capture.notes
+		var index = int(kept.get("index", -1))
+		if index >= 0 and index < list.size() and list[index].kind in ["hold", "slide"] and kept.note.kind in ["hold", "slide"] and float(list[index].time) < float(kept.note.time) + float(kept.note.duration) and float(list[index].time) + float(list[index].duration) > float(kept.note.time):
+			arrange_selection = {"note": list[index], "document": kept.get("document", false), "index": index}
 	refresh_arrange_controls();refresh_take_history_buttons()
 
 
@@ -4666,4 +4685,6 @@ func begin_trail_bend(touch: Dictionary, n: Dictionary, offset: float) -> void :
 		n.path.insert(index, {"offset": snappedf(offset, 0.001), "lane": lane})
 	SynkChart.sync_connectors(n)
 	touch.bend_index = index;touch.bend_lane = float(n.path[index].lane);touch.bend_offset = float(n.path[index].offset);touch.changed = true
+	# The point stays picked afterwards, so the buttons can fine-tune it.
+	if note_arranger: note_arranger.pick_point(n, index)
 
