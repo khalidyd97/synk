@@ -15,6 +15,29 @@ var frame_token: Variant=null
 ##    0x1442948-0x1442974); there is no SYNK sustain re-entry.
 ##  - Canceled is handled like Ended: the track becomes ENDED (UpdateInputParse 0x144290C-0x1442944).
 var skd_rules:=false
+## SYNK's own charts only (imported songs keep SKD's lanes): a finger between the rail and the outer
+## lane also plays the lane beside it, which SKD leaves with a dead strip a thumb wide. The outer
+## lane's own note always comes first. main.prepare_ssrg_input sets this every frame.
+var rail_reach:=false
+
+# The lane a finger at the rail plays: raw is the outer lane it is over (0 or 12). What a press was
+# taken for stays until the finger leaves the outer lane, or a hold or slide it carries moves on.
+func rail_channel(id:int,touch:Dictionary,raw:int,phase:int,candidates:Array) -> int:
+	if raw not in [0,12]:
+		touch.erase("ssrg_rail");return raw
+	var inner=1 if raw==0 else 11
+	var pressing=phase==0 and not touch.has("ssrg_rail")
+	var on_outer=false;var on_inner=false
+	for candidate in candidates:
+		if candidate.sustain!=true:
+			if not pressing:continue
+		elif candidate.owner!=id:continue
+		if candidate.channel==raw:on_outer=true
+		elif candidate.channel==inner:on_inner=true
+	if on_outer:touch.ssrg_rail=false
+	elif on_inner:touch.ssrg_rail=true
+	elif pressing:touch.ssrg_rail=false
+	return inner if touch.get("ssrg_rail",false) else raw
 
 func reset() -> void:
 	tracks.clear();consumed.clear();frame_token=null
@@ -76,6 +99,7 @@ func route(pointers:Dictionary,candidates:Array,keys:int,token:Variant) -> void:
 		var point:Vector2=touch.ssrg_ui
 		var phase=int(touch.get("ssrg_phase",2))
 		var raw=raw_channel(point,keys)
+		if rail_reach and keys==13:raw=rail_channel(int(id),touch,raw,phase,candidates)
 		if not GLOBAL_AREA.has_point(point):
 			touch.ssrg_aim={};touch.ssrg_origin=-1
 			if skd_rules:touch.ssrg_channel=-1

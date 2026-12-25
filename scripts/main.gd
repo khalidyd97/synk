@@ -394,8 +394,16 @@ func ssrg_note_scale() -> float: return SSRG_NOTE_SCALES[ssrg_note_scale_index()
 # everything else follow Settings > Visuals > Note size.
 func gameplay_note_size() -> float: return ssrg_note_scale() if ssrg_playable_run and not ssrg_forced_run else note_size
 
+# A touch on the road in SKD's canvas units. The road narrows into the distance, so a thumb straight
+# above the rail's foot lies far beside the road there; SKD drops such a touch. In SYNK's own charts
+# everything beside the road belongs to its outer lane.
+const RAIL_TOUCH_X = 600.0
+func ssrg_ui_point(point: Vector3) -> Vector2:
+	var at=Vector2(point.x/field.world.SSRG_UNIT,-point.z/field.world.SSRG_UNIT-234.0)
+	if ssrg_forced_run: at.x=clampf(at.x,-RAIL_TOUCH_X,RAIL_TOUCH_X)
+	return at
 func ssrg_touch_lane(point: Vector3, lane: float) -> bool:
-	var ui_point=Vector2(point.x/field.world.SSRG_UNIT,-point.z/field.world.SSRG_UNIT-234.0)
+	var ui_point=ssrg_ui_point(point)
 	var channel=lane*12.0/float(SynkChart.MAX_LANE)
 	return SsrgRules.contains_lane(ui_point,channel,ssrg_lane_count) or (roundi(channel) in [0,12] and SsrgRules.side_channel(ui_point,ssrg_lane_count)==roundi(channel))
 
@@ -3602,8 +3610,11 @@ func prepare_ssrg_input() -> void:
 		candidates.append(geometry)
 	for touch in pointers.values():
 		var point:Vector3=touch.ssrg_begin_world if touch.get("ssrg_pending_begin",false) and not touch.get("ssrg_canceled",false) else touch.world
-		touch.ssrg_ui=Vector2(point.x/field.world.SSRG_UNIT,-point.z/field.world.SSRG_UNIT-234.0)
+		touch.ssrg_ui=ssrg_ui_point(point)
+		# A finger that strays off the road while it holds a middle lane keeps that lane, as in SKD.
+		if not touch.get("ssrg_pending_begin",false) and int(touch.get("ssrg_channel",-1)) not in [0,1,11,12]:touch.ssrg_ui.x=point.x/field.world.SSRG_UNIT
 	ssrg_touch_router.skd_rules=ssrg_playable_run   # SSRG release rules for imported songs and SYNK charts alike
+	ssrg_touch_router.rail_reach=ssrg_forced_run
 	ssrg_touch_router.route(pointers,candidates,ssrg_lane_count,Vector2i(Engine.get_process_frames(),roundi(song_time*1000000)))
 
 func ssrg_sustain_owner(entry:Dictionary) -> int:
@@ -3647,7 +3658,9 @@ func update_ssrg_sustain(entry: Dictionary) -> void:
 		# rectangle. Do not reject that same aim with a narrower raw lane recheck.
 		# SKD treats Canceled like Ended (UpdateInputParse 0x144290C-0x1442944; release flag 0x1445070):
 		# in imported runs a cancelled owner touch can complete the end like a lift (judgement-6).
-		own_release=contact.get("ssrg_ended",false) and (ssrg_touch_lane(contact.world,lane) or aimed_here)
+		# A finger holding the lane beside the rail from the rail itself lifts there too.
+		var from_rail=bool(contact.get("ssrg_rail",false)) and int(contact.get("ssrg_channel",-1))==channel
+		own_release=contact.get("ssrg_ended",false) and (ssrg_touch_lane(contact.world,lane) or aimed_here or from_rail)
 		if own_release:state=SsrgSustain.TrackState.ENDED;chosen=release_owner
 	var was_contact=bool(entry.get("ssrg_contact",true))
 	entry.ssrg_contact=pointers.has(owner) and not pointers[owner].get("ssrg_ended",false) and (int(pointers[owner].get("ssrg_channel",-1))==channel or ssrg_touch_lane(pointers[owner].world,SynkChart.lane_at(entry.note,song_time)))
