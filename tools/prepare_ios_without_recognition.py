@@ -10,11 +10,9 @@ def prepare(project):
     source = path.read_text(encoding='utf-8-sig')
     if 'var recognition:Node' in source:
         lines = source.splitlines(keepends=True)
-        lines = [line for line in lines if not line.startswith('var recognition') and not line.startswith('const TOKEN_FILE=')]
+        lines = [line for line in lines if not line.startswith('var recognition') and not line.startswith('const TOKEN_FILE=')
+                 and not line.startswith(('\trecognition_button=action(', '\trecognition_button.caption_size'))]
         source = ''.join(lines)
-        start = source.index('\trecognition_button=action(')
-        end = source.index('\n\tvar rows=', start)
-        source = source[:start] + source[end:]
         start = source.index('\trecognition=preload(')
         end = source.index('\n\tvisible=false', start)
         source = source[:start] + source[end:]
