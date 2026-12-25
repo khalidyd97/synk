@@ -13,6 +13,8 @@ func run()->void:
 	var arranger=game.note_arranger;arranger.expanded=true;arranger._process(0)
 	check(not arranger.curve_button.visible and not arranger.preset_buttons.wave.visible,"SKD view hides curved and wave authoring")
 	check(arranger.shape_buttons.straighten.visible and not arranger.shape_buttons.smooth.visible,"SKD view keeps straight node-chain cleanup only")
+	check(game.correct_bar.wanted().has("more") and not game.correct_bar.wanted().has("shape"),"While More is open its tools take the toolbar's place")
+	arranger.expanded=false
 	var wanted:Array=game.correct_bar.wanted()
 	check(wanted.has("shape") and wanted.has("points") and wanted.has("draw") and not wanted.has("letter"),"SKD toolbar exposes node, connector and trace editing without text silhouettes")
 	check(game.snap_slide_lane(4.37)==4.0,"SKD authoring always snaps to a whole channel")

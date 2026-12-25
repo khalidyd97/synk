@@ -62,7 +62,7 @@ func refresh():
   count+=1
   list.add_child(flat_tile(entry) if host.flat() else tile(entry))
  if flat_empty:flat_empty.visible=host.flat() and count==0 and needle.is_empty()
- message.text="%d game%s  ·  Add game loads a game pack (make-game-pack.bat on a PC): songs, details, look and icon. Pack updates one game." % [count,"" if count==1 else "s"]
+ message.text="%d game%s  ·  Add game loads a game pack: songs, details, look and icon. Pack updates one game." % [count,"" if count==1 else "s"]
 # One game: its artwork (or a colour wash with its initials in the serif), the name below,
 # and how many songs it holds. Hovering lifts the tile a little. Flat: no drop shadow under the artwork.
 func tile(entry:Dictionary) -> Control:
@@ -240,50 +240,52 @@ func build_flat():
  # The song list's background, to every edge of the display.
  var e:Vector4=host.edge_bleed()
  var back_art=pic(flat_layer,"background",Rect2(-Vector2(e.x,e.z),size+Vector2(e.x+e.y,e.z+e.w)));back_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
- # Header: BACK, GAMES with its coral mark and the subtitle, EMPTY GAME, ADD GAME and settings.
- art_button(flat_layer,Rect2(Vector2(24,26)*u,Vector2(112,44)*u),"games_back",host.close,"BACK",Rect2(Vector2(36,0)*u,Vector2(66,44)*u))
- words(flat_layer,"GAMES",Rect2(Vector2(160,18)*u,Vector2(150,48)*u),36*u,800,FLAT_TEXT)
- pic(flat_layer,"games_title_mark",Rect2(Vector2(160,70)*u,Vector2(48,4)*u))
- var subtitle_w=maxf(0.0,right.call(714)-12*u-320*u)
- words(flat_layer,"Choose a game to see its songs",Rect2(Vector2(320,26)*u,Vector2(subtitle_w,44*u)),15*u,500,FLAT_MUTED)
- art_button(flat_layer,Rect2(Vector2(right.call(714),26*u),Vector2(150,44)*u),"games_btn_secondary",open_flat_dialog,"EMPTY GAME",Rect2(Vector2(10,0)*u,Vector2(130,44)*u))
- art_button(flat_layer,Rect2(Vector2(right.call(876),26*u),Vector2(180,44)*u),"games_btn_primary",func():choose_pack(""),"ADD GAME",Rect2(Vector2(40,0)*u,Vector2(130,44)*u),15,800,FLAT_DARK)
- var gear=art_button(flat_layer,Rect2(Vector2(right.call(1068),26*u),Vector2(44,44)*u),"icon_button",host.game.open_lobby_settings)
- gear.tooltip_text="Settings";pic(gear,"icon_settings",Rect2(Vector2(10,10)*u,Vector2(24,24)*u))
+ # Header: BACK, GAMES with its coral mark and the subtitle, EMPTY GAME, ADD GAME and settings. The buttons are
+ # LAYOUT.md's at 1.5 times, so each is a full finger-width on a phone.
+ art_button(flat_layer,Rect2(Vector2(24,14)*u,Vector2(168,66)*u),"games_back",host.close,"BACK",Rect2(Vector2(54,0)*u,Vector2(99,66)*u),18)
+ words(flat_layer,"GAMES",Rect2(Vector2(214,16)*u,Vector2(150,48)*u),36*u,800,FLAT_TEXT)
+ pic(flat_layer,"games_title_mark",Rect2(Vector2(214,68)*u,Vector2(48,4)*u))
+ var subtitle_w=maxf(0.0,right.call(527)-12*u-374*u)
+ if subtitle_w>230*u:words(flat_layer,"Choose a game to see its songs",Rect2(Vector2(374,25)*u,Vector2(subtitle_w,44*u)),17*u,500,FLAT_MUTED)
+ art_button(flat_layer,Rect2(Vector2(right.call(527),14*u),Vector2(225,66)*u),"games_btn_secondary",open_flat_dialog,"EMPTY GAME",Rect2(Vector2(12,0)*u,Vector2(201,66)*u),18)
+ art_button(flat_layer,Rect2(Vector2(right.call(764),14*u),Vector2(270,66)*u),"games_btn_primary",func():choose_pack(""),"ADD GAME",Rect2(Vector2(60,0)*u,Vector2(195,66)*u),19,800,FLAT_DARK)
+ var gear=art_button(flat_layer,Rect2(Vector2(right.call(1046),14*u),Vector2(66,66)*u),"icon_button",host.game.open_lobby_settings)
+ gear.tooltip_text="Settings";pic(gear,"icon_settings",Rect2(Vector2(17,17)*u,Vector2(32,32)*u))
  # Search (a pill the width of the screen, its magnifier at the left), the grid, the footer rule and hint.
  for node in [search,scroll,message]:node.set_anchors_preset(Control.PRESET_TOP_LEFT)
- search.position=Vector2(24,96)*u;search.size=Vector2(W-48*u,40*u)
+ search.position=Vector2(24,92)*u;search.size=Vector2(W-48*u,66*u)
  for key in ["normal","focus"]:
-  var field=StyleBoxFlat.new();field.bg_color=FLAT_SURFACE;field.set_corner_radius_all(roundi(20*u))
+  var field=StyleBoxFlat.new();field.bg_color=FLAT_SURFACE;field.set_corner_radius_all(roundi(33*u))
   field.border_color=Color(1,1,1,.12) if key=="normal" else Color(FLAT_CORAL,.8);field.set_border_width_all(maxi(1,roundi(1.5*u)))
-  field.content_margin_left=40*u;field.content_margin_right=12*u
+  field.content_margin_left=58*u;field.content_margin_right=12*u
   search.add_theme_stylebox_override(key,field)
- search.add_theme_font_override("font",host.inter(500));search.add_theme_font_size_override("font_size",roundi(15*u))
+ search.add_theme_font_override("font",host.inter(500));search.add_theme_font_size_override("font_size",roundi(18*u))
  search.add_theme_color_override("font_color",FLAT_TEXT);search.add_theme_color_override("font_placeholder_color",FLAT_MUTED);search.add_theme_color_override("caret_color",FLAT_CORAL)
  if search.has_node("SearchIcon"):search.get_node("SearchIcon").free()
- var glass=pic(search,"icon_search",Rect2(Vector2(16,12)*u,Vector2(16,16)*u));glass.name="SearchIcon"
- scroll.position=Vector2(24,160)*u;scroll.size=Vector2(W-48*u,maxf(0.0,H-46*u-160*u))
+ var glass=pic(search,"icon_search",Rect2(Vector2(24,22)*u,Vector2(22,22)*u));glass.name="SearchIcon"
+ scroll.position=Vector2(24,172)*u;scroll.size=Vector2(W-48*u,maxf(0.0,H-46*u-172*u))
  list.add_theme_constant_override("h_separation",roundi(22*u));list.add_theme_constant_override("v_separation",roundi(22*u))
  var rule=pic(flat_layer,"games_footer_rule",Rect2(Vector2(24*u,H-46*u),Vector2(W-48*u,maxf(1.0,u))))
  rule.name="FooterRule"
  # One line (cut with an ellipsis): wrapped, it grew taller than the screen and fell off the bottom.
  message.autowrap_mode=TextServer.AUTOWRAP_OFF;message.clip_text=true;message.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
  message.position=Vector2(24*u,H-38*u);message.size=Vector2(W-48*u,28*u)
- message.add_theme_font_override("font",host.inter(500));message.add_theme_font_size_override("font_size",roundi(13*u));message.add_theme_color_override("font_color",FLAT_MUTED)
+ message.add_theme_font_override("font",host.inter(500));message.add_theme_font_size_override("font_size",roundi(16.5*u));message.add_theme_color_override("font_color",FLAT_MUTED)
  message.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
  # No games yet: the card stack, a title and a hint, centred.
  flat_empty=Control.new();flat_empty.name="EmptyGames";flat_layer.add_child(flat_empty);flat_empty.mouse_filter=Control.MOUSE_FILTER_IGNORE;flat_empty.visible=false
  var middle=W*.5
  pic(flat_empty,"games_empty",Rect2(Vector2(middle-120*u,213*u),Vector2(240,160)*u))
  words(flat_empty,"No games yet",Rect2(Vector2(middle-320*u,381*u),Vector2(640,34)*u),24*u,800,FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER)
- words(flat_empty,"ADD GAME loads a game pack; EMPTY GAME starts one you fill yourself.",Rect2(Vector2(middle-320*u,421*u),Vector2(640,28)*u),15*u,500,FLAT_MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+ words(flat_empty,"ADD GAME loads a game pack; EMPTY GAME starts one you fill yourself.",Rect2(Vector2(middle-320*u,421*u),Vector2(640,28)*u),17*u,500,FLAT_MUTED,HORIZONTAL_ALIGNMENT_CENTER)
  build_flat_dialog()
 
 # One game (game_tile, 200x268): its icon (or placeholder art with its initials) in the rounded slot, PACK (a
 # check once installed) and ICON over the top right, the name and song count. Pressed: the coral edge, 0.98.
 func flat_tile(entry:Dictionary)->Control:
  var u=unit();var tile_size=Vector2(200,268)*u
- var holder=Control.new();holder.custom_minimum_size=tile_size;holder.name="Tile_"+str(entry.id)
+ # PACK and ICON sit in a row under the tile, each a full finger tall.
+ var holder=Control.new();holder.custom_minimum_size=tile_size+Vector2(0,74)*u;holder.name="Tile_"+str(entry.id)
  var button=art_button(holder,Rect2(Vector2.ZERO,tile_size),"game_tile",func():if not preload("res://scripts/drag_scroll.gd").was_dragged(scroll):host.open_game(entry.id))
  button.focus_mode=Control.FOCUS_ALL;button.pivot_offset=tile_size*.5
  button.button_down.connect(func():button.create_tween().tween_property(button,"scale",Vector2.ONE*.98,.07))
@@ -298,15 +300,23 @@ func flat_tile(entry:Dictionary)->Control:
   words(button,str(entry.badge),Rect2(Vector2(24,120)*u,Vector2(140,56)*u),40*u,800,FLAT_TEXT).name="Initials"
  var title=words(button,str(entry.name),Rect2(Vector2(12,198)*u,Vector2(176,30)*u),18*u,700,FLAT_TEXT);title.name="Name"
  title.mouse_filter=Control.MOUSE_FILTER_IGNORE
- words(button,"%d song%s" % [int(entry.count),"" if int(entry.count)==1 else "s"],Rect2(Vector2(12,230)*u,Vector2(176,24)*u),13*u,500,FLAT_MUTED).mouse_filter=Control.MOUSE_FILTER_IGNORE
+ words(button,"%d song%s" % [int(entry.count),"" if int(entry.count)==1 else "s"],Rect2(Vector2(12,230)*u,Vector2(176,24)*u),16.5*u,500,FLAT_MUTED).mouse_filter=Control.MOUSE_FILTER_IGNORE
  var has_pack=CATALOG.has_pack(entry.id)
- var pack:Button
- if has_pack:pack=art_button(holder,Rect2(Vector2(104,20)*u,Vector2(76,26)*u),"tile_chip_done",func():choose_pack(entry.id),"PACK",Rect2(Vector2(5,0)*u,Vector2(43,26)*u),11,700,FLAT_AMBER)
- else:pack=art_button(holder,Rect2(Vector2(120,20)*u,Vector2(60,26)*u),"tile_chip",func():choose_pack(entry.id),"PACK",Rect2(Vector2(5,0)*u,Vector2(50,26)*u),11)
+ var pack=chip(holder,Rect2(Vector2(0,276)*u,Vector2(106,66)*u),"PACK ✓" if has_pack else "PACK",func():choose_pack(entry.id),FLAT_AMBER if has_pack else FLAT_TEXT)
  pack.name="Pack";pack.tooltip_text="Load this game's own videos (game pack .zip)"
- var icon=art_button(holder,Rect2(Vector2(120,52)*u,Vector2(60,26)*u),"tile_chip",func():choose_icon(entry.id),"ICON",Rect2(Vector2(5,0)*u,Vector2(50,26)*u),11)
+ var icon=chip(holder,Rect2(Vector2(112,276)*u,Vector2(88,66)*u),"ICON",func():choose_icon(entry.id),FLAT_TEXT)
  icon.name="Icon";icon.tooltip_text="Use your own artwork for this game"
  return holder
+
+# A small tile action: a rounded plate with a word, as tall as a finger.
+func chip(parent:Control,rect:Rect2,caption:String,callback:Callable,color:Color)->Button:
+ var u=unit();var button=Button.new();button.focus_mode=Control.FOCUS_NONE;parent.add_child(button);button.position=rect.position;button.size=rect.size
+ for state in ["normal","hover","pressed","disabled","focus"]:
+  var style=StyleBoxFlat.new();style.bg_color=FLAT_SURFACE.lightened(.08 if state=="pressed" else 0.0);style.set_corner_radius_all(roundi(18*u))
+  style.border_color=Color(1,1,1,.12);style.set_border_width_all(maxi(1,roundi(1.5*u)));button.add_theme_stylebox_override(state,style)
+ button.pressed.connect(func():if not preload("res://scripts/drag_scroll.gd").was_dragged(scroll):callback.call())
+ words(button,caption,Rect2(Vector2.ZERO,rect.size),16.5*u,700,color,HORIZONTAL_ALIGNMENT_CENTER).mouse_filter=Control.MOUSE_FILTER_IGNORE
+ return button
 
 # ADD A GAME: an in-game popup over a full-screen dim (#0E0C10 at 72%), replacing the system dialog: the
 # card, the name field (coral edge while typing), CANCEL and ADD GAME. Enter adds it too.
@@ -319,20 +329,20 @@ func build_flat_dialog():
  dim.position=-Vector2(e.x,e.z);dim.size=size+Vector2(e.x+e.y,e.z+e.w)
  dim.gui_input.connect(func(event):if event is InputEventMouseButton and event.pressed:close_flat_dialog())
  var card=Control.new();card.name="Card";flat_dialog.add_child(card);card.mouse_filter=Control.MOUSE_FILTER_STOP
- card.size=Vector2(520,248)*u;card.position=(size-card.size)*.5
+ card.size=Vector2(560,300)*u;card.position=(size-card.size)*.5
  pic(card,"dialog_card",Rect2(Vector2.ZERO,card.size))
- words(card,"ADD A GAME",Rect2(Vector2(40,40)*u,Vector2(440,30)*u),22*u,800,FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER)
- words(card,"An empty game: add its songs from its song list.",Rect2(Vector2(40,70)*u,Vector2(440,24)*u),14*u,500,FLAT_MUTED,HORIZONTAL_ALIGNMENT_CENTER)
- flat_field=LineEdit.new();flat_field.name="Name";card.add_child(flat_field);flat_field.position=Vector2(40,104)*u;flat_field.size=Vector2(440,48)*u
+ words(card,"ADD A GAME",Rect2(Vector2(40,34)*u,Vector2(480,32)*u),24*u,800,FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER)
+ words(card,"An empty game: add its songs from its song list.",Rect2(Vector2(40,68)*u,Vector2(480,26)*u),16.5*u,500,FLAT_MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+ flat_field=LineEdit.new();flat_field.name="Name";card.add_child(flat_field);flat_field.position=Vector2(40,104)*u;flat_field.size=Vector2(480,66)*u
  flat_field.placeholder_text="Game name";flat_field.max_length=80
  for key in ["normal","focus"]:
   var style=StyleBoxTexture.new();style.texture=art("text_field_focus" if key=="focus" else "text_field")
   style.content_margin_left=16*u;style.content_margin_right=16*u;flat_field.add_theme_stylebox_override(key,style)
- flat_field.add_theme_font_override("font",host.inter(500));flat_field.add_theme_font_size_override("font_size",roundi(16*u))
+ flat_field.add_theme_font_override("font",host.inter(500));flat_field.add_theme_font_size_override("font_size",roundi(20*u))
  flat_field.add_theme_color_override("font_color",FLAT_TEXT);flat_field.add_theme_color_override("font_placeholder_color",FLAT_MUTED);flat_field.add_theme_color_override("caret_color",FLAT_CORAL)
  flat_field.text_submitted.connect(func(_value):confirm_flat_dialog())
- art_button(card,Rect2(Vector2(40,176)*u,Vector2(200,52)*u),"dialog_cancel",close_flat_dialog,"CANCEL",Rect2(Vector2(12,0)*u,Vector2(176,52)*u),16).name="Cancel"
- art_button(card,Rect2(Vector2(280,176)*u,Vector2(200,52)*u),"dialog_confirm",confirm_flat_dialog,"ADD GAME",Rect2(Vector2(12,0)*u,Vector2(176,52)*u),16,800,FLAT_DARK).name="Confirm"
+ art_button(card,Rect2(Vector2(40,196)*u,Vector2(232,66)*u),"dialog_cancel",close_flat_dialog,"CANCEL",Rect2(Vector2(12,0)*u,Vector2(208,66)*u),18).name="Cancel"
+ art_button(card,Rect2(Vector2(288,196)*u,Vector2(232,66)*u),"dialog_confirm",confirm_flat_dialog,"ADD GAME",Rect2(Vector2(12,0)*u,Vector2(208,66)*u),18,800,FLAT_DARK).name="Confirm"
 func open_flat_dialog():
  if flat_dialog==null:return
  flat_field.clear();flat_dialog.visible=true;flat_field.grab_focus()

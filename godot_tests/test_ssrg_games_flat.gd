@@ -38,7 +38,7 @@ func run() -> void:
 		var card:Button=tile.get_child(0)
 		check(str(card.get_theme_stylebox("normal").texture.resource_path).ends_with("game_tile.png") and str(card.get_theme_stylebox("pressed").texture.resource_path).ends_with("game_tile_pressed.png"),"A tile is game_tile, with the coral edge when pressed")
 		check(tile.find_child("Pack",true,false)!=null and tile.find_child("Icon",true,false)!=null and tile.find_child("Name",true,false)!=null,"A tile has PACK, ICON and its name")
-		check(tile.custom_minimum_size.is_equal_approx(Vector2(200,268)*page.unit()),"Tiles are 200x268 on the canvas")
+		check(tile.custom_minimum_size.is_equal_approx(Vector2(200,342)*page.unit()),"Tiles are 200x268 on the canvas, with PACK and ICON in a finger-tall row under them")
 	var hint:Label=page.message
 	check(hint.is_visible_in_tree() and hint.get_global_rect().end.y<=page.get_global_rect().end.y+1.0 and hint.text.contains("game"),"The footer hint shows on screen")
 	# ADD A GAME: an in-game popup over a dim that covers the display.

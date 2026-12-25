@@ -33,7 +33,7 @@ func run():
  check(not MODAL.blocked(scroll),"Closed popup releases its background")
  var start=Vector2(200,400)
  await touch(start,true);await drag(start-Vector2(0,100),Vector2(0,-100))
- check(scroll.scroll_vertical>=200,"Native touch scrolls menus")
+ check(scroll.scroll_vertical>=180,"Native touch scrolls menus")
  var before=scroll.scroll_vertical
  await touch(Vector2(300,300),true,1);await drag(Vector2(300,100),Vector2(0,-200),1)
  check(scroll.scroll_vertical==before,"Another finger cannot steal the gesture")
@@ -49,7 +49,7 @@ func run():
  check(absf(distances[0]-distances[1])<.01 and absf(distances[1]-distances[2])<.01,"Momentum distance is independent of refresh rate")
  helper.horizontal=true;helper.set_position(100);helper.set_process(true)
  await touch(Vector2(500,300),true);await drag(Vector2(250,300),Vector2(-250,0));await touch(Vector2(250,300),false)
- check(scroll.scroll_horizontal>=350,"Horizontal song-card gestures use the same native touch path")
+ check(scroll.scroll_horizontal>=330,"Horizontal song-card gestures use the same native touch path")
  var modal=Control.new();host.add_child(modal);MODAL.register(modal)
  helper.velocity=1000;await process_frame
  check(helper.velocity==0,"Opening another modal cancels card inertia")

@@ -288,25 +288,23 @@ func _process(_delta: float) -> void :
 
 func text(parent: Node, value: String, font_size: int = 18) -> Label:
 	var label = Label.new();parent.add_child(label);label.text = value
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", maxi(22, font_size))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART;label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 func button(parent: Node, title: String, callback: Callable, role: String = "tool") -> Button:
-	var b = Action.new();b.text = title;b.variant = role;b.caption_size = 21;b.custom_minimum_size = Vector2(0, 60)
+	var b = Action.new();b.text = title;b.variant = role;b.caption_size = 24;b.custom_minimum_size = Vector2(0, 90)
 	parent.add_child(b);b.pressed.connect(callback);return b
 func choice(parent: Node, title: String, items: Array, current: int, callback: Callable) -> OptionButton:
 	text(parent, title, 16)
-	var picker = OptionButton.new();parent.add_child(picker);picker.custom_minimum_size.y = 56
-	picker.add_theme_font_size_override("font_size", 20)
-	picker.get_popup().add_theme_font_size_override("font_size", 20)
-	picker.get_popup().add_theme_constant_override("v_separation", 16)
+	var picker = OptionButton.new();parent.add_child(picker);picker.custom_minimum_size.y = 90
+	picker.add_theme_font_size_override("font_size", 24)
 	for item in items: picker.add_item(str(item))
 	picker.select(clampi(current, 0, items.size() - 1));picker.item_selected.connect(callback);return picker
 func number(parent: Node, title: String, value: float, low: float, high: float, step: float, callback: Callable) -> SpinBox:
 	text(parent, title, 16)
-	var spinner = SpinBox.new();parent.add_child(spinner);spinner.min_value = low;spinner.max_value = high;spinner.step = step;spinner.value = value;spinner.custom_minimum_size.y = 56
-	spinner.add_theme_font_size_override("font_size", 20)
+	var spinner = SpinBox.new();parent.add_child(spinner);spinner.min_value = low;spinner.max_value = high;spinner.step = step;spinner.value = value;spinner.custom_minimum_size.y = 90
+	spinner.add_theme_font_size_override("font_size", 24)
 	spinner.value_changed.connect(callback);return spinner
 func toggle(parent: Node, title: String, value: bool, callback: Callable) -> void :
 	var b = button(parent, title + (" · ON" if value else " · OFF"), func(): pass)
@@ -328,8 +326,8 @@ func shell(title: String, narrow: bool = false) -> Dictionary:
 	panel.set_meta("keep_caption_size", true)
 	style.bg_color = SHEET; style.border_color = Color(1, 1, 1, 0.07)
 	sheet_title(game.label(panel, title, 0.04, 0.015, 0.76, 0.11, 40))
-	var done = Action.new();done.text = "KEEP" if narrow else "DONE";done.variant = "primary";done.caption_size = 21
-	game.rect(done, panel, 0.79, 0.025, 0.96, 0.1)
+	var done = Action.new();done.text = "KEEP" if narrow else "DONE";done.variant = "primary";done.caption_size = 26
+	game.rect(done, panel, 0.79, 0.014, 0.97, 0.126)
 	done.pressed.connect( func():
 		if narrow: keep()
 		elif setup: setup.queue_free();setup = null)
@@ -354,26 +352,25 @@ func setup_group(parent: Node, title: String) -> VBoxContainer:
 
 # --- Recording setup: one line per setting, the everyday ones first -----------------------
 # A setting on one line: its name (and a short hint) on the left, its control on the right.
-func setup_line(parent: Node, title: String, hint: String, control: Control, width: float = 330) -> void:
+func setup_line(parent: Node, title: String, hint: String, control: Control, width: float = 440) -> void:
 	var line = HBoxContainer.new();parent.add_child(line);line.add_theme_constant_override("separation", 18)
 	var captions = VBoxContainer.new();line.add_child(captions);captions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	captions.size_flags_vertical = Control.SIZE_SHRINK_CENTER;captions.add_theme_constant_override("separation", 2)
-	text(captions, title, 20)
-	if hint != "": text(captions, hint, 15).add_theme_color_override("font_color", Color("9a968d"))
-	line.add_child(control);control.custom_minimum_size = Vector2(width, 54);control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text(captions, title, 25)
+	if hint != "": text(captions, hint, 22).add_theme_color_override("font_color", Color("9a968d"))
+	line.add_child(control);control.custom_minimum_size = Vector2(width, 90);control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 func setup_choice(parent: Node, title: String, hint: String, items: Array, current: int, callback: Callable) -> OptionButton:
 	var picker = OptionButton.new()
-	picker.add_theme_font_size_override("font_size", 19);picker.get_popup().add_theme_font_size_override("font_size", 20)
-	picker.get_popup().add_theme_constant_override("v_separation", 16)
+	picker.add_theme_font_size_override("font_size", 24)
 	for item in items: picker.add_item(str(item))
 	picker.select(clampi(current, 0, items.size() - 1));picker.item_selected.connect(callback)
 	setup_line(parent, title, hint, picker);return picker
 # An On / Off pill.
 func setup_switch(parent: Node, title: String, hint: String, value: bool, callback: Callable) -> Button:
-	var b = Action.new();b.text = "On" if value else "Off";b.variant = "secondary";b.caption_size = 19
+	var b = Action.new();b.text = "On" if value else "Off";b.variant = "secondary";b.caption_size = 24
 	b.toggle_mode = true;b.button_pressed = value;b.set_selected(value)
 	b.toggled.connect( func(on): b.text = "On" if on else "Off";b.set_selected(on);callback.call(on))
-	setup_line(parent, title, hint, b, 130);return b
+	setup_line(parent, title, hint, b, 170);return b
 
 func setup_summary() -> String:
 	var parts = ["Selected range" if use_range else "From the playhead"]
@@ -405,22 +402,22 @@ func show_setup(global_only: bool = false) -> void :
 		setup_choice(more, "Record one note type", "A pass that only listens for that type.", ["All types", "Taps only", "Holds only", "Slides only", "Flicks only"], ["all", "tap", "hold", "slide", "flick"].find(pass_kind), func(i): pass_kind = ["all", "tap", "hold", "slide", "flick"][i])
 		var chips = HBoxContainer.new();chips.add_theme_constant_override("separation", 8)
 		for kind in SynkChart.TYPES:
-			var chip = Action.new();chip.text = str(kind).capitalize() + "s";chip.variant = "secondary";chip.caption_size = 17
+			var chip = Action.new();chip.text = str(kind).capitalize() + "s";chip.variant = "secondary";chip.caption_size = 23
 			chip.toggle_mode = true;chip.button_pressed = kind in locked;chip.set_selected(kind in locked)
-			chip.custom_minimum_size = Vector2(88, 50);chips.add_child(chip)
+			chip.custom_minimum_size = Vector2(116, 90);chips.add_child(chip)
 			chip.toggled.connect( func(on):
 				chip.set_selected(on)
 				if on and kind not in locked: locked.append(kind)
 				elif not on: locked.erase(kind))
-		setup_line(more, "Lock finished types", "Locked types can't be replaced or corrected.", chips, 376)
+		setup_line(more, "Lock finished types", "Locked types can't be replaced or corrected.", chips, 490)
 	setup_choice(more, "Lead-in after Correct", "Music you hear before recording resumes.", ["1 second", "2 seconds", "3 seconds"], resume_lead - 1, func(i): resume_lead = i + 1;persist("resume_lead", i + 1))
-	setup_switch(more, "Rhythm guide", "A click on the beat, accented on the downbeat.", game.beat_clock.enabled, func(on):
+	setup_switch(more, "Rhythm guide", "A tick on every beat, louder on the first of each bar.", game.beat_clock.enabled, func(on):
 		game.beat_clock.enabled = on;game.beat_clock.last_time = -1;game.prefs.set_value("editor", "metronome", on);game.prefs.save("user://preferences.cfg"))
 	setup_choice(more, "Guide clicks on", "", ["Beats", "Eighths", "Sixteenths"], [1, 2, 4].find(game.beat_clock.subdivision), func(i): game.beat_clock.subdivision = [1, 2, 4][i];persist("guide_subdivision", game.beat_clock.subdivision))
 	var volume = SpinBox.new();volume.min_value = -30;volume.max_value = 0;volume.step = 1;volume.value = game.beat_clock.guide_db;volume.suffix = "dB"
-	volume.add_theme_font_size_override("font_size", 19)
+	volume.add_theme_font_size_override("font_size", 24)
 	volume.value_changed.connect( func(v): game.beat_clock.guide_db = v;persist("guide_db", v))
-	setup_line(more, "Guide volume", "", volume, 200)
+	setup_line(more, "Guide volume", "", volume, 340)
 
 func show_review() -> void :
 	if takes.is_empty(): return
@@ -441,12 +438,12 @@ func show_review() -> void :
 	plate.set_border_width_all(1);plate.set_corner_radius_all(26);plate.shadow_color = Color(0, 0, 0, 0.5);plate.shadow_size = 24
 	review_panel.add_theme_stylebox_override("panel", plate)
 	sheet_title(game.label(review_panel, "Take review", 0.035, 0.015, 0.8, 0.105, 42))
-	var where = game.label(review_panel, "%.2f–%.2f s  ·  %s  ·  %s" % [region.x, region.y, "Replace" if bool(config.get("replace", replace)) else "Layer", current_pass().capitalize()], 0.035, 0.105, 0.965, 0.16, 17)
+	var where = game.label(review_panel, "%.2f–%.2f s  ·  %s  ·  %s" % [region.x, region.y, "Replace" if bool(config.get("replace", replace)) else "Layer", current_pass().capitalize()], 0.035, 0.105, 0.965, 0.16, 22)
 	where.add_theme_color_override("font_color", Color("bcb7ad"))
 	# One card: what the take did, any timing flags, and (with several takes) which one to keep.
 	var card = review_column(review_panel, Rect2(0.035, 0.19, 0.93, 0.545), "THIS TAKE")
-	headline_label = text(card, "", 30)
-	compare_label = text(card, "", 20)
+	headline_label = text(card, "", 34)
+	compare_label = text(card, "", 24)
 	warnings_label = text(card, "", 17);warnings_label.add_theme_color_override("font_color", Color("bcb7ad"))
 	var titles: Array = []
 	for i in takes.size(): titles.append("Take %d · %d notes" % [i + 1, takes[i].notes.size()])
@@ -461,12 +458,12 @@ func show_review() -> void :
 		var first = setup_choice(splice, "First part from", "", titles, 0, func(_i): pass)
 		var second = setup_choice(splice, "Second part from", "", titles, selected_take, func(_i): pass)
 		var split = SpinBox.new();split.min_value = region.x;split.max_value = region.y;split.step = 0.001;split.value = (region.x + region.y) * 0.5;split.suffix = "s"
-		split.add_theme_font_size_override("font_size", 19)
-		setup_line(splice, "Switch takes at", "Song time where the second take takes over.", split, 200)
+		split.add_theme_font_size_override("font_size", 24)
+		setup_line(splice, "Switch takes at", "Song time where the second take takes over.", split, 420)
 		button(splice, "Apply combined take", func():
 			var combined = combine(first.selected, second.selected, split.value)
 			apply_take(combined);update_review();compare_label.text = "COMBINED · %d notes\n" % combined.size() + compare_label.text)
-	game.label(review_panel, "Keep take adds it to your draft only. Keep and save also saves the chart.", 0.035, 0.755, 0.965, 0.8, 17).add_theme_color_override("font_color", Color("bcb7ad"))
+	game.label(review_panel, "Keep take adds it to your draft only. Keep and save also saves the chart.", 0.035, 0.755, 0.965, 0.8, 22).add_theme_color_override("font_color", Color("bcb7ad"))
 	# Keep is the main action; the others are quieter, and discarding sits apart on the left.
 	review_action("DISCARD TAKE", 0.035, 0.175, func(): undo_take();close_review();game.tell("Take discarded."), "danger")
 	review_action("RECORD AGAIN", 0.29, 0.445, retry, "secondary")
@@ -474,16 +471,16 @@ func show_review() -> void :
 	review_action("KEEP TAKE", 0.62, 0.765, keep, "secondary")
 	# Keeps the take and saves the chart in one step, so the save is not forgotten.
 	review_action("KEEP AND SAVE", 0.775, 0.965, func(): keep();game.save_editor(), "primary")
-	replay_return = Action.new();replay_return.text = "BACK TO TAKE REVIEW";replay_return.variant = "primary";replay_return.caption_size = 21
+	replay_return = Action.new();replay_return.text = "BACK TO TAKE REVIEW";replay_return.variant = "primary";replay_return.caption_size = 24
 	# Solid, and wide enough to cover Chart tools, Record and Setup behind it while listening back.
-	game.rect(replay_return, safe, 0.315, 0.012, 0.645, 0.085);replay_return.pressed.connect(stop_preview);replay_return.visible = false
+	game.rect(replay_return, safe, 0.315, 0.008, 0.645, 0.125);replay_return.pressed.connect(stop_preview);replay_return.visible = false
 	preload("res://scripts/interface_life.gd").mount(review_panel)
 	Motion.pop(review_panel)
 	update_review()
 
 func review_action(title: String, left: float, right: float, callback: Callable, role: String) -> void :
-	var action = Action.new();action.text = title;action.variant = role;action.caption_size = 21
-	game.rect(action, review_panel, left, 0.84, right, 0.955);action.pressed.connect(callback)
+	var action = Action.new();action.text = title;action.variant = role;action.caption_size = 24
+	game.rect(action, review_panel, left, 0.835, right, 0.965);action.pressed.connect(callback)
 
 func review_column(parent: Control, bounds: Rect2, title: String) -> VBoxContainer:
 	var panel = Panel.new();game.rect(panel, parent, bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)

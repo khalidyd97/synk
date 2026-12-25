@@ -15,19 +15,9 @@ var delete_point_button: Button
 # The second and third rows stay folded away until MORE is tapped, so the panel covers less of the track.
 var expanded = false
 var more_button: Button
-var plate: Panel
 var extra_buttons: Array = []
 func _ready() -> void :
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Dark plate behind the hold/slide edit rows so their text never sits on the bright highway.
-	plate = Panel.new();add_child(plate);plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.anchor_left = 0.132;plate.anchor_right = 0.668 + COLUMN_STEP;plate.anchor_top = 0.192;plate.anchor_bottom = 0.396
-	var plate_style = StyleBoxFlat.new();plate_style.bg_color = Color(0.05, 0.05, 0.06, 0.9)
-	plate_style.border_color = Color(1, 1, 1, 0.07);plate_style.set_border_width_all(1);plate_style.set_corner_radius_all(22)
-	plate_style.shadow_color = Color(0, 0, 0, 0.45);plate_style.shadow_size = 18
-	plate.add_theme_stylebox_override("panel", plate_style)
-	inner_plate = Panel.new();add_child(inner_plate);inner_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_plate.add_theme_stylebox_override("panel", plate_style)
 	# Three rows of six: tools · point and path edits · one-tap shapes.
 	# Row 1: how a touch on the highway edits the note, plus snapping and point delete.
 	for i in 4:
@@ -69,31 +59,21 @@ var snap_button: Button
 var curve_button: Button
 var endpoint_buttons: Dictionary = {}
 var preset_buttons: Dictionary = {}
-# What More opens: short rows beside Correct mode's right column, clear of the highway.
-# Where to look sits in the inner column (the track is narrow that high up), the reshaping
-# tools and Delete point in the outer one. Only what applies to the selected note shows.
-const MORE_TOP = 0.197
-const MORE_ROW = 0.058
-const MORE_OUTER = [0.772, 0.872]
-const MORE_INNER = [0.694, 0.764]
-var inner_plate: Panel
-func more_column(list: Array, x: Array, panel: Panel) -> void:
-	var shown = list.filter(func(b): return b != null and b.visible)
-	var y = MORE_TOP + 0.006
-	for b in shown:
-		b.anchor_left = x[0] + 0.005;b.anchor_right = x[1] - 0.005
-		b.anchor_top = y;b.anchor_bottom = y + MORE_ROW - 0.008
-		y += MORE_ROW
-	panel.visible = not shown.is_empty()
-	panel.anchor_left = x[0];panel.anchor_right = x[1];panel.anchor_top = MORE_TOP;panel.anchor_bottom = y
-func lay_out_more() -> void:
-	more_column([join_button, shape_buttons.get("straighten"), shape_buttons.get("smooth"), curve_button, preset_buttons.get("zigzag"), preset_buttons.get("wave"), preset_buttons.get("s_curve"), preset_buttons.get("sweep"), preset_buttons.get("mirror"), preset_buttons.get("flip"), snap_button, delete_point_button], MORE_OUTER, plate)
-	more_column([endpoint_buttons.get("start"), endpoint_buttons.get("end")], MORE_INNER, inner_plate)
+# What More opens: these take the right side's rows (recorder_correct_bar.gd lays them out, clear of
+# the highway), with Back at the bottom. Only what applies to the selected note shows.
+func more_rows(back: Button) -> Array:
+	var rows = [[endpoint_buttons.start, endpoint_buttons.end, snap_button, delete_point_button],
+		[preset_buttons.zigzag, preset_buttons.wave, preset_buttons.s_curve, preset_buttons.sweep],
+		[preset_buttons.mirror, preset_buttons.flip, curve_button],
+		[shape_buttons.smooth, shape_buttons.straighten], [join_button, back]]
+	return rows.map(func(row): return row.filter(func(b): return b == back or b.visible))
+func more_tools() -> Array:
+	return ([snap_button, delete_point_button] + extra_buttons).filter(func(b): return b.visible)
 const COLUMN_LEFT = 0.14
 const COLUMN_STEP = 0.0865
 func tool_button(text: String, row: int, column: int) -> Button:
 	var b = preload("res://scripts/recorder_action.gd").new();b.text = text
-	b.caption_size = 17;b.compact = true;b.variant = "tool";add_child(b)
+	b.caption_size = 23;b.compact = true;b.variant = "surface";add_child(b)
 	b.anchor_left = COLUMN_LEFT + column * COLUMN_STEP;b.anchor_right = b.anchor_left + COLUMN_STEP - 0.006
 	b.anchor_top = 0.202 + row * 0.083;b.anchor_bottom = b.anchor_top + 0.075
 	if row > 0: extra_buttons.append(b)
@@ -119,7 +99,7 @@ func _process(_delta: float) -> void :
 	if drawing_new:
 		# Drawing a new slide: no note yet, so only the trace shows.
 		clear_picked();selected_note_ref = {}
-		plate.visible = false;inner_plate.visible = false;snap_button.visible = false;delete_point_button.visible = false
+		snap_button.visible = false;delete_point_button.visible = false
 		for b in extra_buttons: b.visible = false
 		queue_redraw();return
 	if not is_same(selected_note_ref, note):
@@ -129,7 +109,6 @@ func _process(_delta: float) -> void :
 	var writable = game.recorder.writable(note) and drags.is_empty() and draw_touches.is_empty()
 	var slide = note.kind == "slide"
 	var skd_nodes=game.uses_skd_recorder_surface()
-	plate.visible = expanded;inner_plate.visible = expanded
 	# On the SKD surface the button turns its grid on and off.
 	snap_button.visible = expanded
 	for b in extra_buttons: b.visible = expanded
@@ -139,18 +118,17 @@ func _process(_delta: float) -> void :
 	for operation in shape_buttons:
 		shape_buttons[operation].visible = slide and expanded and (not skd_nodes or operation=="straighten")
 		shape_buttons[operation].disabled = not writable or (note.path.size() <= 2 if operation == "smooth" else note.path.size() == 2)
-	snap_button.text = "GRID · OFF" if game.grid_free else ("GRID · ON" if skd_nodes else {"free": "SNAP · OFF", "lanes": "SNAP · LANES", "beats": "SNAP · BEATS"}[game.slide_snap])
+	snap_button.text = "GRID OFF" if game.grid_free else ("GRID ON" if skd_nodes else {"free": "SNAP OFF", "lanes": "LANES", "beats": "BEATS"}[game.slide_snap])
 	snap_button.set_selected(not game.grid_free and (skd_nodes or game.slide_snap != "free"))
 	# Curve: the selected bend point, or every bend when none is selected.
 	var inner = inner_points(note)
 	curve_button.visible = slide and expanded and not skd_nodes
 	curve_button.disabled = not writable or inner.is_empty()
-	curve_button.text = "POINT CURVE" if selected_point_index > 0 else "CURVE ALL"
+	curve_button.text = "CURVE"
 	curve_button.set_selected(not inner.is_empty() and curved(note, inner))
 	for preset in preset_buttons:
 		preset_buttons[preset].visible=expanded and (not skd_nodes or preset in ["zigzag","mirror","flip"]) and (slide or preset != "flip")
 		preset_buttons[preset].disabled = not writable
-	if expanded: lay_out_more()
 	queue_redraw()
 func marker_point(note: Dictionary, at: float) -> Variant:
 	var w = game.field.world

@@ -8,7 +8,7 @@ static func arcade() -> Theme:
 	# Album Takeover: soft dark glass, rounded controls, paper-white highlight.
 	var A = preload("res://scripts/arcade_style.gd")
 	var t = Theme.new()
-	t.default_font = A.semi(); t.default_font_size = 18
+	t.default_font = A.semi(); t.default_font_size = 22
 	t.set_color("font_color", "Label", A.TEXT)
 	for type in ["Button", "OptionButton", "LineEdit", "PopupMenu", "TabContainer", "TabBar", "SpinBox", "CheckBox", "CheckButton", "TextEdit", "ItemList"]:
 		t.set_color("font_color", type, A.TEXT)
@@ -37,8 +37,8 @@ static func arcade() -> Theme:
 	menu.shadow_color = Color(0, 0, 0, .55); menu.shadow_size = 24; menu.shadow_offset = Vector2(0, 8)
 	t.set_stylebox("panel", "PopupMenu", menu)
 	t.set_stylebox("hover", "PopupMenu", A.slant_box(Color(1, 1, 1, .10), Color(0, 0, 0, 0), 0, 6))
-	t.set_constant("v_separation", "PopupMenu", 14); t.set_constant("h_separation", "PopupMenu", 12)
-	t.set_font_size("font_size", "PopupMenu", 20)
+	t.set_constant("v_separation", "PopupMenu", 44); t.set_constant("h_separation", "PopupMenu", 12)
+	t.set_font_size("font_size", "PopupMenu", 26)
 	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	t.set_color("font_disabled_color", "PopupMenu", Color(1, 1, 1, .35))
 	t.set_color("font_separator_color", "PopupMenu", A.MUTED)
@@ -50,17 +50,17 @@ static func arcade() -> Theme:
 		t.set_stylebox("tab_hovered", type, A.slant_box(Color(1, 1, 1, .08), Color(0, 0, 0, 0), 0, 10))
 		t.set_stylebox("tab_focus", type, A.slant_box(Color(0, 0, 0, 0), Color(A.CYAN, .6), 2, 10))
 	for type in ["HSlider", "VSlider"]:
-		var rail = StyleBoxFlat.new(); rail.bg_color = Color(1, 1, 1, .14); rail.set_corner_radius_all(3)
-		rail.content_margin_top = 3; rail.content_margin_bottom = 3
+		var rail = StyleBoxFlat.new(); rail.bg_color = Color(1, 1, 1, .14); rail.set_corner_radius_all(6)
+		rail.content_margin_top = 6; rail.content_margin_bottom = 6
 		t.set_stylebox("slider", type, rail)
-		var fill = StyleBoxFlat.new(); fill.bg_color = A.CYAN; fill.set_corner_radius_all(3)
+		var fill = StyleBoxFlat.new(); fill.bg_color = A.CYAN; fill.set_corner_radius_all(6)
 		t.set_stylebox("grabber_area", type, fill)
 		t.set_stylebox("grabber_area_highlight", type, fill)
-		var image = Image.create(28, 28, false, Image.FORMAT_RGBA8); image.fill(Color.TRANSPARENT)
-		for y in 28:
-			for x in 28:
-				var d = Vector2(x - 13.5, y - 13.5).length()
-				if d < 12.5: image.set_pixel(x, y, Color(A.CYAN, clampf(12.5 - d, 0, 1)))
+		var image = Image.create(52, 52, false, Image.FORMAT_RGBA8); image.fill(Color.TRANSPARENT)
+		for y in 52:
+			for x in 52:
+				var d = Vector2(x - 25.5, y - 25.5).length()
+				if d < 23: image.set_pixel(x, y, Color(A.CYAN, clampf(23 - d, 0, 1)))
 		var texture = ImageTexture.create_from_image(image)
 		t.set_icon("grabber", type, texture); t.set_icon("grabber_highlight", type, texture)
 	for type in ["VScrollBar", "HScrollBar"]:

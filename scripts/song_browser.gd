@@ -52,7 +52,7 @@ func place(node: Control,parent: Control,x: float,y: float,w: float,h: float,bas
     node.anchor_right=(x+w)/base.x; node.anchor_bottom=(y+h)/base.y
 func label(parent: Control,value: String,x: float,y: float,w: float,h: float,font_size: int,tint: Color=Color("f4f1ea"),base: Vector2=Vector2(1456,819)) -> Label:
     var n=Label.new(); place(n,parent,x,y,w,h,base); n.text=value; n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    n.add_theme_font_size_override("font_size",roundi(font_size*1.15)); n.add_theme_color_override("font_color",tint)
+    n.add_theme_font_size_override("font_size",maxi(22,roundi(font_size*1.15))); n.add_theme_color_override("font_color",tint)
     n.add_theme_font_override("font",Arcade.mono())
     n.mouse_filter=Control.MOUSE_FILTER_IGNORE; n.clip_text=true; n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; return n
 func button(parent: Control,value: String,x: float,y: float,w: float,h: float,callback: Callable,base: Vector2=Vector2(1456,819),primary: bool=false) -> Button:
@@ -75,7 +75,7 @@ func _ready() -> void:
     # Right: filters, search and the list.  Bottom right: Play, in the song's own colour.
     panel=card(canvas,40,28,690,770)
     var p=Vector2(690,770)
-    button(panel,"‹",4,0,64,64,lobby.show_gateway,p).caption_size=30
+    button(panel,"‹",0,-14,92,92,lobby.show_gateway,p).caption_size=36
     cover_glow=Panel.new(); place(cover_glow,panel,24,92,380,380,p); cover_glow.mouse_filter=Control.MOUSE_FILTER_IGNORE
     cover_glow.anchor_right=cover_glow.anchor_left; cover_glow.anchor_bottom=cover_glow.anchor_top
     cover_glow.offset_right=372; cover_glow.offset_bottom=372
@@ -88,16 +88,14 @@ func _ready() -> void:
     cover.mouse_filter=Control.MOUSE_FILTER_IGNORE; preload("res://scripts/screen_style.gd").round_cover(cover,10)
     title_label=label(panel,"",12,486,660,70,50,Color("f4f1ea"),p); title_label.add_theme_font_override("font",Arcade.SERIF)
     artist_label=label(panel,"",14,556,420,28,16,Arcade.SUBTLE,p)
-    metadata=HBoxContainer.new(); place(metadata,panel,14,588,420,28,p); metadata.add_theme_constant_override("separation",6)
+    metadata=HBoxContainer.new(); place(metadata,panel,14,588,420,32,p); metadata.add_theme_constant_override("separation",6)
     bpm=chip(); duration=chip(); genre=chip()
-    sections=OptionButton.new(); place(sections,panel,12,632,300,56,p)
+    sections=OptionButton.new(); place(sections,panel,12,628,388,86,p)
     sections.tooltip_text="Choose the full song, a verse, or the bridge"
     for key in ["full","verse1","verse2","bridge"]: sections.add_item(game.SECTION_NAMES[key])
-    sections.add_theme_font_size_override("font_size",20)
-    sections.get_popup().add_theme_font_size_override("font_size",21)
-    sections.get_popup().add_theme_constant_override("v_separation",16)
-    var section_style=box_style(Color(),Color(),28); section_style.set_corner_radius_all(28)
-    section_style.content_margin_left=22; section_style.content_margin_right=18
+    sections.add_theme_font_size_override("font_size",24)
+    var section_style=box_style(Color(),Color(),43); section_style.set_corner_radius_all(43)
+    section_style.content_margin_left=30; section_style.content_margin_right=26
     sections.add_theme_stylebox_override("normal",section_style)
     var section_focus=section_style.duplicate(); section_focus.bg_color=Color(1,1,1,.13)
     for state in ["hover","pressed","focus"]: sections.add_theme_stylebox_override(state,section_focus)
@@ -108,37 +106,37 @@ func _ready() -> void:
         popup.position=Vector2i(sections.get_screen_position()+Vector2(0,sections.size.y*k.y+6))
         popup.min_size=Vector2i(roundi(sections.size.x*k.x),0))
     sections.item_selected.connect(func(index): game.set_play_mode(["full","verse1","verse2","bridge"][index]); update_best())
-    details_label=label(panel,"",14,700,660,26,13,Arcade.MUTED,p)
+    details_label=label(panel,"",14,722,660,32,13,Arcade.MUTED,p)
     # Levels stand in a column beside the cover, one chip per chart (Lv 1-30), scrolling when many.
-    label(panel,"Level",440,84,200,26,15,Arcade.MUTED,p)
-    level_scroll=ScrollContainer.new(); place(level_scroll,panel,432,116,240,300,p)
+    label(panel,"Level",440,80,200,32,15,Arcade.MUTED,p)
+    level_scroll=ScrollContainer.new(); place(level_scroll,panel,432,118,240,398,p)
     level_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     level_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
     level_row=VBoxContainer.new(); level_scroll.add_child(level_row); level_row.add_theme_constant_override("separation",8)
-    level_empty=label(panel,"No charts yet",440,116,220,40,16,Arcade.DIM,p)
-    var best=card(panel,440,420,240,90,p,18)
-    best_label=label(best,"",0,0,240,24,13,Arcade.MUTED,Vector2(240,90))
-    best_value=label(best,"0",0,26,160,44,30,Color("f4f1ea"),Vector2(240,90)); best_value.add_theme_font_override("font",Arcade.SERIF)
-    rank_value=label(best,"—",160,26,80,44,30,Arcade.MAGENTA,Vector2(240,90)); rank_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    level_empty=label(panel,"No charts yet",440,122,240,40,16,Arcade.DIM,p)
+    var best=card(panel,440,622,240,96,p,18)
+    best_label=label(best,"",0,0,250,32,13,Arcade.MUTED,Vector2(240,90))
+    best_value=label(best,"0",0,36,160,54,34,Color("f4f1ea"),Vector2(240,90)); best_value.add_theme_font_override("font",Arcade.SERIF)
+    rank_value=label(best,"—",160,36,80,54,34,Arcade.MAGENTA,Vector2(240,90)); rank_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     rank_value.add_theme_font_override("font",Arcade.SERIF_ITALIC)
     # Right side.
-    var auto=preload("res://scripts/autoplay_toggle.gd").new(); place(auto,canvas,760,28,96,64)
+    var auto=preload("res://scripts/autoplay_toggle.gd").new(); place(auto,canvas,756,14,112,92)
     auto.toggled.connect(func(enabled): lobby.auto_enabled=enabled)
     var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=Arcade.CYAN
-    place(gear,canvas,868,28,64,64); gear.pressed.connect(func(): game.open_lobby_settings())
+    place(gear,canvas,876,14,92,92); gear.pressed.connect(func(): game.open_lobby_settings())
     lobby.settings_button=gear; lobby.auto_button=auto
-    search=LineEdit.new(); place(search,canvas,950,30,466,60)
-    search.placeholder_text="Search songs or artists"; search.add_theme_font_size_override("font_size",19)
-    var s=box_style(Color(),Color(),30); s.set_corner_radius_all(30); s.content_margin_left=24
+    search=LineEdit.new(); place(search,canvas,984,16,432,88)
+    search.placeholder_text="Search songs or artists"; search.add_theme_font_size_override("font_size",24)
+    var s=box_style(Color(),Color(),44); s.set_corner_radius_all(44); s.content_margin_left=32
     search.add_theme_stylebox_override("normal",s)
     var focus=s.duplicate(); focus.bg_color=Color(1,1,1,.12); search.add_theme_stylebox_override("focus",focus)
     search.text_changed.connect(func(_text): lobby.refresh_tracks())
-    var tab_data=[["all","All",760,72],["favorites","Favorites",838,122],["recent","Recent",966,100],["new","New",1072,76],["daily","Daily",1154,90]]
+    var tab_data=[["all","All",756,80],["favorites","Favorites",840,140],["recent","Recent",984,112],["new","New",1100,88],["daily","Daily",1192,96]]
     for item in tab_data:
-        var key: String=item[0]; var n=button(canvas,item[1],item[2],108,item[3],50,func(): lobby.set_filter(key))
-        n.tab=true; n.caption_size=19; tabs[key]=n
-    count=label(canvas,"",1270,116,146,34,13,Arcade.MUTED); count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    scroll=ScrollContainer.new(); place(scroll,canvas,752,170,668,520)
+        var key: String=item[0]; var n=button(canvas,item[1],item[2],112,item[3],86,func(): lobby.set_filter(key))
+        n.tab=true; n.caption_size=23; tabs[key]=n
+    count=label(canvas,"",1292,138,124,34,13,Arcade.MUTED); count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    scroll=ScrollContainer.new(); place(scroll,canvas,752,206,668,488)
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO; scroll.scroll_deadzone=12
     var rail=StyleBoxFlat.new(); rail.bg_color=Color(0,0,0,0)
@@ -152,7 +150,7 @@ func _ready() -> void:
     empty=label(canvas,"",772,320,628,130,20,Arcade.MUTED); empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     play=button(canvas,"▶  Play",752,708,668,96,lobby.press_play,Vector2(1456,819),true)
-    create=button(canvas,"Create chart",752,714,668,84,func():
+    create=button(canvas,"Create chart",752,710,668,92,func():
         # Opens Chart Studio on this song and asks for the new chart's level (1-30).
         lobby.stop_preview(); game.open_editor()
         game.chart_library.select_entry(str(game.song.id)); game.chart_library.ask_level("editor"),Vector2(1456,819),true)
@@ -163,8 +161,8 @@ func chip() -> Label:
     # Plain muted words, joined by a middle dot.
     if metadata.get_child_count()>0:
         var dot=Label.new(); metadata.add_child(dot); dot.text="·"; dot.add_theme_color_override("font_color",Arcade.DIM)
-        dot.add_theme_font_size_override("font_size",17)
-    var n=Label.new(); metadata.add_child(n); n.add_theme_font_size_override("font_size",17)
+        dot.add_theme_font_size_override("font_size",22)
+    var n=Label.new(); metadata.add_child(n); n.add_theme_font_size_override("font_size",22)
     n.add_theme_color_override("font_color",Arcade.MUTED); n.add_theme_font_override("font",Arcade.mono()); return n
 func layout() -> void:
     if not canvas: return
@@ -271,8 +269,8 @@ func refresh_difficulties(loading: bool=false) -> void:
         difficulty.clear()
         for variant in levels:
             var key: String=variant
-            var chip=ButtonArt.new(); chip.menu_motion=true; chip.text=Levels.label(key); chip.caption_size=24; chip.tab=true
-            chip.custom_minimum_size=Vector2(200,62); level_row.add_child(chip)
+            var chip=ButtonArt.new(); chip.menu_motion=true; chip.text=Levels.label(key); chip.caption_size=27; chip.tab=true
+            chip.custom_minimum_size=Vector2(200,88); level_row.add_child(chip)
             chip.pressed.connect(func(): lobby.choose_difficulty(key)); difficulty[key]=chip
     level_empty.visible=levels.is_empty()
     for key in difficulty:

@@ -86,4 +86,4 @@ func _draw_link() -> void:
 	draw_line(Vector2(4, base + fs * .22), Vector2(4 + w * hover_amount, base + fs * .22), Color(Arcade.TEXT, .8), 2.0, true)
 	draw_string(font, Vector2(14 + w + 10 * hover_amount, base), "→", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Arcade.TEXT, .35 + .55 * hover_amount))
 	if subtitle != "":
-		draw_string(Arcade.mono(), Vector2(4, base + fs * .95), subtitle, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, maxi(16, int(fs * .5)), Arcade.MUTED)
+		draw_string(Arcade.mono(), Vector2(4, base + maxf(fs * .95, 32)), subtitle, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, maxi(23, int(fs * .5)), Arcade.MUTED)

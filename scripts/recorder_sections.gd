@@ -204,14 +204,14 @@ func build_list() -> void:
 	box.shadow_color = Color(0, 0, 0, .5); box.shadow_size = 24
 	card.add_theme_stylebox_override("panel", box)
 	var heading = Label.new(); card.add_child(heading); heading.text = "Paste a section"
-	heading.add_theme_font_override("font", A.SERIF); heading.add_theme_font_size_override("font_size", 28)
+	heading.add_theme_font_override("font", A.SERIF); heading.add_theme_font_size_override("font_size", 40)
 	heading.anchor_left = .05; heading.anchor_right = .7; heading.anchor_top = .04; heading.anchor_bottom = .14
 	var hint = Label.new(); card.add_child(hint); hint.name = "Hint"
-	hint.add_theme_font_size_override("font_size", 15); hint.add_theme_color_override("font_color", A.MUTED)
+	hint.add_theme_font_size_override("font_size", 22); hint.add_theme_color_override("font_color", A.MUTED)
 	hint.anchor_left = .05; hint.anchor_right = .95; hint.anchor_top = .14; hint.anchor_bottom = .22
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close = ACTION.new(); card.add_child(close); close.text = "Cancel"; close.variant = "tool"; close.compact = true; close.caption_size = 16
-	close.anchor_left = .76; close.anchor_right = .95; close.anchor_top = .045; close.anchor_bottom = .13
+	var close = ACTION.new(); card.add_child(close); close.text = "Cancel"; close.variant = "surface"; close.compact = true; close.caption_size = 26
+	close.anchor_left = .76; close.anchor_right = .95; close.anchor_top = .018; close.anchor_bottom = .13
 	close.pressed.connect(close_list)
 	var scroll = ScrollContainer.new(); card.add_child(scroll)
 	scroll.anchor_left = .04; scroll.anchor_right = .96; scroll.anchor_top = .24; scroll.anchor_bottom = .95
@@ -236,12 +236,12 @@ func fill_list() -> void:
 		var index = i
 		var paste_button = ACTION.new(); row.add_child(paste_button)
 		paste_button.text = "%s  ·  %d note%s  ·  %s beat%s" % [section.get("name", "Section"), notes.size(), "" if notes.size() == 1 else "s", str(snappedf(beats, .25)), "" if is_equal_approx(beats, 1.0) else "s"]
-		paste_button.variant = "tool"; paste_button.compact = true; paste_button.caption_size = 17
-		paste_button.custom_minimum_size = Vector2(0, 60); paste_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		paste_button.variant = "surface"; paste_button.compact = true; paste_button.caption_size = 25
+		paste_button.custom_minimum_size = Vector2(0, 92); paste_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		paste_button.pressed.connect(func(): paste(index))
 		var delete_button = ACTION.new(); row.add_child(delete_button)
-		delete_button.text = "Delete"; delete_button.variant = "tool"; delete_button.compact = true; delete_button.caption_size = 15
-		delete_button.custom_minimum_size = Vector2(110, 60)
+		delete_button.text = "Delete"; delete_button.variant = "danger"; delete_button.compact = true; delete_button.caption_size = 24
+		delete_button.custom_minimum_size = Vector2(170, 92)
 		delete_button.pressed.connect(func(): delete(index))
 
 # --- Help line while picking -----------------------------------------------------------------

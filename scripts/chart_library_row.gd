@@ -24,18 +24,18 @@ func _ready() -> void:
     # Same voice as the song list: the name in the serif, everything else in the sans.
     var A=preload("res://scripts/arcade_style.gd")
     title_label=text_label(36,Color("f4f1ea")); title_label.add_theme_font_override("font",A.SERIF)
-    subtitle=text_label(17,Color("d9d4ca")); subtitle.add_theme_font_override("font",A.mono())
-    status=text_label(15,Color("f4f1ea")); status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; status.add_theme_font_override("font",A.semi())
-    edited=text_label(14,Color("bcb7ad")); edited.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; edited.add_theme_font_override("font",A.mono())
+    subtitle=text_label(22,Color("d9d4ca")); subtitle.add_theme_font_override("font",A.mono())
+    status=text_label(22,Color("f4f1ea")); status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; status.add_theme_font_override("font",A.semi())
+    edited=text_label(22,Color("bcb7ad")); edited.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; edited.add_theme_font_override("font",A.mono())
     resized.connect(layout); layout()
     button_down.connect(func(): preload("res://scripts/ui_sound.gd").play(self,"click"))
     button_down.connect(func(): if not disabled: motion.press=1.0)
 func layout() -> void:
     if not title_label: return
-    title_label.position=Vector2(122,17); title_label.size=Vector2(maxf(40,size.x-320),40)
-    subtitle.position=Vector2(122,59); subtitle.size=Vector2(maxf(40,size.x-320),27)
-    status.position=Vector2(size.x-190,26); status.size=Vector2(170,25)
-    edited.position=Vector2(size.x-210,58); edited.size=Vector2(190,27)
+    title_label.position=Vector2(122,14); title_label.size=Vector2(maxf(40,size.x-300),44)
+    subtitle.position=Vector2(122,60); subtitle.size=Vector2(maxf(40,size.x-360),32)
+    status.position=Vector2(size.x-190,20); status.size=Vector2(170,32)
+    edited.position=Vector2(size.x-240,60); edited.size=Vector2(220,32)
 func update_entry(value: Dictionary,data: Dictionary) -> void:
     entry=value; set_meta("song_id",entry.id)
     title_label.text=entry.title

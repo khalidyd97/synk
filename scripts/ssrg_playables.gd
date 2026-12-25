@@ -357,11 +357,11 @@ func flat_button(parent: Node, rect: Rect2, picture: String, callback: Callable,
 		if state == "pressed" and pressed_picture.is_empty(): style.modulate_color = Color(.85,.85,.85)
 		button.add_theme_stylebox_override(state,style)
 	return button
-# A round icon button (icon_button, 44 px) with a 24 px line icon, centred in rect.
+# A round icon button (icon_button at 66 px, a full finger on a phone) with a 32 px line icon, centred in rect.
 func flat_icon_button(parent: Node, rect: Rect2, icon: String, callback: Callable, tint: Color = Color.WHITE) -> Button:
 	var u = unit()
-	var button = flat_button(parent,Rect2(rect.get_center()-Vector2(22,22)*u,Vector2(44,44)*u),"icon_button",callback,"icon_button_pressed")
-	flat_pic(button,icon,Rect2(Vector2(10,10)*u,Vector2(24,24)*u),tint)
+	var button = flat_button(parent,Rect2(rect.get_center()-Vector2(33,33)*u,Vector2(66,66)*u),"icon_button",callback,"icon_button_pressed")
+	flat_pic(button,icon,Rect2(Vector2(17,17)*u,Vector2(32,32)*u),tint)
 	return button
 # A picture clipped to a rounded rectangle (covers, member slots, the profile picture).
 # A popup's shade (the sort menu, SSRG settings): it runs past the safe area to every edge of the display, so
@@ -433,7 +433,7 @@ func _ready() -> void:
 	var art = Control.new(); place(art,empty_state,.3,0,.7,.42); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw.connect(func(): draw_empty_art(art))
 	var heading = text(empty_state,"No SSRG songs yet",0,.44,1,.56,30,TEXT); heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hint = text(empty_state,"Add .ssrg files or a folder of charts." + "\n" + "Songs with only some levels import too.",0,.56,1,.72,18,MUTED)
+	var hint = text(empty_state,"Add .ssrg files or a folder of charts." + "\n" + "Songs with only some levels import too.",0,.56,1,.72,23,MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	action(empty_state,"+  ADD SONGS",.2,.78,.49,.92,open_import,"primary")
 	action(empty_state,"SCAN FOR SONGS",.51,.78,.8,.92,scan_phone,"large")
@@ -1311,7 +1311,7 @@ func build_flat_card(card: Button, slot: Control, song: Dictionary, width: float
 	heart.pressed.connect(func():
 		if carousel_dragged or touch_locked(): return
 		toggle_favorite(id))
-	var count = flat_label(card,str(play_count(id)),Rect2(Vector2(36,270)*k,Vector2(60,24)*k),500,13.0*u,FLAT_MUTED)
+	var count = flat_label(card,str(play_count(id)),Rect2(Vector2(36,270)*k,Vector2(60,24)*k),500,16.5*u,FLAT_MUTED)
 	# Stars: filled amber from the left over the three drawn-in outlines (18 px at 136 / 158 / 180, 273); a chart
 	# cleared all SUPER PERFECT shows them coral.
 	var stars = Control.new(); put(stars,card,Rect2(Vector2(136,273)*k,Vector2(62,18)*k))
@@ -1323,7 +1323,7 @@ func build_flat_card(card: Button, slot: Control, song: Dictionary, width: float
 	var frame = flat_pic(card,"song_card_frame",Rect2(Vector2.ZERO,Vector2(width,height)))
 	frame.visible = false; frame.modulate.a = 0.0
 	var info = Button.new(); card.add_child(info); info.focus_mode = Control.FOCUS_NONE; info.flat = true; info.visible = false
-	info.position = Vector2(144,144)*k; info.size = Vector2(48,48)*k.x; info.tooltip_text = "Song details"
+	info.position = Vector2(130,130)*k; info.size = Vector2(66,66)*k.x; info.tooltip_text = "Song details"
 	for state in ["normal","hover","focus"]: info.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	var press = StyleBoxEmpty.new(); info.add_theme_stylebox_override("pressed",press)
 	info.draw.connect(func(): info.draw_texture_rect(flat_tex("preview_button"),Rect2(Vector2.ZERO,info.size),false,Color(.88,.88,.88) if info.button_pressed else Color.WHITE))
@@ -1604,7 +1604,7 @@ func build_flat_group_card(card: Button, entry: Dictionary, width: float, height
 	var marks = [["icon_play",Color.WHITE,"%d song%s" % [total,"" if total == 1 else "s"]],["star_filled",Color.WHITE,"%d / %d" % [earned,total*3]],["icon_heart_filled" if liked > 0 else "icon_heart",FLAT_CORAL if liked > 0 else Color.WHITE,str(liked)]]
 	for i in 3:
 		flat_pic(card,marks[i][0],Rect2(Vector2(28.0,rows_y[i])*u,Vector2(18,18)*u),marks[i][1])
-		flat_label(card,marks[i][2],Rect2(Vector2(56.0,rows_y[i]-4.0)*u,Vector2(width/u-72.0,26)*u),600,14.0*u,FLAT_TEXT if i == 0 else FLAT_MUTED)
+		flat_label(card,marks[i][2],Rect2(Vector2(56.0,rows_y[i]-4.0)*u,Vector2(width/u-72.0,26)*u),600,17.0*u,FLAT_TEXT if i == 0 else FLAT_MUTED)
 
 func soft_reveal(target:Control,delay:float=0.0) -> void:
 	if not target.is_visible_in_tree():return
@@ -1822,7 +1822,7 @@ func refresh_detail() -> void:
 func build_top_bar(u: float, W: float) -> void:
 	if flat(): build_flat_top_bar(u,W); return
 	var e = edge_bleed(); var accent = pink()
-	var shade = TextureRect.new(); put(shade,detail,Rect2(-e.x,-e.z,W+e.x+e.y,56.0*u+e.z)); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade = TextureRect.new(); put(shade,detail,Rect2(-e.x,-e.z,W+e.x+e.y,FLAT_BAR*u+e.z)); shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.stretch_mode = TextureRect.STRETCH_SCALE
 	var top_color = SsrgGameArt.tint("topbar_left",Color(0.0,0.004,0.059)); top_color.a = .92
 	var bottom_color = SsrgGameArt.tint("topbar",Color(0.141,0.0,0.078)); bottom_color.a = .55
@@ -1851,12 +1851,12 @@ func build_top_bar(u: float, W: float) -> void:
 # then (in build_bar_controls) the counts, the search, shuffle and settings.
 func build_flat_top_bar(u: float, W: float) -> void:
 	var e = edge_bleed()
-	flat_pic(detail,"top_bar",Rect2(-e.x,-e.z,W+e.x+e.y,56.0*u+e.z))
-	var face = rounded_clip(detail,Rect2(Vector2(20,10)*u,Vector2(36,36)*u),18.0*u)
+	flat_pic(detail,"top_bar",Rect2(-e.x,-e.z,W+e.x+e.y,FLAT_BAR*u+e.z))
+	var face = rounded_clip(detail,Rect2(Vector2(20,21)*u,Vector2(36,36)*u),18.0*u)
 	sprite(face,"profile_face",Rect2(Vector2.ZERO,face.size))
-	flat_pic(detail,"avatar_ring",Rect2(Vector2(16,6)*u,Vector2(44,44)*u))
-	flat_label(detail,nickname(),Rect2(Vector2(70,8)*u,Vector2(BAR_LEFT-78.0,22)*u),800,17.0*u,FLAT_TEXT)
-	title_label = flat_label(detail,game_name().to_upper(),Rect2(Vector2(70,30)*u,Vector2(BAR_LEFT-78.0,16)*u),600,10.0*u,FLAT_MUTED,HORIZONTAL_ALIGNMENT_LEFT,.08)
+	flat_pic(detail,"avatar_ring",Rect2(Vector2(16,17)*u,Vector2(44,44)*u))
+	flat_label(detail,nickname(),Rect2(Vector2(70,14)*u,Vector2(BAR_LEFT-78.0,26)*u),800,20.0*u,FLAT_TEXT)
+	title_label = flat_label(detail,game_name().to_upper(),Rect2(Vector2(70,42)*u,Vector2(BAR_LEFT-78.0,22)*u),600,16.5*u,FLAT_MUTED,HORIZONTAL_ALIGNMENT_LEFT,.04)
 	build_bar_controls()
 
 func vertical_gradient(top: Color, bottom: Color) -> GradientTexture2D:
@@ -1871,7 +1871,7 @@ func vertical_gradient(top: Color, bottom: Color) -> GradientTexture2D:
 func build_left(u: float, W: float, H: float, cy: float) -> void:
 	if flat(): build_flat_left(u,W,H,cy); return
 	sprite(left_side,"shelf_shadow",Rect2(-edge_bleed().x,cy-266.0*u,140.0*u+edge_bleed().x,466.0*u))
-	var top = cy-237.0*u
+	var top = cy-241.0*u
 	sort_button = touch(left_side,Rect2(16.0*u,top,170.0*u,48.0*u),open_sort_menu); sort_button.tooltip_text = "Sort"
 	nine(sort_button,"sort_button",Rect2(Vector2.ZERO,Vector2(170,48)*u),[3,3,3,3],Color(1,1,1,.702))
 	var sort_text = skd_label(sort_button,str(SORT_NAMES[sort_mode]),Rect2(Vector2(8,0)*u,Vector2(130,48)*u),font_title(),16.0*u,Color.WHITE)
@@ -1879,7 +1879,7 @@ func build_left(u: float, W: float, H: float, cy: float) -> void:
 	var arrow = sprite(sort_button,"sort_arrow",Rect2(Vector2(150.3-9.0,26.9-9.0)*u,Vector2(18,18)*u),Color.WHITE,true)
 	arrow.pivot_offset = arrow.size*.5; arrow.rotation = -PI*.5
 	# SKD's BtnSelectGroup (btnBg08, plum text) beside the sort: SYNK's group -> songs mode.
-	var x = 196.0*u
+	var x = 283.0*u
 	var groups = touch(left_side,Rect2(x,top,90.0*u,48.0*u),toggle_groups); groups.tooltip_text = "Groups"
 	sprite(groups,"group_button",Rect2(Vector2.ZERO,Vector2(90,48)*u),Color(1,1,1,1) if game_filter == GROUPS else Color(1,1,1,.85))
 	skd_label(groups,"Songs" if game_filter == GROUPS else "Groups",Rect2(Vector2(1,0)*u,Vector2(88,48)*u),font_title(),16.0*u,SsrgGameArt.color("group_text",Color(.38,0,.349)))
@@ -1904,23 +1904,22 @@ func build_left(u: float, W: float, H: float, cy: float) -> void:
 # The flat left side: the sort button (sort_button, its chevron drawn in), the Groups toggle (toggle / toggle_on)
 # and its crumb, the favourites heart (icon_button) and the first-song arrow (page_arrow).
 func build_flat_left(u: float, W: float, H: float, cy: float) -> void:
-	var top = cy-237.0*u
-	sort_button = flat_button(left_side,Rect2(16.0*u,top,170.0*u,44.0*u),"sort_button",open_sort_menu,"sort_button_pressed"); sort_button.tooltip_text = "Sort"
-	flat_label(sort_button,str(SORT_NAMES[sort_mode]),Rect2(Vector2(16,0)*u,Vector2(116,44)*u),600,14.0*u,FLAT_TEXT)
+	var top = cy-241.0*u
+	sort_button = flat_button(left_side,Rect2(16.0*u,top,255.0*u,66.0*u),"sort_button",open_sort_menu,"sort_button_pressed"); sort_button.tooltip_text = "Sort"
+	flat_label(sort_button,str(SORT_NAMES[sort_mode]),Rect2(Vector2(24,0)*u,Vector2(174,66)*u),600,19.0*u,FLAT_TEXT)
 	var on = game_filter == GROUPS
-	var x = 196.0*u
-	var groups = flat_button(left_side,Rect2(x,top,96.0*u,44.0*u),"toggle_on" if on else "toggle",toggle_groups); groups.tooltip_text = "Groups"
-	flat_label(groups,"GROUPS",Rect2(Vector2.ZERO,Vector2(96,44)*u),800,12.0*u,FLAT_CORAL if on else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,.08)
+	var x = 283.0*u
+	var groups = flat_button(left_side,Rect2(x,top,144.0*u,66.0*u),"toggle_on" if on else "toggle",toggle_groups); groups.tooltip_text = "Groups"
+	flat_label(groups,"GROUPS",Rect2(Vector2.ZERO,Vector2(144,66)*u),800,18.0*u,FLAT_CORAL if on else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,.04)
 	if on and not group_level.is_empty():
-		x += 106.0*u
-		crumb_button = touch(left_side,Rect2(x,top,minf(240.0*u,W-x-120.0*u),44.0*u),group_back)
+		crumb_button = touch(left_side,Rect2(x+234.0*u,top,minf(300.0*u,W-x-354.0*u),66.0*u),group_back)
 		for state in ["normal","hover","pressed"]:
-			crumb_button.add_theme_stylebox_override(state,box(FLAT_SURFACE.lightened(.06 if state == "pressed" else 0.0),Color(1,1,1,.12),roundi(16.0*u)))
-		flat_label(crumb_button,"‹  "+group_level,Rect2(Vector2(14.0*u,0),crumb_button.size-Vector2(28.0*u,0)),600,14.0*u,FLAT_TEXT)
+			crumb_button.add_theme_stylebox_override(state,box(FLAT_SURFACE.lightened(.06 if state == "pressed" else 0.0),Color(1,1,1,.12),roundi(22.0*u)))
+		flat_label(crumb_button,"‹  "+group_level,Rect2(Vector2(14.0*u,0),crumb_button.size-Vector2(28.0*u,0)),600,19.0*u,FLAT_TEXT)
 	var liked = game_filter == STAR
-	var heart = flat_icon_button(left_side,Rect2(Vector2(20,0)*u+Vector2(0,cy-154.0*u-22.0*u),Vector2(44,44)*u),"icon_heart_filled" if liked else "icon_heart",toggle_favourite_filter,FLAT_CORAL if liked else Color.WHITE)
+	var heart = flat_icon_button(left_side,Rect2(x+156.0*u,top,66.0*u,66.0*u),"icon_heart_filled" if liked else "icon_heart",toggle_favourite_filter,FLAT_CORAL if liked else Color.WHITE)
 	heart.tooltip_text = "Favourites"
-	var first = flat_button(left_side,Rect2(Vector2(18.0*u,cy+23.0*u-36.0*u),Vector2(48,72)*u),"page_arrow",jump_first,"page_arrow_pressed"); first.tooltip_text = "First song"
+	var first = flat_button(left_side,Rect2(Vector2(12.0*u,cy+23.0*u-49.0*u),Vector2(66,98)*u),"page_arrow",jump_first,"page_arrow_pressed"); first.tooltip_text = "First song"
 
 # Right container: the edge shadow, the X (59 px from the right, 109 from the top at 16:9) and
 # Easy / Normal / Hard as 80 px circles 54 px from the right edge at +104 / 0 / -104.
@@ -1928,7 +1927,7 @@ const CIRCLE_STEP = 92.0
 func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> void:
 	if flat(): build_flat_right(u,W,H,cy,song); return
 	var shadow = sprite(right_side,"shelf_shadow",Rect2(W-140.0*u,cy-266.0*u,140.0*u+edge_bleed().y,466.0*u)); shadow.flip_h = true
-	var close_button = touch(right_side,Rect2(Vector2(W-59.0*u-50.0*u,cy-211.0*u-50.0*u),Vector2(100,100)*u),back)
+	var close_button = touch(right_side,Rect2(Vector2(W-59.0*u-50.0*u,cy-208.0*u-50.0*u),Vector2(100,100)*u),back)
 	close_button.tooltip_text = "Close"
 	sprite(close_button,"close_x",Rect2(Vector2(25,25)*u,Vector2(50,50)*u))
 	var charts = charts_for(selected_id) if not song.is_empty() else []
@@ -1953,17 +1952,17 @@ func build_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> v
 # The flat right side: the close button (icon_button) and EASY / NORMAL / HARD (difficulty, the chosen one
 # difficulty_selected) centred on the shelf; shuffle sits in the top bar.
 func build_flat_right(u: float, W: float, H: float, cy: float, song: Dictionary) -> void:
-	var close_button = flat_icon_button(right_side,Rect2(Vector2(W-59.0*u-50.0*u,cy-211.0*u-50.0*u),Vector2(100,100)*u),"icon_close",back)
+	var close_button = flat_icon_button(right_side,Rect2(Vector2(W-59.0*u-50.0*u,cy-208.0*u-50.0*u),Vector2(100,100)*u),"icon_close",back)
 	close_button.tooltip_text = "Close"
 	var charts = charts_for(selected_id) if not song.is_empty() else []
 	for i in 3:
 		var keys: int = DIFFICULTY_KEYS[i]
 		var chosen = keys == difficulty()
 		var has_chart = song.is_empty() or charts.any(func(c): return int(c.keys) == keys)
-		var circle = flat_button(right_side,Rect2(Vector2(W-54.0*u-39.0*u,cy+(i-1)*CIRCLE_STEP*u-39.0*u),Vector2(78,78)*u),"difficulty_selected" if chosen else "difficulty",func(): set_difficulty(keys))
+		var circle = flat_button(right_side,Rect2(Vector2(W-54.0*u-44.0*u,cy+(i-1)*CIRCLE_STEP*u-44.0*u),Vector2(88,88)*u),"difficulty_selected" if chosen else "difficulty",func(): set_difficulty(keys))
 		circle.tooltip_text = DIFFICULTY_NAMES[keys]
 		circle.modulate.a = 1.0 if has_chart else .4
-		flat_label(circle,str(DIFFICULTY_NAMES[keys]).to_upper(),Rect2(Vector2.ZERO,Vector2(78,78)*u),800,12.5*u,FLAT_DARK if chosen else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,.06).clip_text = false
+		flat_label(circle,str(DIFFICULTY_NAMES[keys]).to_upper(),Rect2(Vector2.ZERO,Vector2(88,88)*u),800,16.5*u,FLAT_DARK if chosen else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER).clip_text = false
 
 # The bottom: Record (330x120, bottom left), Info (between, 120 high) holding the member-card
 # slots, and Start (330x120, flush with the bottom right; the score strip is dropped, SYNK has no bonuses).
@@ -2062,13 +2061,13 @@ func build_flat_bottom(u: float, W: float, H: float, song: Dictionary, chart: Di
 	var e = edge_bleed(); var top = H-120.0*u; var mid = H-60.0*u
 	flat_pic(detail,"bottom_bar",Rect2(-e.x,top,W+e.x+e.y,120.0*u+e.w))
 	var record: Dictionary = best(id,str(chart.variant)) if not chart.is_empty() else {}
-	flat_label(detail,"PERSONAL BEST",Rect2(Vector2(20.0*u,top+20.0*u),Vector2(150,16)*u),600,10.5*u,FLAT_MUTED,HORIZONTAL_ALIGNMENT_LEFT,.08)
+	flat_label(detail,"PERSONAL BEST",Rect2(Vector2(20.0*u,top+14.0*u),Vector2(156,22)*u),600,16.5*u,FLAT_MUTED)
 	if record.is_empty():
 		flat_label(detail,"NO RECORD",Rect2(Vector2(20.0*u,top+38.0*u),Vector2(150,34)*u),700,18.0*u,FLAT_MUTED)
 	else:
 		flat_label(detail,game.format_score(int(record.get("score",0))),Rect2(Vector2(20.0*u,top+38.0*u),Vector2(150,34)*u),800,26.0*u,FLAT_TEXT)
-	flat_pic(detail,"mr_badge",Rect2(Vector2(20.0*u,top+80.0*u),Vector2(44,22)*u))
-	flat_label(detail,"MR",Rect2(Vector2(20.0*u,top+80.0*u),Vector2(44,22)*u),800,10.5*u,FLAT_AMBER,HORIZONTAL_ALIGNMENT_CENTER,.06)
+	flat_pic(detail,"mr_badge",Rect2(Vector2(20.0*u,top+78.0*u),Vector2(60,30)*u))
+	flat_label(detail,"MR",Rect2(Vector2(20.0*u,top+78.0*u),Vector2(60,30)*u),800,16.5*u,FLAT_AMBER,HORIZONTAL_ALIGNMENT_CENTER,.06)
 	var cover: Texture2D = trimmed_art(game.cover_texture_for_id(id)) if not id.is_empty() else null
 	for i in 3:
 		var slot_rect = Rect2(Vector2((180.0+72.0*i)*u,mid-45.0*u),Vector2(64,90)*u)
@@ -2078,7 +2077,7 @@ func build_flat_bottom(u: float, W: float, H: float, song: Dictionary, chart: Di
 			put(art,clip,Rect2(Vector2.ZERO,clip.size))
 			if not game.has_custom_cover(id): art.modulate = game.cover_tint_for_id(id)
 		flat_pic(detail,"member_slot",slot_rect)
-	var auto_rect = Rect2(Vector2(W-330.0*u-20.0*u-76.0*u,mid-20.0*u),Vector2(76,40)*u)
+	var auto_rect = Rect2(Vector2(W-330.0*u-20.0*u-120.0*u,mid-33.0*u),Vector2(120,66)*u)
 	var info_x = 412.0*u; var info_w = maxf(0.0,auto_rect.position.x-16.0*u-info_x)
 	if info_w > 40.0*u:
 		var lines: Array = []
@@ -2086,7 +2085,7 @@ func build_flat_bottom(u: float, W: float, H: float, song: Dictionary, chart: Di
 			var matching: Array = shelf_songs()[1]
 			var groups = group_entries(matching).size()
 			lines = [["%d group%s" % [groups,"" if groups == 1 else "s"],800,20.0,FLAT_TEXT,0.0],
-				["%d song%s  ·  tap a group to open it" % [matching.size(),"" if matching.size() == 1 else "s"],500,13.0,FLAT_MUTED,0.0]]
+				["%d song%s  ·  tap a group to open it" % [matching.size(),"" if matching.size() == 1 else "s"],500,17.0,FLAT_MUTED,0.0]]
 		elif not song.is_empty():
 			var second: Array = [str(song.get("artist",""))]
 			var seconds = int(float(song.get("length",song.get("duration",0.0))))
@@ -2094,8 +2093,8 @@ func build_flat_bottom(u: float, W: float, H: float, song: Dictionary, chart: Di
 			var third = str(DIFFICULTY_NAMES.get(int(chart.get("keys",difficulty())),"")).to_upper()
 			var album = str(song.get("album","")).strip_edges()
 			if not album.is_empty() and album != str(song.get("ssrg_game","")): third += "  ·  "+album
-			lines = [[str(song.get("title","")),800,20.0,FLAT_TEXT,0.0],["  ·  ".join(second),500,13.0,FLAT_MUTED,0.0],[third,700,11.5,FLAT_AMBER,.06]]
-		var heights = {20.0:28.0,13.0:21.0,11.5:19.0}
+			lines = [[str(song.get("title","")),800,20.0,FLAT_TEXT,0.0],["  ·  ".join(second),500,17.0,FLAT_MUTED,0.0],[third,700,16.5,FLAT_AMBER,.04]]
+		var heights = {20.0:29.0,17.0:25.0,16.5:24.0}
 		var total = 0.0
 		for line in lines: total += float(heights.get(line[2],22.0))*u
 		var y = mid-total*.5
@@ -2106,7 +2105,7 @@ func build_flat_bottom(u: float, W: float, H: float, song: Dictionary, chart: Di
 			y += h
 	var auto_on = auto_play_on()
 	var auto = flat_button(detail,auto_rect,"auto_toggle_on" if auto_on else "auto_toggle",toggle_auto_play); auto.tooltip_text = "Auto play"
-	flat_label(auto,"AUTO",Rect2(Vector2.ZERO,auto_rect.size),800,12.0*u,FLAT_DARK if auto_on else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,.08)
+	flat_label(auto,"AUTO",Rect2(Vector2.ZERO,auto_rect.size),800,18.0*u,FLAT_DARK if auto_on else FLAT_TEXT,HORIZONTAL_ALIGNMENT_CENTER,.04)
 	var start = touch(detail,Rect2(W-330.0*u,top,330.0*u+e.y,120.0*u+e.w),func(): play(selected_id,selected_variant,auto_play_on()))
 	start.name = "Start"; start.tooltip_text = "Start"; start.flat = false
 	for state in ["normal","hover","pressed","disabled"]:
@@ -2143,6 +2142,9 @@ var search_stats: Label
 const TILE_H = 44.0
 const BAR_LEFT = 360.0  # the profile, name and game take this much of the bar
 const SEARCH_W = 280.0
+# The flat look: a bar tall enough for finger-sized buttons, and its wider search field.
+const FLAT_BAR = 78.0
+const FLAT_SEARCH = 330.0
 func build_options_panel() -> void:
 	options_panel = Control.new(); song_page.add_child(options_panel); options_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	options_panel.z_index = OVERLAY_Z; options_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2156,23 +2158,24 @@ func build_options_panel() -> void:
 # The flat bar's right end: the counts, the search (search_field, its magnifier drawn in), shuffle (icon_reset)
 # and settings (icon_settings).
 func build_flat_bar_controls(u: float, W: float) -> void:
-	var gear = flat_icon_button(options_tiles,Rect2(Vector2(W-16.0*u-44.0*u,0),Vector2(44,44)*u),"icon_settings",open_ssrg_settings)
+	var gear = flat_icon_button(options_tiles,Rect2(Vector2(W-16.0*u-66.0*u,0),Vector2(66,66)*u),"icon_settings",open_ssrg_settings)
 	gear.tooltip_text = "SSRG settings"
-	var mix = flat_icon_button(options_tiles,Rect2(gear.position-Vector2(54.0*u,0),Vector2(44,44)*u),"icon_reset",func(): SkdAudio.play(self,"select"); shuffle())
+	var mix = flat_icon_button(options_tiles,Rect2(gear.position-Vector2(76.0*u,0),Vector2(66,66)*u),"icon_reset",func(): SkdAudio.play(self,"select"); shuffle())
 	mix.tooltip_text = "Shuffle"; mix.disabled = browsing_groups(); mix.modulate.a = .4 if mix.disabled else 1.0
 	if search.get_parent() != options_tiles:
 		if search.get_parent(): search.get_parent().remove_child(search)
 		options_tiles.add_child(search)
-	search.position = Vector2(mix.position.x-12.0*u-SEARCH_W*u,6.0*u); search.size = Vector2(SEARCH_W*u,32.0*u)
-	search.add_theme_font_override("font",inter(500)); search.add_theme_font_size_override("font_size",roundi(13.0*u))
+	search.position = Vector2(mix.position.x-12.0*u-FLAT_SEARCH*u,0); search.size = Vector2(FLAT_SEARCH*u,66.0*u)
+	search.add_theme_font_override("font",inter(500)); search.add_theme_font_size_override("font_size",roundi(18.0*u))
 	search.add_theme_color_override("font_color",FLAT_TEXT); search.add_theme_color_override("font_placeholder_color",FLAT_MUTED)
 	search.add_theme_color_override("caret_color",FLAT_CORAL)
 	for state in ["normal","focus"]:
-		# Drawn whole at the field's own 280x32 (a 9-slice would draw its 2x borders twice as large).
-		var field = StyleBoxTexture.new(); field.texture = flat_tex("search_field")
-		field.content_margin_left = 34.0*u; field.content_margin_right = 8.0*u
+		# search_field's pill, drawn at a finger's height; its magnifier is added below.
+		var field = box(FLAT_SURFACE,Color(1,1,1,.12) if state == "normal" else Color(FLAT_CORAL,.8),roundi(33.0*u)); field.set_border_width_all(maxi(1,roundi(1.5*u)))
+		field.content_margin_left = 56.0*u; field.content_margin_right = 14.0*u
 		search.add_theme_stylebox_override(state,field)
-	search_stats = flat_label(options_tiles,stats_text,Rect2(Vector2(search.position.x-12.0*u-170.0*u,6.0*u),Vector2(170,32)*u),500,10.5*u,FLAT_MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+	flat_pic(options_tiles,"icon_search",Rect2(search.position+Vector2(22,22)*u,Vector2(22,22)*u))
+	search_stats = flat_label(options_tiles,stats_text,Rect2(Vector2(search.position.x-12.0*u-240.0*u,0),Vector2(240,66)*u),500,16.5*u,FLAT_MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
 
 # Kept for older callers: the controls are always in the bar now.
 func close_options() -> void: pass
@@ -2189,7 +2192,7 @@ func build_bar_controls() -> void:
 	for child in options_tiles.get_children():
 		if child == search: continue
 		options_tiles.remove_child(child); trash.append(child)
-	options_tiles.position = Vector2(0,6.0*u); options_tiles.size = Vector2(W,TILE_H*u)
+	options_tiles.position = Vector2(0,6.0*u); options_tiles.size = Vector2(W,(66.0 if flat() else TILE_H)*u)
 	if flat(): build_flat_bar_controls(u,W); return
 	var gear_rect = Rect2(Vector2(W-16.0*u-44.0*u,0),Vector2(44,44)*u)
 	var gear = Button.new(); gear.focus_mode = Control.FOCUS_NONE; gear.tooltip_text = "SSRG settings"; put(gear,options_tiles,gear_rect)
@@ -2233,59 +2236,60 @@ func open_ssrg_settings() -> void:
 		["Disable health","Health stays full and you never fail.","toggle",game.ssrg_health_disabled,func(on): game.change_ssrg_health_disabled(on)]]
 	var look_rows: Array = [["SYNK look","Flat song list and results. Off shows each game's own art.","toggle",flat(),func(on): set_flat(on)],["Unified UI","Every SSRG game uses the SYNK gold look.","toggle",SsrgGameArt.unified,func(on): game.change_unified_ui(on); refresh_songs()]]
 	# Always offered: SSRG songs play on the SSRG highway whatever the main highway style is.
-	look_rows.append(["Skin","Tap to cycle: SMTOWN, PLEDIS, SBTS, Current, or Loop (each in turn during the song).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
+	look_rows.append(["Skin","SMTOWN, PLEDIS, SBTS, Current, or Loop (each in turn).","cycle",func(): return game.SSRG_LOOK_NAMES[game.ssrg_look_setting()],func(): cycle_ssrg_look()])
 	look_rows.append(["Add songs","Import song files or scan the phone's folders.","actions",[["Files",func(): close_ssrg_settings(); open_import()],["Scan",func(): close_ssrg_settings(); scan_phone()]],null])
 	if game.app_login != null and game.app_login.required():
 		look_rows.append(["Log out","Sign out of SYNK.","actions",[["Log out",func(): close_ssrg_settings(); log_out()]],null])
-	var column = 470.0; var gap = 28.0; var row_h = 70.0
+	var gap = 28.0; var column = clampf((page.x/u-40.0-48.0-gap)*.5,470.0,600.0); var row_h = 98.0
 	var width = 24.0*2.0+column*2.0+gap
-	var height = 64.0+28.0+maxi(play_rows.size(),look_rows.size())*row_h+64.0
+	var height = 112.0+maxi(play_rows.size(),look_rows.size())*row_h+10.0
 	var sheet = Panel.new(); ssrg_settings.add_child(sheet); sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	sheet.size = Vector2(width,height)*u; sheet.position = ((page-sheet.size)*.5).max(Vector2.ZERO)
 	var plate = box(Color(SsrgGameArt.tint("panel",Color(0.031,0.035,0.082)),.98),Color(pink(),.4),roundi(18.0*u)); plate.shadow_color = Color(0,0,0,.5); plate.shadow_size = roundi(16.0*u)
 	sheet.add_theme_stylebox_override("panel",plate)
-	skd_label(sheet,"SSRG settings",Rect2(Vector2(24,14)*u,Vector2(400,36)*u),font_bold(),21.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
-	var close = touch(sheet,Rect2(Vector2(width-56.0,12.0)*u,Vector2(40,40)*u),close_ssrg_settings); close.tooltip_text = "Close"
-	sprite(close,"close_x",Rect2(Vector2(10,10)*u,Vector2(20,20)*u))
+	skd_label(sheet,"SSRG settings",Rect2(Vector2(24,22)*u,Vector2(400,40)*u),font_bold(),26.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+	var close = touch(sheet,Rect2(Vector2(width-78.0,8.0)*u,Vector2(66,66)*u),close_ssrg_settings); close.tooltip_text = "Close"
+	sprite(close,"close_x",Rect2(Vector2(21,21)*u,Vector2(24,24)*u))
 	for c in 2:
 		var left = 24.0+c*(column+gap)
-		skd_label(sheet,"PLAY" if c == 0 else "LOOK & SONGS",Rect2(Vector2(left,64.0)*u,Vector2(column,22)*u),font_bold(),11.5*u,Color(pink(),.9),HORIZONTAL_ALIGNMENT_LEFT)
+		skd_label(sheet,"PLAY" if c == 0 else "LOOK & SONGS",Rect2(Vector2(left,80.0)*u,Vector2(column,26)*u),font_bold(),16.5*u,Color(pink(),.9),HORIZONTAL_ALIGNMENT_LEFT)
 		var list: Array = play_rows if c == 0 else look_rows
 		for i in list.size():
-			settings_row(sheet,list[i],Vector2(left,92.0+i*row_h),column,row_h)
-	var all = touch(sheet,Rect2(Vector2(24.0,height-52.0)*u,Vector2(width-48.0,40.0)*u),func(): close_ssrg_settings(); game.open_lobby_settings())
+			settings_row(sheet,list[i],Vector2(left,112.0+i*row_h),column,row_h)
+	var all = touch(sheet,Rect2(Vector2(width-78.0-212.0,8.0)*u,Vector2(200.0,66.0)*u),func(): close_ssrg_settings(); game.open_lobby_settings())
 	all.tooltip_text = "All settings"
 	var all_box = Panel.new(); put(all_box,all,Rect2(Vector2.ZERO,all.size)); all_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	all_box.add_theme_stylebox_override("panel",box(Color(1,1,1,.06),Color(1,1,1,.12),roundi(12.0*u)))
-	skd_label(all,"All settings  ›",Rect2(Vector2.ZERO,all.size),font_title(),14.0*u,Color(1,1,1,.8))
+	all_box.add_theme_stylebox_override("panel",box(Color(1,1,1,.06),Color(1,1,1,.12),roundi(33.0*u)))
+	skd_label(all,"All settings  ›",Rect2(Vector2.ZERO,all.size),font_title(),18.0*u,Color(1,1,1,.8))
 
 # One row: [title, hint, kind, value or read(), callback]; kind is toggle, stepper, cycle or actions.
 func settings_row(sheet: Control, info: Array, at: Vector2, width: float, height: float) -> void:
 	var u = unit()
 	block(sheet,Rect2(at*u,Vector2(width,1.0)*u),Color(1,1,1,.07))
-	skd_label(sheet,str(info[0]),Rect2((at+Vector2(0,8))*u,Vector2(width-200.0,26)*u),font_title(),16.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
-	var hint = skd_label(sheet,str(info[1]),Rect2((at+Vector2(0,34))*u,Vector2(width-210.0,32)*u),font_title(),11.5*u,Color(1,1,1,.55),HORIZONTAL_ALIGNMENT_LEFT)
+	var control_w = {"toggle":120.0,"stepper":236.0,"cycle":140.0,"actions":126.0*(info[3].size() if info[3] is Array else 1)}.get(str(info[2]),200.0)
+	skd_label(sheet,str(info[0]),Rect2((at+Vector2(0,10))*u,Vector2(width-control_w-16.0,30)*u),font_title(),20.0*u,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+	var hint = skd_label(sheet,str(info[1]),Rect2((at+Vector2(0,41))*u,Vector2(width-control_w-16.0,50)*u),font_title(),16.5*u,Color(1,1,1,.55),HORIZONTAL_ALIGNMENT_LEFT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	hint.clip_text = false; hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING; hint.max_lines_visible = 2
-	var control_top = at.y+(height-36.0)*.5
+	var control_top = at.y+(height-66.0)*.5
 	match str(info[2]):
-		"toggle": settings_toggle(sheet,Rect2(Vector2(at.x+width-96.0,control_top)*u,Vector2(96,36)*u),bool(info[3]),info[4])
-		"stepper": settings_stepper(sheet,Rect2(Vector2(at.x+width-184.0,control_top)*u,Vector2(184,36)*u),info[3],info[4])
+		"toggle": settings_toggle(sheet,Rect2(Vector2(at.x+width-120.0,control_top)*u,Vector2(120,66)*u),bool(info[3]),info[4])
+		"stepper": settings_stepper(sheet,Rect2(Vector2(at.x+width-236.0,control_top)*u,Vector2(236,66)*u),info[3],info[4])
 		"cycle":
 			var read: Callable = info[3]; var act: Callable = info[4]
-			var b = settings_button(sheet,Rect2(Vector2(at.x+width-96.0,control_top)*u,Vector2(96,36)*u),read.call())
+			var b = settings_button(sheet,Rect2(Vector2(at.x+width-140.0,control_top)*u,Vector2(140,66)*u),read.call())
 			b.pressed.connect(func(): act.call(); b.text = read.call())
 		"actions":
 			var actions: Array = info[3]; var x = at.x+width+6.0
 			for k in range(actions.size()-1,-1,-1):
-				x -= 88.0
-				var b = settings_button(sheet,Rect2(Vector2(x,control_top)*u,Vector2(82,36)*u),str(actions[k][0]))
+				x -= 126.0
+				var b = settings_button(sheet,Rect2(Vector2(x,control_top)*u,Vector2(120,66)*u),str(actions[k][0]))
 				b.pressed.connect(actions[k][1])
 
 func settings_button(parent: Control, rect: Rect2, caption: String) -> Button:
 	var u = unit()
 	var b = Button.new(); b.text = caption; b.focus_mode = Control.FOCUS_NONE; put(b,parent,rect)
-	b.add_theme_font_override("font",font_bold()); b.add_theme_font_size_override("font_size",roundi(13.5*u))
+	b.add_theme_font_override("font",font_bold()); b.add_theme_font_size_override("font_size",roundi(18.0*u))
 	b.add_theme_stylebox_override("normal",box(Color(1,1,1,.07),Color(1,1,1,.18),roundi(rect.size.y*.5)))
 	b.add_theme_stylebox_override("hover",box(Color(1,1,1,.12),Color(pink(),.5),roundi(rect.size.y*.5)))
 	b.add_theme_stylebox_override("pressed",box(Color(pink(),.45),Color(pink(),.8),roundi(rect.size.y*.5)))
@@ -2312,7 +2316,7 @@ func settings_toggle(parent: Control, rect: Rect2, on: bool, callback: Callable)
 		for state in ["normal","hover","pressed","focus","hover_pressed"]: pill.add_theme_stylebox_override(state,look)
 		pill.text = "ON" if lit else "OFF"
 		for color_state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]: pill.add_theme_color_override(color_state,Color.WHITE if lit else Color(1,1,1,.6))
-	pill.add_theme_font_override("font",font_bold()); pill.add_theme_font_size_override("font_size",roundi(14.0*u))
+	pill.add_theme_font_override("font",font_bold()); pill.add_theme_font_size_override("font_size",roundi(18.0*u))
 	paint.call()
 	pill.toggled.connect(func(value): SkdAudio.play(self,"select"); paint.call(); callback.call(value))
 	return pill
@@ -2322,11 +2326,11 @@ func settings_stepper(parent: Control, rect: Rect2, read: Callable, step: Callab
 	var u = unit()
 	var holder = Panel.new(); put(holder,parent,rect); holder.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.add_theme_stylebox_override("panel",box(Color(1,1,1,.06),Color(1,1,1,.16),roundi(rect.size.y*.5)))
-	var readout = skd_label(holder,str(read.call()),Rect2(Vector2(44,0)*u,Vector2(rect.size.x/u-88.0,rect.size.y/u)*u),font_bold(),15.0*u,Color.WHITE)
-	for pair in [["−",0.0,-1],["+",rect.size.x/u-44.0,1]]:
+	var readout = skd_label(holder,str(read.call()),Rect2(Vector2(70,0)*u,Vector2(rect.size.x/u-140.0,rect.size.y/u)*u),font_bold(),19.0*u,Color.WHITE)
+	for pair in [["−",0.0,-1],["+",rect.size.x/u-70.0,1]]:
 		var b = Button.new(); b.text = pair[0]; b.flat = true; b.focus_mode = Control.FOCUS_NONE
-		put(b,holder,Rect2(Vector2(float(pair[1])*u,0),Vector2(44.0*u,rect.size.y)))
-		b.add_theme_font_size_override("font_size",roundi(20.0*u))
+		put(b,holder,Rect2(Vector2(float(pair[1])*u,0),Vector2(70.0*u,rect.size.y)))
+		b.add_theme_font_size_override("font_size",roundi(28.0*u))
 		for color_state in ["font_color","font_hover_color","font_pressed_color"]: b.add_theme_color_override(color_state,pink() if color_state != "font_color" else Color.WHITE)
 		var direction = int(pair[2])
 		b.pressed.connect(func(): step.call(direction); readout.text = str(read.call()))
@@ -2380,7 +2384,7 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 	catcher.focus_mode = Control.FOCUS_NONE
 	for state in ["normal","hover","pressed","focus"]: catcher.add_theme_stylebox_override(state,box(Color(0,0,0,.25),Color(0,0,0,0),0))
 	catcher.pressed.connect(close_menu)
-	var row_height = 48.0*u; var width = maxf(240.0*u,anchor.size.x if anchor else 0.0)
+	var row_height = 66.0*u; var width = maxf(360.0*u,anchor.size.x if anchor else 0.0)
 	var sheet = Panel.new(); menu_layer.add_child(sheet)
 	var plate = StyleBoxFlat.new(); plate.bg_color = SsrgGameArt.tint("panel",Color(0.031,0.035,0.082,.96)); plate.border_color = Color(1,1,1,.25); plate.set_border_width_all(1)
 	# The flat look: a surface panel (radius 16, 1.5 px edge) with Inter Tight rows and a coral highlight.
@@ -2395,7 +2399,7 @@ func open_menu(anchor: Control, items: Array, quiet: bool = false) -> void:
 		var button = Button.new(); sheet.add_child(button); button.focus_mode = Control.FOCUS_NONE
 		button.position = Vector2(4.0*u,4.0*u+i*row_height); button.size = Vector2(width-8.0*u,row_height)
 		button.text = "   " + str(item[0]); button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_override("font",inter(600) if flat() else font_title()); button.add_theme_font_size_override("font_size",roundi((15.0 if flat() else 16.0)*u))
+		button.add_theme_font_override("font",inter(600) if flat() else font_title()); button.add_theme_font_size_override("font_size",roundi((19.0 if flat() else 20.0)*u))
 		var danger = str(item[0]).begins_with("Delete")
 		for color_state in ["font_color","font_hover_color","font_pressed_color"]: button.add_theme_color_override(color_state,Color("ff8a7a") if danger else (FLAT_TEXT if flat() else Color.WHITE))
 		for state in ["normal","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())

@@ -86,5 +86,5 @@ func _draw() -> void:
         draw_polyline(slide_points,Color(TRAIL,.8 if solid else .45),trail,true)
     for i in 4:
         var font=preload("res://scripts/soft_button.gd").font_for(self); var caption=["Tap","Hold","Slide","Flick"][i]
-        var width=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-        draw_string(font,Vector2(note_positions[i]-width*.5,size.y-8),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("e8d9c2"))
+        var width=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x
+        draw_string(font,Vector2(note_positions[i]-width*.5,size.y-8),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("e8d9c2"))

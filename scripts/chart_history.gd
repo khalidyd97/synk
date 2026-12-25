@@ -24,7 +24,7 @@ func label(parent: Control, value: String, x: float, y: float, w: float, h: floa
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return n
 func action(parent: Control, value: String, callback: Callable, primary: bool = false) -> Button:
-	var n = Action.new(); n.text = value; n.primary = primary; n.caption_size = 18; parent.add_child(n)
+	var n = Action.new(); n.text = value; n.primary = primary; n.caption_size = 24; parent.add_child(n)
 	n.pressed.connect(func(): if not Action.was_dragged(n): callback.call())
 	return n
 
@@ -40,18 +40,18 @@ func _ready() -> void:
 	card.offset_left = 16; card.offset_top = 16; card.offset_right = -16; card.offset_bottom = -16
 	var frame = style(Color("16151a"), Color(0, 0, 0, 0), 28); frame.set_border_width_all(0); frame.shadow_color = Color(0, 0, 0, .45); frame.shadow_size = 28
 	card.add_theme_stylebox_override("panel", frame)
-	label(card, "Version history", 36, 24, 600, 26, 17, MUTED)
+	label(card, "Version history", 36, 18, 600, 32, 22, MUTED)
 	heading = label(card, "", 36, 50, 700, 56, 40); heading.add_theme_font_override("font", Arcade.SERIF)
-	label(card, "Every save is kept. Switch makes a version the live chart; the current one stays in this list.", 36, 102, 860, 28, 17, MUTED)
+	label(card, "Every save is kept. Switch makes a version the live chart; the current one stays in this list.", 36, 106, 1100, 32, 22, MUTED)
 	var close = action(card, "Close", func(): close_view())
-	close.set_anchors_preset(Control.PRESET_TOP_RIGHT); close.offset_left = -176; close.offset_top = 30; close.offset_right = -36; close.offset_bottom = 92
+	close.set_anchors_preset(Control.PRESET_TOP_RIGHT); close.offset_left = -200; close.offset_top = 16; close.offset_right = -20; close.offset_bottom = 108
 	var scroll = ScrollContainer.new(); card.add_child(scroll); scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = 36; scroll.offset_top = 146; scroll.offset_right = -36; scroll.offset_bottom = -28
+	scroll.offset_left = 36; scroll.offset_top = 152; scroll.offset_right = -36; scroll.offset_bottom = -28
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var drag = preload("res://scripts/song_list_scroll.gd").new(); drag.scroll = scroll; scroll.add_child(drag)
+	var drag = preload("res://scripts/song_list_scroll.gd").new(); drag.name = "DragScroll"; drag.scroll = scroll; scroll.add_child(drag)
 	list = VBoxContainer.new(); scroll.add_child(list); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 10)
-	empty = label(card, "No saved versions yet. Each save in Chart studio adds one.", 0, 0, 0, 0, 20, MUTED)
+	empty = label(card, "No saved versions yet. Each save in Chart studio adds one.", 0, 0, 0, 0, 24, MUTED)
 	empty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); empty.offset_top = 146
 	empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	refresh()
@@ -74,24 +74,24 @@ func refresh() -> void:
 	for version in versions: list.add_child(row(version, int(version.number) == live))
 
 func row(version: Dictionary, is_live: bool) -> Control:
-	var panel = PanelContainer.new(); panel.custom_minimum_size = Vector2(0, 92)
+	var panel = PanelContainer.new(); panel.custom_minimum_size = Vector2(0, 116)
 	var plate = style(Color(1,1,1,.10) if is_live else Color(1,1,1,.05), Color(0, 0, 0, 0), 18); plate.set_border_width_all(0)
 	panel.add_theme_stylebox_override("panel", plate)
 	var holder = Control.new(); panel.add_child(holder); holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var number = label(holder, "v%d" % int(version.number), 22, 0, 90, 92, 34); number.add_theme_font_override("font", Arcade.SERIF)
+	var number = label(holder, "v%d" % int(version.number), 26, 0, 100, 116, 42); number.add_theme_font_override("font", Arcade.SERIF)
 	var when = str(version.saved_at).replace("T", "  ·  ").left(20)
-	label(holder, "%d notes   ·   %s" % [int(version.notes), when], 120, 14, 520, 34, 20)
-	label(holder, str(version.note) if not str(version.note).is_empty() else "Saved from Chart Studio", 120, 46, 520, 30, 16, MUTED)
+	label(holder, "%d notes   ·   %s" % [int(version.notes), when], 140, 18, 900, 40, 26)
+	label(holder, str(version.note) if not str(version.note).is_empty() else "Saved from Chart Studio", 140, 60, 900, 34, 22, MUTED)
 	if is_live:
 		# The live version wears a small coral chip, like "Ready" in the chart library.
 		var chip = PanelContainer.new(); holder.add_child(chip); chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		chip.offset_left = -132; chip.offset_top = 28; chip.offset_right = -22; chip.offset_bottom = 64
+		chip.offset_left = -152; chip.offset_top = 34; chip.offset_right = -22; chip.offset_bottom = 82
 		var chip_style = style(Color(CORAL, .18), Color(0, 0, 0, 0), 999); chip_style.set_border_width_all(0); chip.add_theme_stylebox_override("panel", chip_style)
-		var live = label(chip, "Live", 0, 0, 110, 36, 17, CORAL); live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var live = label(chip, "Live", 0, 0, 130, 48, 22, CORAL); live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
 		var path = str(version.path)
 		var b = action(holder, "Switch", func(): switch(path, int(version.number)), true)
-		b.set_anchors_preset(Control.PRESET_TOP_RIGHT); b.offset_left = -172; b.offset_top = 14; b.offset_right = -22; b.offset_bottom = 78
+		b.set_anchors_preset(Control.PRESET_TOP_RIGHT); b.offset_left = -212; b.offset_top = 13; b.offset_right = -18; b.offset_bottom = 103
 	return panel
 
 func switch(path: String, number: int) -> void:

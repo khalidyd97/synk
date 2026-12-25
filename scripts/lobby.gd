@@ -363,8 +363,8 @@ func build_gateway() -> void:
     design_rect(ssrg,safe_buttons,1430,738,390,112); ssrg.name="SsrgPlayablesButton"
     ssrg.tooltip_text="Import and play SSRG songs from your own game files"
     ssrg.pressed.connect(func(): UiSound.play(self,"confirm"); game.open_ssrg_playables())
-    var settings=preload("res://scripts/settings_action.gd").new(); settings.text="Settings"; settings.caption_size=22
-    design_rect(settings,safe_buttons,1634,44,170,64); settings.name="SettingsButton"
+    var settings=preload("res://scripts/settings_action.gd").new(); settings.text="Settings"; settings.caption_size=27
+    design_rect(settings,safe_buttons,1590,24,230,104); settings.name="SettingsButton"
     settings.pressed.connect(func(): game.open_lobby_settings())
     play_home_card=play
     # Launch entrance (after the start-up intro): node, offset it arrives from, delay, bounce.

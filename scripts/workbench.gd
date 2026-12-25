@@ -182,7 +182,7 @@ func import_chart(path: String) -> Error:
     game.refresh_editor(); return OK
 func ui_text(parent: Node,text: String,size: int=18) -> Label:
     var label=Label.new(); parent.add_child(label); label.text=preload("res://scripts/ui_icons.gd").menu_case(text)  # headings in sentence case
-    label.add_theme_font_size_override("font_size",size); label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    label.add_theme_font_size_override("font_size",22 if size<20 else size+4); label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     # Larger lines lead a page; the rest explain it, quieter, as Settings rows do.
     label.add_theme_color_override("font_color",Arcade.TEXT if size>=20 else Arcade.MUTED)
     if size>=20: label.add_theme_font_override("font",Arcade.sans(600))
@@ -190,13 +190,13 @@ func ui_text(parent: Node,text: String,size: int=18) -> Label:
     return label
 # Pill tabs like the Settings section tabs: paper white when chosen, frosted otherwise.
 func style_tabs(container: TabContainer) -> void:
-    var bar=container.get_tab_bar()
-    bar.add_theme_font_size_override("font_size",19); bar.add_theme_font_override("font",Arcade.sans(600))
+    var bar=container  # the container hands its own theme to its tab bar
+    bar.add_theme_font_size_override("font_size",24); bar.add_theme_font_override("font",Arcade.sans(600))
     bar.add_theme_constant_override("h_separation",8)
     for state in ["tab_selected","tab_unselected","tab_hovered","tab_focus"]:
         var pill=StyleBoxFlat.new(); pill.set_corner_radius_all(999); pill.anti_aliasing=true
         pill.bg_color={"tab_selected":Arcade.CYAN,"tab_hovered":Color(1,1,1,.12),"tab_unselected":Color(1,1,1,.06),"tab_focus":Color(0,0,0,0)}[state]
-        pill.content_margin_left=20; pill.content_margin_right=20; pill.content_margin_top=10; pill.content_margin_bottom=10
+        pill.content_margin_left=24; pill.content_margin_right=24; pill.content_margin_top=30; pill.content_margin_bottom=30
         bar.add_theme_stylebox_override(state,pill)
     bar.add_theme_color_override("font_selected_color",Arcade.INK)
     bar.add_theme_color_override("font_unselected_color",Arcade.SUBTLE)
@@ -209,18 +209,18 @@ func ui_button(parent: Node,text: String,callback: Callable,variant: String="too
     return app_button(parent,text,callback,variant)
 # The app's rounded button (settings_action). Gradient for primary actions, red edge for danger.
 func app_button(parent: Node,text: String,callback: Callable,variant: String="tool",fraction: Rect2=Rect2()) -> Button:
-    var button=load("res://scripts/settings_action.gd").new(); button.text=text; button.caption_size=17
+    var button=load("res://scripts/settings_action.gd").new(); button.text=text; button.caption_size=24
     button.primary=variant in ["primary","record"]
     if variant=="danger": button.accent=Color("ff5f7e")
     if fraction.has_area(): game.rect(button,parent,fraction.position.x,fraction.position.y,fraction.end.x,fraction.end.y)
-    else: button.custom_minimum_size=Vector2(0,56); parent.add_child(button)
+    else: button.custom_minimum_size=Vector2(0,90); parent.add_child(button)
     button.pressed.connect(func(): if not load("res://scripts/settings_action.gd").was_dragged(button): callback.call())
     return button
 func ui_field(parent: Node,title: String,low: float,high: float,step: float,value: float) -> SpinBox:
     var row=HBoxContainer.new(); parent.add_child(row); row.add_theme_constant_override("separation",20)
     var label=ui_text(row,title); label.custom_minimum_size.x=300
     var input=SpinBox.new(); row.add_child(input); input.min_value=low; input.max_value=high; input.step=step; input.value=value
-    input.custom_minimum_size=Vector2(220,46); input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    input.custom_minimum_size=Vector2(340,90); input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     return input
 func report(message: String) -> void:
     game.tell(message)
@@ -246,18 +246,18 @@ func open_tools(selected_tab: String="Drafts") -> void:
     global_settings=selected_tab in ["Effects","Authoring"]
     var window_title=game.label(panel,("Visual effects" if selected_tab=="Effects" else "Editor preferences") if global_settings else "Chart tools",.03,.015,.75,.09,34)
     window_title.add_theme_font_override("font",Arcade.sans(650)); window_title.add_theme_color_override("font_color",Arcade.TEXT)
-    tools_context=game.label(panel,"",.03,.085,.79,.13,17)
+    tools_context=game.label(panel,"",.03,.085,.8,.13,22)
     tools_context.add_theme_color_override("font_color",Arcade.MUTED)
     tools_context.clip_text=true; tools_context.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    app_button(panel,"Close",close_tools,"nav",Rect2(.83,.025,.14,.07))
+    app_button(panel,"Close",close_tools,"nav",Rect2(.86,.018,.12,.112))
     scope_buttons={}
     scope_refresh={}
     if not global_settings:
         var index=0
         for scope in TOOL_SCOPES:
-            var button=app_button(panel,scope,func(): show_scope(scope),"tool",Rect2(.03+index*.237,.15,.222,.075))
-            button.caption_size=16; scope_buttons[scope]=button; index+=1
-    tabs=TabContainer.new(); game.rect(tabs,panel,.03,.15 if global_settings else .255,.97,.95)
+            var button=app_button(panel,scope,func(): show_scope(scope),"tool",Rect2(.03+index*.237,.142,.227,.112))
+            button.caption_size=24; scope_buttons[scope]=button; index+=1
+    tabs=TabContainer.new(); game.rect(tabs,panel,.03,.15 if global_settings else .27,.97,.975)
     style_tabs(tabs)
     var pages: Dictionary={}
     for name in TOOL_PAGES:
@@ -272,7 +272,7 @@ func open_tools(selected_tab: String="Drafts") -> void:
     ui_button(pages.Drafts,"SAVE DRAFT NOW",func(): report("Draft stored." if autosave()==OK else "Draft could not be stored."))
     ui_button(pages.Drafts,"RECOVER DRAFT",func(): recovery_checked=""; var recovered=recover(true); game.refresh_editor(); report("Draft recovered. UNDO restores your previous edits." if recovered else "No recoverable draft for this version."))
     ui_text(pages.Charts,"One song, multiple charts. Switching versions stores your current draft first.",21)
-    var variant=OptionButton.new(); pages.Charts.add_child(variant); variant.custom_minimum_size.y=48
+    var variant=OptionButton.new(); pages.Charts.add_child(variant); variant.custom_minimum_size.y=90
     for name in VARIANTS: variant.add_item(Levels.label(name))
     variant.select(VARIANTS.find(current_variant)); variant.item_selected.connect(choose_variant)
     ui_text(pages.Sharing,"Export a chart file to share. Audio is not included; importing requires the matching song.",21)
@@ -307,8 +307,8 @@ func open_tools(selected_tab: String="Drafts") -> void:
         slider.value_changed.connect(func(value): set_effect(key,value); label.text=key+" · %d%%" % roundi(value*100))
     ui_button(pages.Effects,"RESTORE DEFAULT EFFECTS",func():
         for key in EFFECT_NAMES: effect_sliders[key].value=effect_default(key))
-    ui_text(pages.Arrange,"TRANSFORM SELECTED RANGE",24)
-    ui_text(pages.Arrange,"Select a passage with RANGE first. Each transform is one undo step; notes outside the selection stay in place.")
+    ui_text(pages.Arrange,"TRANSFORM SELECTED NOTES",24)
+    ui_text(pages.Arrange,"Select notes with Passage or Pick first. Each transform is one undo step; notes outside the selection stay in place.")
     ui_button(pages.Arrange,"MIRROR LANES & FLICKS",func(): game.studio.transform_range("mirror"); report(game.status.text))
     var shift=ui_field(pages.Arrange,"Shift timing · seconds",-120,120,.01,0)
     ui_button(pages.Arrange,"APPLY TIMING SHIFT",func(): game.studio.transform_range("time",shift.value); report(game.status.text))
@@ -341,7 +341,7 @@ func open_tools(selected_tab: String="Drafts") -> void:
     var speed_row=HBoxContainer.new(); pages.Practice.add_child(speed_row)
     ui_text(speed_row,"Playback speed").custom_minimum_size.x=300
     var rate=OptionButton.new(); speed_row.add_child(rate)
-    rate.custom_minimum_size=Vector2(220,46); rate.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    rate.custom_minimum_size=Vector2(340,90); rate.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     var rates=[.25,.5,.75,1.0]
     for value in rates:
         rate.add_item(str(value)+"×"); rate.set_item_metadata(rate.item_count-1,value)
@@ -368,13 +368,13 @@ func open_tools(selected_tab: String="Drafts") -> void:
     ui_text(pages.Bookmarks,"SECTION BOOKMARKS",24)
     ui_text(pages.Bookmarks,"Name a moment or selected passage in this chart version. Bookmarks save, recover and export with the chart. Tap one to jump; a bookmarked range can go into Practice.")
     var bookmark_name=LineEdit.new(); pages.Bookmarks.add_child(bookmark_name)
-    bookmark_name.placeholder_text="Name · e.g. Chorus / Hard flicks"; bookmark_name.max_length=40; bookmark_name.custom_minimum_size.y=48
+    bookmark_name.placeholder_text="Name · e.g. Chorus / Hard flicks"; bookmark_name.max_length=40; bookmark_name.custom_minimum_size.y=90
     var bookmark_list=VBoxContainer.new()
     ui_button(pages.Bookmarks,"BOOKMARK PLAYHEAD",func():
         report("Bookmark saved." if save_bookmark(bookmark_name.text,game.cursor,game.cursor) else "Enter a name and valid song position. Up to 64 bookmarks per song.")
         populate_bookmarks(bookmark_list))
     ui_button(pages.Bookmarks,"BOOKMARK SELECTED RANGE",func():
-        if not game.timeline.range_active: report("Select a passage with RANGE first."); return
+        if not game.timeline.range_active: report("Select notes with Passage or Pick first."); return
         report("Range bookmark saved." if save_bookmark(bookmark_name.text,game.timeline.range_start,game.timeline.range_end) else "Enter a name and valid range. Up to 64 bookmarks per song.")
         populate_bookmarks(bookmark_list))
     pages.Bookmarks.add_child(bookmark_list); populate_bookmarks(bookmark_list)
@@ -465,7 +465,7 @@ func populate_bookmarks(parent: VBoxContainer) -> void:
         if float(item.end)>float(item.start): label+=" → %.2f s" % item.end
         var jump=ui_button(row,label,func(): jump_bookmark(item)); jump.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         var remove=ui_button(row,"DELETE",func(): remove_bookmark(str(item.name)); populate_bookmarks(parent),"danger")
-        remove.custom_minimum_size.x=120
+        remove.custom_minimum_size.x=190
 func populate_checks(parent: VBoxContainer) -> void:
     for child in parent.get_children(): parent.remove_child(child); child.queue_free()
     var issues=preload("res://scripts/chart_audit.gd").inspect(game.document.notes,game.length())

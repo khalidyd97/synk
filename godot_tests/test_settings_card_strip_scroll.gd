@@ -59,7 +59,11 @@ func run() -> void:
 	check(absi(strip.scroll_horizontal-across)<=2,"An up-and-down drag does not scroll the row sideways")
 	check(page.scroll_vertical!=page_before or page.get_v_scroll_bar().max_value<=page.get_v_scroll_bar().page,"An up-and-down drag on the row scrolls the page")
 
-	# A tap still chooses a card (the last one, now scrolled into view).
+	# A tap on a list at rest still chooses a card (the last one, now scrolled into view).
+	for i in 600:
+		if page.get_node("DragScroll").velocity==0.0 and strip.get_node("DragScroll").velocity==0.0: break
+		await process_frame
+	check(page.get_node("DragScroll").velocity==0.0,"The page comes to rest")
 	page.ensure_control_visible(strip); for i in 3: await process_frame
 	var last: Button=s.note_design_cards.prism
 	strip.ensure_control_visible(last); for i in 3: await process_frame

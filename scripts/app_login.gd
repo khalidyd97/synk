@@ -34,14 +34,15 @@ func _ready() -> void:
 	preload("res://scripts/modal_input.gd").register(root)
 	var dim = ColorRect.new(); place(dim,root,0,0,1,1); dim.color = Color.WHITE
 	preload("res://scripts/background_motion.gd").attach(dim,preload("res://scripts/song_browser_background.gdshader"))
-	var card = preload("res://scripts/arcade_panel.gd").new(); place(card,root,.33,.14,.67,.86)
-	var mark = preload("res://scripts/arcade_wordmark.gd").new(); mark.tagline = "SIGN IN TO CONTINUE"; place(mark,card,.12,.01,.88,.27)
+	var card = preload("res://scripts/arcade_panel.gd").new(); place(card,root,.29,.07,.71,.93)
+	var mark = preload("res://scripts/arcade_wordmark.gd").new(); place(mark,card,.08,.02,.92,.2)
+	label(card,"Sign in to continue",.08,.19,.92,.27,26,Color("bcb7ad"))
 	user_field = field(card,"Username",.29)
 	pass_field = field(card,"Password",.45); pass_field.secret = true
 	pass_field.text_submitted.connect(func(_t): try_sign_in())
 	user_field.text_submitted.connect(func(_t): pass_field.grab_focus())
-	error_label = label(card,"",.08,.59,.92,.68,15,Color("ff8a8a"))
-	var sign_in = Action.new(); sign_in.text = "SIGN IN"; sign_in.primary = true; sign_in.caption_size = 22
+	error_label = label(card,"",.08,.59,.92,.68,22,Color("ff8a8a"))
+	var sign_in = Action.new(); sign_in.text = "SIGN IN"; sign_in.primary = true; sign_in.caption_size = 26
 	place(sign_in,card,.08,.71,.92,.84); sign_in.pressed.connect(try_sign_in)
 	root.visible = not unlocked()
 
@@ -63,9 +64,9 @@ func label(parent: Control, value: String, left: float, top: float, right: float
 
 func field(parent: Control, hint: String, top: float) -> LineEdit:
 	var result = LineEdit.new(); place(result,parent,.08,top,.92,top+.13)
-	result.placeholder_text = hint; result.add_theme_font_size_override("font_size",18)
-	var normal = box(Color("0c0d0f",.85),Color("f4f1ea",.45),0); normal.content_margin_left = 16
-	var focus = box(Color("0c0d0f",.9),Color("ff8a5b"),0); focus.content_margin_left = 16
+	result.placeholder_text = hint; result.add_theme_font_size_override("font_size",26)
+	var normal = box(Color("0c0d0f",.85),Color("f4f1ea",.45),0); normal.content_margin_left = 24
+	var focus = box(Color("0c0d0f",.9),Color("ff8a5b"),0); focus.content_margin_left = 24
 	result.add_theme_stylebox_override("normal",normal); result.add_theme_stylebox_override("focus",focus)
 	return result
 

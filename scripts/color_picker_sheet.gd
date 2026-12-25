@@ -76,21 +76,21 @@ func _init() -> void:
 	before_chip = ColorRect.new(); card.add_child(before_chip); before_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	after_chip = ColorRect.new(); card.add_child(after_chip); after_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hex = LineEdit.new(); card.add_child(hex); hex.max_length = 7; hex.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hex.add_theme_font_size_override("font_size",22)
+	hex.add_theme_font_size_override("font_size",26)
 	hex.text_submitted.connect(func(_text): read_hex()); hex.focus_exited.connect(read_hex)
 	palette_scroll=ScrollContainer.new();card.add_child(palette_scroll);palette_scroll.name="PaletteScroll"
 	palette_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	var palette_box=VBoxContainer.new();palette_scroll.add_child(palette_box);palette_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL;palette_box.add_theme_constant_override("separation",8)
-	recent_label=Label.new();palette_box.add_child(recent_label);recent_label.text="RECENT COLORS";recent_label.add_theme_font_size_override("font_size",14)
-	var recent_scroll=ScrollContainer.new();palette_box.add_child(recent_scroll);recent_scroll.custom_minimum_size.y=48;recent_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;recent_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	recent_label=Label.new();palette_box.add_child(recent_label);recent_label.text="RECENT COLORS";recent_label.add_theme_font_size_override("font_size",22)
+	var recent_scroll=ScrollContainer.new();palette_box.add_child(recent_scroll);recent_scroll.custom_minimum_size.y=88;recent_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;recent_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	recent_row=HBoxContainer.new();recent_scroll.add_child(recent_row);recent_row.name="RecentColors";recent_row.add_theme_constant_override("separation",8)
-	recent_empty=Label.new();palette_box.add_child(recent_empty);recent_empty.text="Applied colors appear here.";recent_empty.add_theme_font_size_override("font_size",14)
-	var preset_label=Label.new();palette_box.add_child(preset_label);preset_label.text="PRESETS";preset_label.add_theme_font_size_override("font_size",14)
+	recent_empty=Label.new();palette_box.add_child(recent_empty);recent_empty.text="Applied colors appear here.";recent_empty.add_theme_font_size_override("font_size",22)
+	var preset_label=Label.new();palette_box.add_child(preset_label);preset_label.text="PRESETS";preset_label.add_theme_font_size_override("font_size",22)
 	preset_grid=GridContainer.new();palette_box.add_child(preset_grid);preset_grid.columns=6;preset_grid.add_theme_constant_override("h_separation",8);preset_grid.add_theme_constant_override("v_separation",8)
 	for code in PRESETS:preset_grid.add_child(color_swatch(code,false))
-	var cancel = Action.new(); card.add_child(cancel); cancel.text = "CANCEL"; cancel.caption_size = 20; cancel.name = "Cancel"
+	var cancel = Action.new(); card.add_child(cancel); cancel.text = "CANCEL"; cancel.caption_size = 25; cancel.name = "Cancel"
 	cancel.pressed.connect(close.bind(false))
-	var done = Action.new(); card.add_child(done); done.text = "DONE"; done.caption_size = 20; done.primary = true; done.name = "Done"
+	var done = Action.new(); card.add_child(done); done.text = "DONE"; done.caption_size = 25; done.primary = true; done.name = "Done"
 	done.pressed.connect(close.bind(true))
 	resized.connect(layout)
 
@@ -135,9 +135,9 @@ func layout() -> void:
 	var compact=h<440
 	card.size=Vector2(w,h);card.position=area.position;card.pivot_offset=card.size*.5
 	var pad=20.0 if compact else 28.0
-	var heading_height=42.0 if compact else 52.0
-	var action_height=52.0 if compact else 74.0
-	var hue_height=32.0 if compact else 46.0
+	var heading_height=42.0 if compact else 56.0
+	var action_height=52.0 if compact else 92.0
+	var hue_height=32.0 if compact else 64.0
 	title.position=Vector2(pad,pad-4);title.size=Vector2(w*.6,34 if compact else 40)
 	var left=Rect2(pad,pad+heading_height,w*.5-pad*1.5,h-pad*2-heading_height-hue_height-22)
 	square.position=left.position;square.size=left.size
@@ -149,14 +149,14 @@ func layout() -> void:
 		if preview.visible:
 			preview.custom_minimum_size=Vector2.ZERO;preview.position=Vector2(right_x,y);preview.size=Vector2(right_w,96 if h>=560 else 58);y+=preview.size.y+10
 	var chip_height=30.0 if compact else 44.0
-	var hex_height=38.0 if compact else 52.0
+	var hex_height=38.0 if compact else 88.0
 	before_chip.position=Vector2(right_x,y);before_chip.size=Vector2(right_w*.5,chip_height)
 	after_chip.position=Vector2(right_x+right_w*.5,y);after_chip.size=Vector2(right_w*.5,chip_height)
 	hex.position=Vector2(right_x,y+chip_height+10);hex.size=Vector2(right_w,hex_height)
 	var swatch_top=hex.position.y+hex.size.y+10
 	palette_scroll.position=Vector2(right_x,swatch_top)
 	palette_scroll.size=Vector2(right_w,maxf(32,h-pad-action_height-12-swatch_top))
-	preset_grid.columns=maxi(3,mini(6,int((right_w+8)/56)))
+	preset_grid.columns=maxi(3,mini(6,int((right_w+8)/(56 if compact else 96))))
 	var cancel=card.get_node("Cancel");var done=card.get_node("Done")
 	cancel.position=Vector2(right_x,h-pad-action_height);cancel.size=Vector2(right_w*.5-6,action_height)
 	done.position=Vector2(right_x+right_w*.5+6,h-pad-action_height);done.size=Vector2(right_w*.5-6,action_height)
@@ -178,7 +178,7 @@ static func applied_colors(game:Control) -> Array[String]:
 	return result
 
 func color_swatch(code:String,recent:bool) -> Button:
-	var swatch=Button.new();swatch.custom_minimum_size=Vector2(48,48);swatch.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var swatch=Button.new();swatch.custom_minimum_size=Vector2(88,88);swatch.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	swatch.focus_mode=Control.FOCUS_ALL;swatch.tooltip_text="#"+code.to_upper();swatch.set_meta("recent" if recent else "preset",code)
 	var face=StyleBoxFlat.new();face.bg_color=Color(code);face.set_corner_radius_all(12);face.set_border_width_all(2);face.border_color=Color(1,1,1,.18)
 	for state in ["normal","hover","pressed","focus"]:swatch.add_theme_stylebox_override(state,face)
@@ -239,13 +239,13 @@ func drag_input(event:InputEvent,target:String) -> void:
 
 func draw_square_marker() -> void:
 	var at = Vector2(saturation,1.0-value)*square.size
-	square_marker.draw_circle(at,16,Color(0,0,0,.35)); square_marker.draw_circle(at,13,Color.WHITE); square_marker.draw_circle(at,10,current())
+	square_marker.draw_circle(at,25,Color(0,0,0,.35)); square_marker.draw_circle(at,22,Color.WHITE); square_marker.draw_circle(at,17,current())
 
 func draw_hue_marker() -> void:
 	var x = hue*hue_bar.size.x
 	var knob = StyleBoxFlat.new(); knob.bg_color = Color.from_hsv(hue,1,1); knob.set_corner_radius_all(8)
 	knob.set_border_width_all(4); knob.border_color = Color.WHITE
-	hue_marker.draw_style_box(knob,Rect2(x-12,-6,24,hue_bar.size.y+12))
+	hue_marker.draw_style_box(knob,Rect2(x-17,-6,34,hue_bar.size.y+12))
 
 func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and not card.get_global_rect().has_point(event.global_position):close(false)

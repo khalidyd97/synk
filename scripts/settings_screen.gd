@@ -5,6 +5,8 @@ const Action = preload("res://scripts/settings_action.gd")
 const TEXT = Color("f4f1ea")
 const MUTED = Color(0.8,0.82,0.95,.78)
 const ACCENT = Color("ff8a5b")
+# The least height of anything meant for a finger, in design units (a phone shows 86 as 38 points).
+const TOUCH = 86.0
 
 var game: Control
 var note_speed_input: Stepper
@@ -25,7 +27,8 @@ var color_pickers: Dictionary = {}
 var color_reset_buttons: Dictionary = {}
 var color_mode_tiles: Dictionary = {}
 
-# A − value + control. Setting `value` (in code or with the buttons) emits value_changed.
+# A − value + control. The value sits on a bar that also slides under a finger. Setting `value` (in
+# code, with the buttons or by sliding) emits value_changed.
 class Stepper extends Control:
     signal value_changed(value: float)
     var min_value = 0.0
@@ -36,6 +39,7 @@ class Stepper extends Control:
     var minus: Button
     var plus: Button
     var readout: Label
+    var bar: Control
     var _value = 0.0
     var value: float:
         get: return _value
@@ -62,11 +66,11 @@ class Stepper extends Control:
         plus = Action.new(); plus.text = "+"; plus.caption_size = 30
         readout = Label.new(); readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; readout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         readout.add_theme_font_size_override("font_size",24); readout.add_theme_color_override("font_color",TEXT)
-        var value_style=StyleBoxFlat.new(); value_style.bg_color=Color(1,1,1,.06)
-        value_style.set_corner_radius_all(16); value_style.border_color=Color("2d3048"); value_style.set_border_width_all(1)
-        readout.add_theme_stylebox_override("normal",value_style)
-        for node in [minus,readout,plus]: add_child(node)
-        anchor(minus,0,.24); anchor(readout,.26,.74); anchor(plus,.76,1)
+        readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        bar = Control.new(); bar.mouse_filter = Control.MOUSE_FILTER_PASS
+        bar.draw.connect(draw_bar); bar.gui_input.connect(slide)
+        for node in [minus,bar,readout,plus]: add_child(node)
+        anchor(minus,0,.22); anchor(bar,.24,.76); anchor(readout,.24,.76); anchor(plus,.78,1)
         minus.pressed.connect(func(): tap(-1))
         plus.pressed.connect(func(): tap(1))
         # Held − or +: after a short wait, keep stepping until released.
@@ -77,6 +81,33 @@ class Stepper extends Control:
             repeated = true; value = snappedf(value + (step if held == plus else -step), step); repeat_timer.start(.07))
         for button in [minus,plus]: button.button_down.connect(func(): repeated = false; repeat_timer.start(.42))
         refresh()
+
+    # The bar: how far along its range the value is. Slid sideways it follows the finger; an
+    # up-and-down drag is left to the page.
+    var sliding = false
+    var held = false
+    var slide_start = Vector2.ZERO
+    var slide_from = 0.0
+    func draw_bar() -> void:
+        var plate=StyleBoxFlat.new(); plate.set_corner_radius_all(18); plate.bg_color=Color(1,1,1,.10 if sliding else .06)
+        var rect=Rect2(Vector2(0,4),bar.size-Vector2(0,8)); bar.draw_style_box(plate,rect)
+        var share=(_value-min_value)/maxf(.0001,max_value-min_value)
+        if share>.004:
+            plate.bg_color=Color(1,1,1,.26 if sliding else .16)
+            bar.draw_style_box(plate,Rect2(rect.position,Vector2(maxf(36,rect.size.x*share),rect.size.y)))
+    func slide(event: InputEvent) -> void:
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+            held=event.pressed and editable; sliding=false; slide_start=event.position; slide_from=_value; bar.queue_redraw()
+        elif event is InputEventMouseMotion and held:
+            if absf(event.position.x)>5000: held=false; sliding=false; bar.queue_redraw(); return
+            var moved: Vector2=event.position-slide_start
+            if not sliding and absf(moved.x)>10 and absf(moved.x)>absf(moved.y):
+                sliding=true; slide_start.x=event.position.x; slide_from=_value
+                var at=get_parent()
+                while at:
+                    if at is ScrollContainer and at.has_node("DragScroll"): at.get_node("DragScroll").stop()
+                    at=at.get_parent()
+            if sliding: value=snappedf(slide_from+(event.position.x-slide_start.x)/maxf(1,bar.size.x)*(max_value-min_value),step)
 
     var repeat_timer: Timer
     var repeated = false
@@ -95,6 +126,7 @@ class Stepper extends Control:
         readout.text = (("%." + str(decimals) + "f") % _value) + suffix
         minus.disabled = not editable or _value <= min_value
         plus.disabled = not editable or _value >= max_value
+        bar.queue_redraw()
 
     func sync_value(v: float) -> void:
         _value=clampf(v,min_value,max_value); refresh()
@@ -118,11 +150,11 @@ class Switch extends Button:
         var Soft=preload("res://scripts/soft_button.gd")
         Soft.draw_plate(self,size,"quiet",engagement,0.0,0.0,disabled,18.0)
         var caption="ON" if button_pressed else "OFF"
-        draw_string(Soft.font_for(self),Vector2(18,size.y*.5+6),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("8f8b94").lerp(Soft.TEXT,knob))
-        var track=Rect2(size.x-79,(size.y-32)*.5,64,32)
-        var pill=StyleBoxFlat.new(); pill.set_corner_radius_all(16); pill.bg_color=Color("3a3840").lerp(Soft.CREAM,knob)
+        draw_string(Soft.font_for(self),Vector2(20,size.y*.5+8),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("8f8b94").lerp(Soft.TEXT,knob))
+        var track=Rect2(size.x-94,(size.y-42)*.5,80,42)
+        var pill=StyleBoxFlat.new(); pill.set_corner_radius_all(21); pill.bg_color=Color("3a3840").lerp(Soft.CREAM,knob)
         draw_style_box(pill,track)
-        draw_circle(Vector2(track.position.x+16+knob*32,track.get_center().y),11,Color("cfcbd2").lerp(Soft.INK,knob))
+        draw_circle(Vector2(track.position.x+21+knob*38,track.get_center().y),15,Color("cfcbd2").lerp(Soft.INK,knob))
 
 # A selectable tile previewing a note shape.
 # A highway style choice drawn as a tiny rail pair and band.
@@ -211,16 +243,14 @@ class ModeTile extends Button:
             draw_line(center+Vector2(-14,0),center+Vector2(2,0),Color(1,1,1,.7),2,true)
             for i in 3: draw_circle(center+Vector2(18+i*24,0),9,[Color("ff8a5b"),Color("ffd166"),Color("ff8a5b")][i])
         var font = preload("res://scripts/arcade_style.gd").HEAD; var caption = mode.to_upper()
-        var width = font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
-        draw_string(font,Vector2((size.x-width)*.5,size.y*.86),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE if selected else Color(1,1,1,.65))
+        var width = font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+        draw_string(font,Vector2((size.x-width)*.5,size.y*.88),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color.WHITE if selected else Color(1,1,1,.65))
 
 var canvas: Control
 var page_host: Panel
 var pages: Dictionary={}
 var nav_buttons: Dictionary={}
 var selected_page="gameplay"
-var page_title: Label
-var page_hint: Label
 var page_tween: Tween
 var sizing_inputs: Dictionary={}
 var effect_inputs: Dictionary={}
@@ -252,7 +282,8 @@ func place(node: Control,parent: Control,x: float,y: float,w: float,h: float) ->
     parent.add_child(node); node.position=Vector2(x,y); node.size=Vector2(w,h)
 func label(parent: Node,value: String,font_size: int=20,tint: Color=TEXT) -> Label:
     var n=Label.new(); parent.add_child(n); n.text=value
-    font_size=roundi(font_size*1.15)
+    # Never smaller than 21: about 9.5 points on a phone.
+    font_size=maxi(22,roundi(font_size*1.15))
     n.add_theme_font_size_override("font_size",font_size); n.add_theme_color_override("font_color",tint)
     n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; n.mouse_filter=Control.MOUSE_FILTER_IGNORE
     n.custom_minimum_size.y=font_size+8
@@ -260,7 +291,7 @@ func label(parent: Node,value: String,font_size: int=20,tint: Color=TEXT) -> Lab
     return n
 func action(parent: Node,value: String,callback: Callable,primary: bool=false) -> Button:
     var n=Action.new(); n.text=value; n.primary=primary; n.caption_size=23
-    n.custom_minimum_size=Vector2(0,84); parent.add_child(n)
+    n.custom_minimum_size=Vector2(0,TOUCH+4); parent.add_child(n)
     n.pressed.connect(func(): if not Action.was_dragged(n): callback.call())
     return n
 func connect_switch(control: Switch,callback: Callable) -> void:
@@ -301,6 +332,7 @@ func build_note_design_selector(items: VBoxContainer) -> void:
 func drag_strip(scroll: ScrollContainer) -> void:
     var drag=preload("res://scripts/song_list_scroll.gd").new(); drag.name="DragScroll"; drag.scroll=scroll
     drag.horizontal=true; scroll.add_child(drag)
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
 # A design's tap, hold and flick for its card: the painted designs' first frames, the flick cut to
 # its pill and the arrow above it.
 func note_design_samples(design: String) -> Array:
@@ -327,7 +359,7 @@ func refresh_backdrop_cards() -> void:
         box.border_color=ACCENT if chosen else Color("373c55")
         box.set_border_width_all(3 if chosen else 1)
         for state in ["normal","hover","pressed","focus"]: backdrop_cards[key].add_theme_stylebox_override(state,box)
-func row(parent: Node,title: String,hint: String,height: float=132) -> PanelContainer:
+func row(parent: Node,title: String,hint: String,height: float=128) -> PanelContainer:
     var panel=PanelContainer.new(); parent.add_child(panel); panel.custom_minimum_size=Vector2(0,height)
     panel.add_theme_stylebox_override("panel",style(Color("141414"),Color("292c43"),18))
     var margin=MarginContainer.new(); panel.add_child(margin)
@@ -338,27 +370,32 @@ func row(parent: Node,title: String,hint: String,height: float=132) -> PanelCont
     captions.size_flags_vertical=Control.SIZE_SHRINK_CENTER; captions.add_theme_constant_override("separation",6)
     label(captions,title,22)
     var sub=label(captions,hint,15,Color("bcb7ad")); sub.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    sub.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
     sub.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     panel.set_meta("control_line",line); return panel
-func add_control(panel: PanelContainer,control: Control,width: float=316) -> void:
+func add_control(panel: PanelContainer,control: Control,width: float=430) -> void:
     var line: HBoxContainer=panel.get_meta("control_line"); line.add_child(control)
-    control.custom_minimum_size=Vector2(width,72); control.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-    if control is Stepper: control.readout.add_theme_font_size_override("font_size",28)
+    control.custom_minimum_size=Vector2(width,TOUCH); control.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+    if control is Stepper: control.readout.add_theme_font_size_override("font_size",30)
+const SECTION_TOP=TOUCH+12.0   # where a section starts, below the row of tabs
+func inset(node: Control,left: float,top: float,right: float,bottom: float) -> void:
+    node.set_anchors_preset(Control.PRESET_FULL_RECT)
+    node.offset_left=left; node.offset_top=top; node.offset_right=-right; node.offset_bottom=-bottom
 func page(category: String,key: String) -> VBoxContainer:
     if not pages.has(category):
-        var wrapper=Control.new(); page_host.add_child(wrapper); wrapper.position=Vector2(28,105); wrapper.size=Vector2(1044,542)
+        var wrapper=Control.new(); page_host.add_child(wrapper); inset(wrapper,20,16,20,12)
         pages[category]={"root":wrapper,"sections":{}}
         subtab_buttons[category]={}
-        var count=SUBPAGES[category].size(); var width=(1044.0-(count-1)*12)/count; var index=0
+        var tab_row=HBoxContainer.new(); wrapper.add_child(tab_row); tab_row.add_theme_constant_override("separation",10)
+        tab_row.set_anchors_preset(Control.PRESET_TOP_WIDE); tab_row.offset_left=0; tab_row.offset_right=0; tab_row.offset_top=0; tab_row.offset_bottom=TOUCH+2
         for section_key in SUBPAGES[category]:
             var id: String=section_key
-            var tab=action(wrapper,SUBPAGES[category][id],func(): show_section(id))
-            tab.custom_minimum_size=Vector2.ZERO; tab.position=Vector2(index*(width+12),0); tab.size=Vector2(width,64); tab.caption_size=22
-            subtab_buttons[category][id]=tab; index+=1
-    var content=Control.new(); pages[category].root.add_child(content); content.position=Vector2(0,78); content.size=Vector2(1044,464)
-    var title=label(content,SUBPAGES[category][key],24); title.position=Vector2.ZERO; title.size=Vector2(1044,34)
-    var hint=label(content,SUBPAGE_HINTS[key],14,Color("bcb7ad")); hint.position=Vector2(0,36); hint.size=Vector2(1044,24)
-    var scroll=ScrollContainer.new(); content.add_child(scroll); scroll.position=Vector2(0,68); scroll.size=Vector2(1044,396)
+            var tab=action(tab_row,SUBPAGES[category][id],func(): show_section(id))
+            tab.custom_minimum_size=Vector2(0,TOUCH+2); tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL; tab.caption_size=24
+            subtab_buttons[category][id]=tab
+    var content=Control.new(); pages[category].root.add_child(content); inset(content,0,SECTION_TOP,0,0)
+    var hint=label(content,SUBPAGE_HINTS[key],14,Color("bcb7ad")); inset(hint,8,0,8,0); hint.anchor_bottom=0; hint.offset_bottom=32; hint.clip_text=true
+    var scroll=ScrollContainer.new(); content.add_child(scroll); inset(scroll,0,42,0,0)
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.scroll_deadzone=12
     var drag=preload("res://scripts/song_list_scroll.gd").new(); drag.name="DragScroll"; drag.scroll=scroll; scroll.add_child(drag)
     var rail=StyleBoxFlat.new(); rail.bg_color=Color(0,0,0,0); scroll.get_v_scroll_bar().add_theme_stylebox_override("scroll",rail)
@@ -378,20 +415,17 @@ func _ready() -> void:
     canvas=Control.new(); add_child(canvas); canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
     canvas.theme=preload("res://scripts/game_theme.gd").arcade()
     resized.connect(layout); game.safe_area_changed.connect(layout); layout()
-    back_button=action(canvas,"‹",game.close_lobby_settings); back_button.caption_size=34; back_button.position=Vector2(48,36); back_button.size=Vector2(84,84)
-    var eyebrow=label(canvas,"",12,ACCENT); eyebrow.position=Vector2(144,33); eyebrow.size=Vector2(600,24)
-    var heading=label(canvas,"Settings",50); heading.position=Vector2(144,28); heading.size=Vector2(700,76)
-    var save=label(canvas,"Changes save automatically",15,Color("bcb7ad")); save.position=Vector2(1100,53); save.size=Vector2(308,32); save.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    var rail=Panel.new(); place(rail,canvas,48,136,232,671); rail.add_theme_stylebox_override("panel",style())
-    var y=26
+    # Left: the way back and the four pages. Right: the page, as tall as the screen allows.
+    back_button=action(canvas,"‹",game.close_lobby_settings); back_button.caption_size=38; back_button.position=Vector2(12,14); back_button.size=Vector2(92,92)
+    var heading=label(canvas,"Settings",42); heading.position=Vector2(116,14); heading.size=Vector2(210,92)
+    var rail=Panel.new(); place(rail,canvas,12,124,312,683); rail.add_theme_stylebox_override("panel",style())
+    var y=14
     for key in PAGE_NAMES:
-        var n=action(rail,PAGE_NAMES[key],func(): show_page(key)); n.caption_size=21
-        n.position=Vector2(14,y); n.size=Vector2(204,84); nav_buttons[key]=n; y+=94
-    var scope=label(rail,"Global preferences",14,Color("bcb7ad")); scope.position=Vector2(22,572); scope.size=Vector2(194,24)
-    var scope_hint=label(rail,"Applies across all songs\nand chart versions.",14,Color("bcb7ad")); scope_hint.position=Vector2(22,601); scope_hint.size=Vector2(194,52)
-    page_host=Panel.new(); place(page_host,canvas,308,136,1100,671); page_host.add_theme_stylebox_override("panel",style())
-    page_title=label(page_host,"",28); page_title.position=Vector2(28,23); page_title.size=Vector2(1044,39)
-    page_hint=label(page_host,"",16,Color("bcb7ad")); page_hint.position=Vector2(28,66); page_hint.size=Vector2(1044,28)
+        var n=action(rail,PAGE_NAMES[key],func(): show_page(key)); n.caption_size=25
+        n.position=Vector2(14,y); n.size=Vector2(284,104); nav_buttons[key]=n; y+=114
+    var scope=label(rail,"Changes save by themselves and apply to every song.",14,Color("bcb7ad")); scope.position=Vector2(24,560); scope.size=Vector2(264,110)
+    scope.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    page_host=Panel.new(); canvas.add_child(page_host); inset(page_host,340,12,12,12); page_host.add_theme_stylebox_override("panel",style())
     build_gameplay(page("gameplay","play"),page("gameplay","browsing"))
     build_audio(page("audio","timing"),page("audio","headset"))
     build_highway(page("visuals","highway")); build_notes(page("visuals","notes"))
@@ -404,14 +438,15 @@ func layout() -> void:
     if not canvas: return
     var available=game.safe_rect_for(self)
     var k=maxf(.1,minf(available.size.x/1456.0,available.size.y/819.0)); canvas.scale=Vector2.ONE*k
-    canvas.position=available.position+(available.size-Vector2(1456,819)*k)*.5; canvas.size=Vector2(1456,819)
+    # The design is 819 units tall and as wide as the phone allows, so nothing is lost at the sides.
+    canvas.position=available.position; canvas.size=available.size/k
 func show_page(key: String,animated: bool=true) -> void:
     if not pages.has(key): return
     if page_tween: page_tween.kill()
     for name in pages:
         pages[name].root.visible=name==key
         nav_buttons[name].set_selected(name==key)
-    selected_page=key; page_title.text=PAGE_NAMES[key]
+    selected_page=key
     var selected: String=selected_sections.get(key,SUBPAGES[key].keys()[0])
     show_section(selected,animated)
 func show_section(key: String,animated: bool=true) -> void:
@@ -420,11 +455,10 @@ func show_section(key: String,animated: bool=true) -> void:
     selected_sections[selected_page]=key
     for name in pages[selected_page].sections:
         var data=pages[selected_page].sections[name]
-        data.root.visible=name==key; data.root.position=Vector2(0,78); data.root.modulate.a=1
+        data.root.visible=name==key; data.root.position=Vector2(0,SECTION_TOP); data.root.modulate.a=1
         subtab_buttons[selected_page][name].set_selected(name==key)
     var active=pages[selected_page].sections[key]
     pages[selected_page]["list"]=active.list; pages[selected_page]["scroll"]=active.scroll
-    page_hint.text=PAGE_NAMES[selected_page]+"  ·  "+SUBPAGES[selected_page][key]
     if animated: animate_page()
 func animate_page() -> void:
     if not pages.has(selected_page) or not selected_sections.has(selected_page): return
@@ -444,11 +478,11 @@ func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
     var touch_sync=Stepper.new(-200,200,5,game.synk_touch_sync_ms," ms",0)
     add_control(row(items,"Touch sync","For SYNK's songs. Positive makes up for touches that arrive late."),touch_sync)
     touch_sync.value_changed.connect(game.change_synk_touch_sync)
-    var x_judge=Switch.new(); add_control(row(items,"X judge","For SYNK's songs. S.PERFECT also needs your touch near the lane centre."),x_judge,152)
+    var x_judge=Switch.new(); add_control(row(items,"X judge","For SYNK's songs. S.PERFECT also needs your touch near the lane centre."),x_judge,180)
     x_judge.button_pressed=bool(game.prefs.get_value(game.SYNK_RULES,"x_judgement",false)); connect_switch(x_judge,game.change_synk_x_judgement)
-    var no_health=Switch.new(); add_control(row(items,"Disable health","For SYNK's songs. Health stays full and you never fail."),no_health,152)
+    var no_health=Switch.new(); add_control(row(items,"Disable health","For SYNK's songs. Health stays full and you never fail."),no_health,180)
     no_health.button_pressed=game.synk_health_disabled; connect_switch(no_health,game.change_synk_health_disabled)
-    var match_display=Switch.new(); add_control(row(items,"Match display refresh rate","Run at your screen's own rate (%d Hz) for the smoothest motion." % game.display_refresh_rate()),match_display,152)
+    var match_display=Switch.new(); add_control(row(items,"Match display refresh rate","Run at your screen's own rate (%d Hz) for the smoothest motion." % game.display_refresh_rate()),match_display,180)
     var fps=Stepper.new(30,120,30,float(game.frame_rate_setting() if game.frame_rate_setting()>0 else 60),"fps",0)
     add_control(row(items,"Frame rate limit","Used when matching the display is off."),fps)
     match_display.button_pressed=game.frame_rate_setting()<=0; fps.editable=not match_display.button_pressed
@@ -456,20 +490,20 @@ func build_gameplay(items: VBoxContainer,browsing: VBoxContainer) -> void:
     fps.value_changed.connect(func(v): if not match_display.button_pressed: game.change_frame_rate(roundi(v)))
     # Highway render resolution: three choices, the current one highlighted.
     var resolution=row(items,"Highway resolution","Lower is a little softer, but smoother on phones.")
-    var choices=HBoxContainer.new(); choices.add_theme_constant_override("separation",10); add_control(resolution,choices,330)
+    var choices=HBoxContainer.new(); choices.add_theme_constant_override("separation",10); add_control(resolution,choices,430)
     for value in game.RENDER_SCALES:
         var scale_value: float=value
         var b=action(choices,"%d%%" % roundi(scale_value*100),func(): game.change_render_scale(scale_value))
-        b.custom_minimum_size=Vector2(100,72); b.caption_size=21; render_scale_buttons[scale_value]=b
+        b.custom_minimum_size=Vector2(136,TOUCH); b.caption_size=24; render_scale_buttons[scale_value]=b
     extras_switch(items,"window_preview","Timing window preview","Show the PERFECT and GREAT zones on the line during the countdown.")
     extras_switch(items,"mirror","Mirror","Flip every chart left to right.")
     extras_switch(items,"hidden","Hidden","Notes fade out as they near the line.")
     extras_switch(items,"tilt_reverse","Reverse tilt notes","Tilt notes run down the sides and are hit by tilting the phone toward them. Turn this on if they react to the wrong side.")
-    song_preview_toggle=Switch.new(); add_control(row(browsing,"Song previews","Play a short preview while browsing songs."),song_preview_toggle,152)
+    song_preview_toggle=Switch.new(); add_control(row(browsing,"Song previews","Play a short preview while browsing songs."),song_preview_toggle,180)
     song_preview_toggle.button_pressed=game.lobby.preview_enabled; connect_switch(song_preview_toggle,game.lobby.set_preview_enabled)
 # A switch bound to a gameplay_extras setting. judgement maps on/off to "easy"/"normal".
 func extras_switch(items: VBoxContainer,key: String,title: String,hint: String,judgement: bool=false) -> Switch:
-    var control=Switch.new(); add_control(row(items,title,hint),control,152)
+    var control=Switch.new(); add_control(row(items,title,hint),control,180)
     var value=game.extras.settings.get(key,false)
     control.button_pressed=(str(value)=="easy") if judgement else bool(value)
     connect_switch(control,func(on): game.extras.set_setting(key,("easy" if on else "normal") if judgement else on))
@@ -485,7 +519,7 @@ func build_audio(items: VBoxContainer,headset: VBoxContainer) -> void:
     timing_input=Stepper.new(-200,200,5,game.timing_ms," ms",0)
     add_control(row(items,"Timing offset","Positive: notes earlier. Negative: notes later. Match their arrival to the music."),timing_input)
     timing_input.value_changed.connect(game.change_audio_offset)
-    bluetooth_toggle=Switch.new(); add_control(row(headset,"Bluetooth headset mode","Compensate for wireless audio delay."),bluetooth_toggle,152)
+    bluetooth_toggle=Switch.new(); add_control(row(headset,"Bluetooth headset mode","Compensate for wireless audio delay."),bluetooth_toggle,180)
     bluetooth_toggle.button_pressed=game.bluetooth_mode; connect_switch(bluetooth_toggle,game.change_bluetooth_mode)
     bluetooth_latency_input=Stepper.new(0,600,5,game.bluetooth_latency_ms," ms",0)
     add_control(row(headset,"Extra headset delay","Enable headset mode to adjust its additional delay."),bluetooth_latency_input)
@@ -499,11 +533,11 @@ func sizing_row(items: VBoxContainer,key: String,title: String,hint: String,low:
 # All color tabs share the full picker, with an explicit automatic/default action.
 func look_color_row(items:VBoxContainer,key:String,title:String,hint:String) -> void:
     var panel=row(items,title,hint,104)
-    var controls=HBoxContainer.new();controls.add_theme_constant_override("separation",12);add_control(panel,controls,340)
-    var picker=ColorChip.new();picker.custom_minimum_size=Vector2(168,72);controls.add_child(picker)
+    var controls=HBoxContainer.new();controls.add_theme_constant_override("separation",12);add_control(panel,controls,412)
+    var picker=ColorChip.new();picker.custom_minimum_size=Vector2(200,TOUCH);controls.add_child(picker)
     look_color_pickers[key]=picker
     picker.pressed.connect(func():if not Action.was_dragged(picker):open_look_color_picker(key,title,picker.color))
-    var reset=action(controls,"AUTO",func():apply_look_color(key,""));reset.custom_minimum_size=Vector2(160,72)
+    var reset=action(controls,"AUTO",func():apply_look_color(key,""));reset.custom_minimum_size=Vector2(200,TOUCH)
     look_color_resets[key]=reset
 
 func apply_look_color(key:String,code:String) -> void:
@@ -542,13 +576,12 @@ func build_highway(items: VBoxContainer) -> void:
     var preview=preload("res://scripts/highway_look_preview.gd").new(); preview.game=game; items.add_child(preview)
     # The SSRG/SKD highway, or SYNK mode: the same stage and rules in SYNK's own artwork.
     var synk_row=row(items,"SYNK mode","SYNK's own highway, rails, judgment bar and notes on the SSRG stage.",112)
-    synk_mode_switch=Switch.new();add_control(synk_row,synk_mode_switch,152)
+    synk_mode_switch=Switch.new();add_control(synk_row,synk_mode_switch,180)
     connect_switch(synk_mode_switch,func(on:bool): game.change_highway_look("style","synk" if on else "ssrg"))
     highway_design_row=row(items,"Highway","SYNK mode: Classic rails and judgment bar, or a Horizon floor running into a sunset glow.")
     highway_design_input=OptionButton.new()
     for key in game.SYNK_HIGHWAY_DESIGNS: highway_design_input.add_item(game.SYNK_HIGHWAY_DESIGNS[key])
-    highway_design_input.add_theme_font_size_override("font_size",21); highway_design_input.get_popup().add_theme_font_size_override("font_size",21)
-    highway_design_input.get_popup().add_theme_constant_override("v_separation",16)
+    highway_design_input.add_theme_font_size_override("font_size",24)
     var highway_picker_style=style(Color(1,1,1,.06),Color("373c55"),14)
     highway_picker_style.content_margin_left=18; highway_picker_style.content_margin_right=18
     highway_design_input.add_theme_stylebox_override("normal",highway_picker_style)
@@ -586,8 +619,7 @@ func build_highway(items: VBoxContainer) -> void:
     rail_design_row=row(items,"Rail design","SYNK mode: the look of the two rails beside the road.")
     rail_design_input=OptionButton.new()
     for key in game.SYNK_RAIL_DESIGNS: rail_design_input.add_item(game.SYNK_RAIL_DESIGNS[key])
-    rail_design_input.add_theme_font_size_override("font_size",21); rail_design_input.get_popup().add_theme_font_size_override("font_size",21)
-    rail_design_input.get_popup().add_theme_constant_override("v_separation",16)
+    rail_design_input.add_theme_font_size_override("font_size",24)
     var rail_picker_style=style(Color(1,1,1,.06),Color("373c55"),14)
     rail_picker_style.content_margin_left=18; rail_picker_style.content_margin_right=18
     rail_design_input.add_theme_stylebox_override("normal",rail_picker_style)
@@ -597,7 +629,7 @@ func build_highway(items: VBoxContainer) -> void:
     preload("res://scripts/modal_input.gd").register(rail_design_input.get_popup())
     rail_design_input.item_selected.connect(func(index): game.change_synk_rail_design(game.SYNK_RAIL_DESIGNS.keys()[index]))
     var rings_row=row(items,"Lane rings","The rings on the judgment bar that light up in a lane as its next note comes close.",112)
-    lane_rings_switch=Switch.new();add_control(rings_row,lane_rings_switch,152)
+    lane_rings_switch=Switch.new();add_control(rings_row,lane_rings_switch,180)
     connect_switch(lane_rings_switch,game.change_lane_rings)
     # Old SSRG look, Unified UI, Disable health and SSRG touch sync live in the SSRG screen's own settings
     # (ssrg_playables.gd open_ssrg_settings), not here.
@@ -624,13 +656,13 @@ func build_colors(items: VBoxContainer) -> void:
         section(items,group)
         for key in keys:
             var panel=row(items,SynkGameplayColors.GROUPS[group][key],"Follows the rail color." if key=="glow" else "Choose a color, or restore the theme default.",104)
-            var controls=HBoxContainer.new(); controls.add_theme_constant_override("separation",12); add_control(panel,controls,316)
-            var picker=ColorChip.new(); picker.custom_minimum_size=Vector2(132,72)
+            var controls=HBoxContainer.new(); controls.add_theme_constant_override("separation",12); add_control(panel,controls,412)
+            var picker=ColorChip.new(); picker.custom_minimum_size=Vector2(200,TOUCH)
             controls.add_child(picker); color_pickers[key]=picker
             var heading: String=SynkGameplayColors.GROUPS[group][key]
             picker.pressed.connect(func(): if not Action.was_dragged(picker): open_color_picker(key,heading,picker.color))
             var reset=action(controls,"FOLLOW RAIL" if key=="glow" else "DEFAULT",func(): game.change_gameplay_color(key,""))
-            reset.custom_minimum_size=Vector2(172,72); reset.caption_size=17; color_reset_buttons[key]=reset
+            reset.custom_minimum_size=Vector2(200,TOUCH); reset.caption_size=22; color_reset_buttons[key]=reset
     action(items,"RESET CUSTOM COLORS",game.reset_gameplay_colors)
 
 # Opens the centred picker; the colour shows live and is saved on Done, restored on Cancel.
@@ -656,7 +688,7 @@ class ColorChip extends Button:
         face.set_border_width_all(1); face.border_color=Color(1,1,1,.2)
         draw_style_box(face,dot)
         var code="#"+color.to_html(false).to_upper()
-        draw_string(Soft.font_for(self),Vector2(62,size.y*.5+6),code,HORIZONTAL_ALIGNMENT_LEFT,size.x-68,16,Soft.text_color("quiet",0.0,disabled))
+        draw_string(Soft.font_for(self),Vector2(64,size.y*.5+8),code,HORIZONTAL_ALIGNMENT_LEFT,size.x-70,22,Soft.text_color("quiet",0.0,disabled))
 
 func build_notes(items: VBoxContainer) -> void:
     var preview=preload("res://scripts/note_appearance_preview.gd").new(); preview.game=game; items.add_child(preview)
@@ -665,8 +697,7 @@ func build_notes(items: VBoxContainer) -> void:
     sizing_row(items,"trail_width","Trail width","Adjust how wide hold and slide trails are drawn.",40,200,game.trail_width)
     var trail=row(items,"Trail style","A filled band with round connectors at the points you add in the recorder.")
     trail_style_input=OptionButton.new(); trail_style_input.add_item("Neon trail"); trail_style_input.add_item("Solid ribbon")
-    trail_style_input.add_theme_font_size_override("font_size",21); trail_style_input.get_popup().add_theme_font_size_override("font_size",21)
-    trail_style_input.get_popup().add_theme_constant_override("v_separation",16)
+    trail_style_input.add_theme_font_size_override("font_size",24)
     var picker_style=style(Color(1,1,1,.06),Color("373c55"),14)
     picker_style.content_margin_left=18; picker_style.content_margin_right=18
     trail_style_input.add_theme_stylebox_override("normal",picker_style)
@@ -678,8 +709,7 @@ func build_notes(items: VBoxContainer) -> void:
     var thickness=row(items,"Note thickness","SYNK mode: give the note discs a solid edge. Applies from the next song.")
     note_thickness_input=OptionButton.new()
     for name in ["Flat","Slim","Medium","Chunky"]: note_thickness_input.add_item(name)
-    note_thickness_input.add_theme_font_size_override("font_size",21); note_thickness_input.get_popup().add_theme_font_size_override("font_size",21)
-    note_thickness_input.get_popup().add_theme_constant_override("v_separation",16)
+    note_thickness_input.add_theme_font_size_override("font_size",24)
     note_thickness_input.add_theme_stylebox_override("normal",picker_style)
     for state in ["focus","hover","pressed"]: note_thickness_input.add_theme_stylebox_override(state,focus)
     add_control(thickness,note_thickness_input)
@@ -696,8 +726,7 @@ func build_hit_effects(items: VBoxContainer) -> void:
     var preview=preload("res://scripts/hit_effect_preview.gd").new(); preview.game=game; items.add_child(preview)
     hit_style_input=OptionButton.new()
     for key in game.HIT_STYLE_NAMES: hit_style_input.add_item(game.HIT_STYLE_NAMES[key])
-    hit_style_input.add_theme_font_size_override("font_size",21); hit_style_input.get_popup().add_theme_font_size_override("font_size",21)
-    hit_style_input.get_popup().add_theme_constant_override("v_separation",16)
+    hit_style_input.add_theme_font_size_override("font_size",24)
     var picker_style=style(Color(1,1,1,.06),Color("373c55"),14)
     picker_style.content_margin_left=18; picker_style.content_margin_right=18
     hit_style_input.add_theme_stylebox_override("normal",picker_style)
@@ -719,10 +748,10 @@ func build_stage_effects(items: VBoxContainer) -> void:
     action(items,"RESET STAGE EFFECTS",func():
         for key in ["Lasers"]: effect_inputs[key].value=100)
 func editor_switch(items: VBoxContainer,key: String,title: String,hint: String,value: bool,callback: Callable) -> Switch:
-    var control=Switch.new(); add_control(row(items,title,hint),control,152)
+    var control=Switch.new(); add_control(row(items,title,hint),control,180)
     control.button_pressed=value; connect_switch(control,callback); authoring_switches[key]=control; return control
 func build_editor(items: VBoxContainer,guides: VBoxContainer) -> void:
-    metronome_toggle=editor_switch(guides,"metronome","Metronome","Click to the beat while editing or recording.",game.beat_clock.enabled,func(on):
+    metronome_toggle=editor_switch(guides,"metronome","Metronome","Hear every beat while editing or recording.",game.beat_clock.enabled,func(on):
         if game.beat_clock.enabled!=on: game.beat_clock.toggle())
     editor_switch(guides,"mr","MR vocal reduction","Reduce center vocals while mapping the rhythm.",game.mr.enabled,func(on):
         if game.mr.enabled!=on: game.mr.toggle())

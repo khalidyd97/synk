@@ -17,6 +17,7 @@ var time = 0.0
 
 func setup(selected: String) -> void:
 	current = selected
+	theme = preload("res://scripts/game_theme.gd").arcade()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# Dim the screen; a tap outside the panel closes the picker without changing anything.
@@ -35,11 +36,11 @@ func setup(selected: String) -> void:
 	title.anchor_left = .035; title.anchor_top = .035; title.anchor_right = .6; title.anchor_bottom = .11
 	title.add_theme_font_size_override("font_size", 30); title.add_theme_color_override("font_color", Color("f6f2ea"))
 	var hint = Label.new(); panel.add_child(hint); hint.text = "The light show this note sets off when it is hit"
-	hint.anchor_left = .035; hint.anchor_top = .105; hint.anchor_right = .8; hint.anchor_bottom = .155
-	hint.add_theme_font_size_override("font_size", 16); hint.add_theme_color_override("font_color", Color(1, 1, 1, .5))
+	hint.anchor_left = .035; hint.anchor_top = .1; hint.anchor_right = .85; hint.anchor_bottom = .155
+	hint.add_theme_font_size_override("font_size", 22); hint.add_theme_color_override("font_color", Color(1, 1, 1, .5))
 	var close_button = Button.new(); panel.add_child(close_button); close_button.text = "✕"; close_button.flat = true
-	close_button.anchor_left = .93; close_button.anchor_right = .975; close_button.anchor_top = .03; close_button.anchor_bottom = .1
-	close_button.add_theme_font_size_override("font_size", 26); close_button.pressed.connect(func(): close(false))
+	close_button.anchor_left = .915; close_button.anchor_right = .98; close_button.anchor_top = .02; close_button.anchor_bottom = .15
+	close_button.add_theme_font_size_override("font_size", 34); close_button.pressed.connect(func(): close(false))
 	scroll = ScrollContainer.new(); panel.add_child(scroll)
 	scroll.anchor_left = .03; scroll.anchor_right = .97; scroll.anchor_top = .175; scroll.anchor_bottom = .97
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -58,7 +59,7 @@ func setup(selected: String) -> void:
 func add_section(list: VBoxContainer, heading: String) -> GridContainer:
 	if heading != "":
 		var label = Label.new(); list.add_child(label); label.text = heading.to_upper()
-		label.add_theme_font_size_override("font_size", 17); label.add_theme_color_override("font_color", GOLD)
+		label.add_theme_font_size_override("font_size", 23); label.add_theme_color_override("font_color", GOLD)
 		label.custom_minimum_size = Vector2(0, 40); label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	var grid = GridContainer.new(); list.add_child(grid); grid.columns = COLUMNS
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -93,7 +94,7 @@ func add_card(grid: GridContainer, scene: String) -> void:
 	else:
 		var off = Label.new(); art.add_child(off); off.text = "No effect"; off.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		off.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; off.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		off.add_theme_color_override("font_color", Color(1, 1, 1, .35)); off.add_theme_font_size_override("font_size", 18)
+		off.add_theme_color_override("font_color", Color(1, 1, 1, .35)); off.add_theme_font_size_override("font_size", 22)
 		var blank = GradientTexture2D.new(); blank.gradient = Gradient.new()
 		blank.gradient.set_color(0, Color(.11, .11, .13)); blank.gradient.set_color(1, Color(.06, .06, .07))
 		blank.fill_from = Vector2(0, 0); blank.fill_to = Vector2(0, 1); art.texture = blank
@@ -102,11 +103,11 @@ func add_card(grid: GridContainer, scene: String) -> void:
 	dot.color = SynkWildScenes.TINTS.get(scene, Color(1, 1, 1, .25)); dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_label = Label.new(); row.add_child(name_label); name_label.text = SynkWildScenes.NAMES.get(scene, "Off")
-	name_label.add_theme_font_size_override("font_size", 19); name_label.add_theme_color_override("font_color", Color("f6f2ea"))
+	name_label.add_theme_font_size_override("font_size", 24); name_label.add_theme_color_override("font_color", Color("f6f2ea"))
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var feel = Label.new(); row.add_child(feel); feel.text = SynkWildScenes.LEVELS.get(scene, "")
 	feel.size_flags_horizontal = Control.SIZE_EXPAND_FILL; feel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	feel.add_theme_font_size_override("font_size", 14); feel.add_theme_color_override("font_color", Color(1, 1, 1, .45))
+	feel.add_theme_font_size_override("font_size", 22); feel.add_theme_color_override("font_color", Color(1, 1, 1, .45))
 	feel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.pressed.connect(func(): if not DRAG_SCROLL.was_dragged(scroll): choose(scene))
 	cards.append({"scene": scene, "atlas": atlas, "card": card, "art": art})
@@ -122,7 +123,7 @@ func fit_cards() -> void:
 	var art_h = width * SynkWildScenes.PREVIEW_SIZE.y / SynkWildScenes.PREVIEW_SIZE.x
 	for c in cards:
 		c.art.custom_minimum_size = Vector2(0, art_h - 20.0)
-		c.card.custom_minimum_size = Vector2(width, art_h + 34.0)
+		c.card.custom_minimum_size = Vector2(width, art_h + 42.0)
 
 func _process(delta: float) -> void:
 	time += delta

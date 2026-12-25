@@ -26,12 +26,12 @@ func _ready() -> void:
 	gap_lanes = float(game.prefs.get_value("editor", "overlap_gap_lanes", old_mode))
 	gap_lanes = clampf(roundf(gap_lanes), 0.0, MAX_GAP)
 	bar = Panel.new();add_child(bar);bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	bar.anchor_left = 0.155;bar.anchor_right = 0.845;bar.anchor_top = 0.758;bar.anchor_bottom = 0.834;bar.visible = false
+	bar.anchor_left = 0.165;bar.anchor_right = 0.835;bar.anchor_top = 0.735;bar.anchor_bottom = 0.86;bar.visible = false
 	var style = StyleBoxFlat.new();style.bg_color = Color(0.05, 0.05, 0.06, 0.92)
 	style.border_color = Color(1, 1, 1, 0.07);style.set_border_width_all(1);style.set_corner_radius_all(22)
 	style.shadow_color = Color(0, 0, 0, 0.45);style.shadow_size = 16
 	bar.add_theme_stylebox_override("panel", style)
-	var columns = [["prev", "‹", 0.0, 0.05], ["count", "", 0.05, 0.2], ["next", "›", 0.2, 0.25],
+	var columns = [["prev", "‹", 0.0, 0.075], ["count", "", 0.075, 0.185], ["next", "›", 0.185, 0.26],
 		["spread", "SPREAD", 0.265, 0.375], ["stagger", "STAGGER", 0.38, 0.49], ["keep", "KEEP ONE", 0.495, 0.605],
 		["gap", "", 0.61, 0.76], ["auto", "AUTO-SPACE ALL", 0.77, 0.995]]
 	for column in columns:
@@ -40,11 +40,11 @@ func _ready() -> void:
 			count_label = Label.new();bar.add_child(count_label)
 			count_label.anchor_left = column[2];count_label.anchor_right = column[3];count_label.anchor_top = 0;count_label.anchor_bottom = 1
 			count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER;count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			count_label.add_theme_font_size_override("font_size", 17);count_label.add_theme_color_override("font_color", Color("e6e1d7"))
+			count_label.add_theme_font_size_override("font_size", 22);count_label.add_theme_color_override("font_color", Color("e6e1d7"))
 			continue
-		var b = ACTION.new();b.text = column[1];b.caption_size = 17;b.compact = true
+		var b = ACTION.new();b.text = column[1];b.caption_size = 23;b.compact = true
 		b.variant = "record" if key == "auto" else "tool";bar.add_child(b)
-		b.anchor_left = column[2] + 0.004;b.anchor_right = column[3] - 0.004;b.anchor_top = 0.14;b.anchor_bottom = 0.86
+		b.anchor_left = column[2] + 0.004;b.anchor_right = column[3] - 0.004;b.anchor_top = 0.07;b.anchor_bottom = 0.93
 		b.pressed.connect(func(): press(key))
 		buttons[key] = b
 	buttons.prev.tooltip_text = "Previous overlap";buttons.next.tooltip_text = "Next overlap"
@@ -57,42 +57,42 @@ func _ready() -> void:
 
 func build_picker() -> void:
 	picker = Panel.new();add_child(picker);picker.mouse_filter = Control.MOUSE_FILTER_STOP;picker.visible = false
-	picker.anchor_left = 0.155;picker.anchor_right = 0.845;picker.anchor_top = 0.636;picker.anchor_bottom = 0.75
+	picker.anchor_left = 0.165;picker.anchor_right = 0.835;picker.anchor_top = 0.6;picker.anchor_bottom = 0.725
 	picker.add_theme_stylebox_override("panel", bar.get_theme_stylebox("panel"))
 	var title = Label.new();picker.add_child(title);title.text = "Space notes by"
 	title.anchor_left = 0.02;title.anchor_right = 0.16;title.anchor_top = 0;title.anchor_bottom = 1
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 18);title.add_theme_color_override("font_color", Color("e6e1d7"))
+	title.add_theme_font_size_override("font_size", 22);title.add_theme_color_override("font_color", Color("e6e1d7"))
 	# "Closest" packs notes as tight as their bodies allow; − / + choose any lane count.
 	var closest = picker_button("Closest", 0.16, 0.26, "Notes sit as close as their bodies allow")
 	closest.pressed.connect(func(): choose_gap(0.0))
 	gap_chips[0.0] = closest
-	var minus = picker_button("−", 0.27, 0.33, "One lane less between overlapping notes")
+	var minus = picker_button("−", 0.265, 0.34, "One lane less between overlapping notes")
 	minus.pressed.connect(func(): choose_gap(maxf(0.0, gap_lanes - 1.0)))
 	buttons["less"] = minus
 	gap_value = Label.new();picker.add_child(gap_value)
-	gap_value.anchor_left = 0.33;gap_value.anchor_right = 0.47;gap_value.anchor_top = 0;gap_value.anchor_bottom = 1
+	gap_value.anchor_left = 0.34;gap_value.anchor_right = 0.46;gap_value.anchor_top = 0;gap_value.anchor_bottom = 1
 	gap_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER;gap_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	gap_value.add_theme_font_size_override("font_size", 22);gap_value.add_theme_color_override("font_color", Color("f4f1ea"))
-	var plus = picker_button("+", 0.47, 0.53, "One lane more between overlapping notes")
+	var plus = picker_button("+", 0.46, 0.535, "One lane more between overlapping notes")
 	plus.pressed.connect(func(): choose_gap(minf(MAX_GAP, gap_lanes + 1.0)))
 	buttons["more"] = plus
 	picker_count = Label.new();picker.add_child(picker_count)
 	picker_count.anchor_left = 0.54;picker_count.anchor_right = 0.765;picker_count.anchor_top = 0;picker_count.anchor_bottom = 1
 	picker_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER;picker_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	picker_count.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	picker_count.add_theme_font_size_override("font_size", 17)
-	var apply = ACTION.new();apply.text = "SPACE ALL";apply.caption_size = 17;apply.compact = true;apply.variant = "record"
+	picker_count.add_theme_font_size_override("font_size", 22)
+	var apply = ACTION.new();apply.text = "SPACE ALL";apply.caption_size = 23;apply.compact = true;apply.variant = "record"
 	picker.add_child(apply)
-	apply.anchor_left = 0.774;apply.anchor_right = 0.991;apply.anchor_top = 0.16;apply.anchor_bottom = 0.84
+	apply.anchor_left = 0.774;apply.anchor_right = 0.991;apply.anchor_top = 0.07;apply.anchor_bottom = 0.93
 	apply.tooltip_text = "Spread every overlap using the chosen gap"
 	apply.pressed.connect(func(): auto_space_all();picker.visible = false;refresh())
 	buttons["apply"] = apply
 
 func picker_button(text: String, left: float, right: float, tip: String) -> Control:
-	var b = ACTION.new();b.text = text;b.caption_size = 17;b.compact = true;b.variant = "tool"
+	var b = ACTION.new();b.text = text;b.caption_size = 23;b.compact = true;b.variant = "tool"
 	picker.add_child(b);b.tooltip_text = tip
-	b.anchor_left = left + 0.004;b.anchor_right = right - 0.004;b.anchor_top = 0.16;b.anchor_bottom = 0.84
+	b.anchor_left = left + 0.004;b.anchor_right = right - 0.004;b.anchor_top = 0.07;b.anchor_bottom = 0.93
 	return b
 
 func gap_name(value: float) -> String:

@@ -59,7 +59,7 @@ func place(node: Control,parent: Control,x: float,y: float,w: float,h: float,bas
     node.anchor_right=(x+w)/base.x; node.anchor_bottom=(y+h)/base.y
 func label(parent: Control,value: String,x: float,y: float,w: float,h: float,font_size: int,tint: Color=Color("f4f1ea"),base: Vector2=Vector2(1456,819)) -> Label:
     var n=Label.new(); place(n,parent,x,y,w,h,base); n.text=value; n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    n.add_theme_font_size_override("font_size",roundi(font_size*1.15)); n.add_theme_color_override("font_color",tint)
+    n.add_theme_font_size_override("font_size",maxi(22,roundi(font_size*1.15))); n.add_theme_color_override("font_color",tint)
     n.mouse_filter=Control.MOUSE_FILTER_IGNORE; n.clip_text=true; n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; return n
 func button(parent: Control,value: String,x: float,y: float,w: float,h: float,callback: Callable,base: Vector2=Vector2(1456,819),primary: bool=false) -> Button:
     var n=ButtonArt.new(); n.menu_motion=true; n.text=value; n.primary=primary; n.caption_size=22; place(n,parent,x,y,w,h,base); n.pressed.connect(callback); return n
@@ -83,8 +83,8 @@ func _ready() -> void:
     var A=preload("res://scripts/arcade_style.gd")
     panel=card(canvas,40,28,690,770)
     var p=Vector2(690,770)
-    button(panel,"‹",4,0,64,64,func(): game.set_mode("menu"),p).caption_size=30
-    label(panel,"Chart library",84,0,400,64,24,A.MUTED,p)
+    button(panel,"‹",0,-14,92,92,func(): game.set_mode("menu"),p).caption_size=36
+    label(panel,"Chart library",108,-14,380,92,28,A.MUTED,p)
     cover=TextureRect.new(); place(cover,panel,12,84,388,388,p)
     cover.anchor_right=cover.anchor_left; cover.anchor_bottom=cover.anchor_top; cover.offset_right=388; cover.offset_bottom=388
     cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -93,44 +93,44 @@ func _ready() -> void:
     info_label=label(panel,"",14,588,420,28,15,A.MUTED,p)
     # Song details (title, artist, album, track, album art, gameplay background) live here only;
     # the Play browser shows the same saved details.
-    var details=button(panel,"✎  DETAILS",12,632,170,56,func():
+    var details=button(panel,"✎  DETAILS",0,628,210,86,func():
         if not selected_id.is_empty(): game.open_song_details(selected_id),p)
-    details.caption_size=17; details.tooltip_text="Edit song details, album art and gameplay background"
+    details.caption_size=22; details.tooltip_text="Edit song details, album art and gameplay background"
     # Saved versions of the selected level: browse and switch.
-    var history=button(panel,"History",192,632,150,56,func():
-        if not selected_id.is_empty(): game.open_chart_history(selected_id,selected_variant),p); history.caption_size=17
-    delete_button=button(panel,"Manage",352,632,150,56,func():
+    var history=button(panel,"History",218,628,160,86,func():
+        if not selected_id.is_empty(): game.open_chart_history(selected_id,selected_variant),p); history.caption_size=22
+    delete_button=button(panel,"Manage",386,628,160,86,func():
         var entry=selected_entry()
-        if not entry.is_empty(): ask_delete(entry),p); delete_button.caption_size=17
-    message_label=label(panel,"Continue your draft or record a new take",14,700,660,26,13,A.MUTED,p)
-    label(panel,"Chart versions",440,84,160,26,15,A.MUTED,p)
-    new_button=button(panel,"+ New",600,80,90,36,show_new_version,p); new_button.caption_size=15
-    version_scroll=ScrollContainer.new(); place(version_scroll,panel,432,124,256,288,p)
+        if not entry.is_empty(): ask_delete(entry),p); delete_button.caption_size=22
+    message_label=label(panel,"Continue your draft or record a new take",14,722,660,32,13,A.MUTED,p)
+    label(panel,"Chart versions",440,80,250,32,15,A.MUTED,p)
+    new_button=button(panel,"+  New",530,-14,160,92,show_new_version,p); new_button.caption_size=24
+    version_scroll=ScrollContainer.new(); place(version_scroll,panel,432,118,256,296,p)
     version_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     version_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
     version_scroll.scroll_deadzone=12
     var version_drag=preload("res://scripts/song_list_scroll.gd").new();version_drag.name="DragScroll";version_drag.scroll=version_scroll;version_scroll.add_child(version_drag)
     versions=VBoxContainer.new(); version_scroll.add_child(versions); versions.size_flags_horizontal=Control.SIZE_EXPAND_FILL; versions.add_theme_constant_override("separation",8)
-    chart_label=label(panel,"",440,424,240,26,15,A.MUTED,p)
-    stats_label=label(panel,"",440,452,250,32,17,A.TEXT,p)
-    density=preload("res://scripts/chart_library_density.gd").new(); place(density,panel,440,492,240,46,p)
+    chart_label=label(panel,"",440,418,250,32,15,A.MUTED,p)
+    stats_label=label(panel,"",440,560,250,60,17,A.TEXT,p); stats_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; stats_label.vertical_alignment=VERTICAL_ALIGNMENT_TOP; stats_label.max_lines_visible=2
+    density=preload("res://scripts/chart_library_density.gd").new(); place(density,panel,440,456,240,94,p)
     # Right side.
-    var import_button=button(canvas,"+  Import song",760,28,180,64,game.choose_audio); import_button.caption_size=17
-    var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=A.CYAN; place(gear,canvas,950,28,64,64)
+    var import_button=button(canvas,"+  Import song",756,14,200,92,game.choose_audio); import_button.caption_size=22
+    var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=A.CYAN; place(gear,canvas,966,14,92,92)
     gear.pressed.connect(func(): game.open_lobby_settings())
-    search=LineEdit.new(); place(search,canvas,1026,30,390,60)
-    search.placeholder_text="Search songs or charts"; search.add_theme_font_size_override("font_size",19)
-    var style=StyleBoxFlat.new(); style.bg_color=Color(1,1,1,.07); style.set_corner_radius_all(30); style.content_margin_left=24; style.content_margin_right=16
+    search=LineEdit.new(); place(search,canvas,1074,16,342,88)
+    search.placeholder_text="Search songs or charts"; search.add_theme_font_size_override("font_size",24)
+    var style=StyleBoxFlat.new(); style.bg_color=Color(1,1,1,.07); style.set_corner_radius_all(44); style.content_margin_left=32; style.content_margin_right=16
     search.add_theme_stylebox_override("normal",style)
     var focused=style.duplicate(); focused.bg_color=Color(1,1,1,.12); search.add_theme_stylebox_override("focus",focused)
     search.text_changed.connect(func(_value): refresh())
-    var tab_data=[["all","All songs",760,124],["draft","In progress",890,144],["charted","Ready",1040,96],["recent","Recent",1142,104]]
+    var tab_data=[["all","All songs",756,136],["draft","In progress",896,156],["charted","Ready",1056,104],["recent","Recent",1164,112]]
     for item in tab_data:
         var key: String=item[0]
-        var tab=button(canvas,item[1],item[2],108,item[3],50,func(): library_filter=key; refresh())
-        tab.tab=true; tab.caption_size=19; filter_buttons[key]=tab
-    count_label=label(canvas,"",1270,116,146,34,13,A.MUTED); count_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    scroll=ScrollContainer.new(); place(scroll,canvas,752,170,668,520)
+        var tab=button(canvas,item[1],item[2],112,item[3],86,func(): library_filter=key; refresh())
+        tab.tab=true; tab.caption_size=23; filter_buttons[key]=tab
+    count_label=label(canvas,"",1292,138,124,34,13,A.MUTED); count_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    scroll=ScrollContainer.new(); place(scroll,canvas,752,206,668,488)
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.scroll_deadzone=12
     var drag=preload("res://scripts/song_list_scroll.gd").new(); drag.name="DragScroll"; drag.scroll=scroll; scroll.add_child(drag)
     grid=GridContainer.new(); scroll.add_child(grid); grid.columns=1; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -296,8 +296,8 @@ func update_panel() -> void:
         var key: String=version.key
         var n=kept.get(key)
         if n==null:
-            n=ButtonArt.new(); n.menu_motion=true; versions.add_child(n); n.custom_minimum_size=Vector2(0,74)
-            n.set_meta("level",key); n.set_meta("song",selected_id); n.tab=true; n.caption_size=22
+            n=ButtonArt.new(); n.menu_motion=true; versions.add_child(n); n.custom_minimum_size=Vector2(0,92)
+            n.set_meta("level",key); n.set_meta("song",selected_id); n.tab=true; n.caption_size=25
             n.pressed.connect(func(): if not DragScroll.was_dragged(version_scroll): selected_variant=key; update_panel())
         versions.move_child(n,i)
         n.text=Levels.label(key)
@@ -305,7 +305,7 @@ func update_panel() -> void:
         n.set_selected(key==selected_variant)
         if key==selected_variant: current=version
     if data.versions.is_empty():
-        var hint=Label.new(); versions.add_child(hint); hint.text="No charts yet. Record or edit to begin, and choose its level."; hint.add_theme_font_size_override("font_size",16)
+        var hint=Label.new(); versions.add_child(hint); hint.text="No charts yet. Record or edit to begin, and choose its level."; hint.add_theme_font_size_override("font_size",22)
         hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; hint.custom_minimum_size.x=240; hint.add_theme_color_override("font_color",Color("bcb7ad"))
     var notes: Array=current.get("notes",[])
     chart_label.text=Levels.label(selected_variant)+" chart" if not current.is_empty() else "New chart"

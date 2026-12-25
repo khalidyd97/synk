@@ -84,7 +84,7 @@ func text(parent: Control, value: String, left: float, top: float, right: float,
 
 func action(parent: Control, caption: String, left: float, top: float, right: float, bottom: float, callback: Callable, variant: String = "tool") -> Button:
 	var result=Action.new(); result.text=caption; result.primary=variant=="primary"
-	result.caption_size=18 if variant=="tool" else 22
+	result.caption_size=24
 	place(result,parent,left,top,right,bottom); result.pressed.connect(callback)
 	return result
 
@@ -99,7 +99,7 @@ func _ready() -> void:
 	action(self,"‹  BACK",.035,.035,.17,.15,close,"nav")
 	text(self,"AUDIO SYNC",.2,.04,.6,.115,42)
 	ScreenStyle.rule(self,.035,.965,.18)
-	text(self,"Wear your headphones. Change the delay until every note lands on the line exactly when you hear its click.",.2,.11,.93,.17,17,MUTED)
+	text(self,"Wear your headphones. Change the delay until every note lands on the line exactly when you hear its click.",.2,.115,.965,.18,22,MUTED)
 
 	# The practice lane: notes fall on each beat; tapping it measures the delay.
 	lane = Control.new(); place(lane,self,.035,.2,.5,.95)
@@ -112,21 +112,21 @@ func _ready() -> void:
 	var style = StyleBoxFlat.new(); style.bg_color = Color(0.041,0.041,0.041,.84); style.set_corner_radius_all(22)
 	style.border_color = Color(.55,.4,.9,.30); style.set_border_width_all(1)
 	panel.add_theme_stylebox_override("panel",style)
-	text(panel,"HEADSET DELAY",.07,.03,.93,.11,20,Color("bdadff"))
-	text(panel,"Notes too early? Raise it. Notes too late? Lower it.",.07,.1,.93,.18,15,MUTED)
+	text(panel,"HEADSET DELAY",.07,.03,.93,.11,24,Color("bdadff"))
+	text(panel,"Notes too early? Raise it. Notes too late? Lower it.",.07,.105,.93,.18,22,MUTED)
 	delay_input = SettingsScreen.Stepper.new(0,600,1,game.bluetooth_latency_ms," ms",0)
-	place(delay_input,panel,.22,.2,.78,.34)
+	place(delay_input,panel,.215,.2,.785,.35)
 	delay_input.readout.add_theme_font_size_override("font_size",34)
-	action(panel,"−10",.04,.20,.20,.34,func(): delay_input.value -= 10)
-	action(panel,"+10",.80,.20,.96,.34,func(): delay_input.value += 10)
+	action(panel,"−10",.04,.20,.20,.35,func(): delay_input.value -= 10)
+	action(panel,"+10",.80,.20,.96,.35,func(): delay_input.value += 10)
 
 	var rule = ColorRect.new(); place(rule,panel,.07,.38,.93,.383); rule.color = Color(1,1,1,.08); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text(panel,"TAP TO MEASURE",.07,.40,.93,.46,16,Color("d9d4ca"))
-	text(panel,"Tap the lane each time you hear a click. After %d taps the helper suggests a delay." % TAPS_NEEDED,.07,.46,.93,.54,15,MUTED)
-	tap_result_label = text(panel,"",.07,.54,.93,.63,20)
-	use_tap_button = action(panel,"USE MEASURED DELAY",.07,.65,.6,.79,use_measurement)
-	action(panel,"RESET TAPS",.62,.65,.93,.79,reset_taps)
-	action(panel,"SAVE",.25,.82,.75,.96,save,"primary")
+	text(panel,"TAP TO MEASURE",.07,.395,.93,.455,24,Color("d9d4ca"))
+	text(panel,"Tap the lane each time you hear a click. After %d taps the helper suggests a delay." % TAPS_NEEDED,.07,.455,.93,.555,22,MUTED)
+	tap_result_label = text(panel,"",.07,.56,.93,.64,24)
+	use_tap_button = action(panel,"USE MEASURED DELAY",.04,.65,.6,.8,use_measurement)
+	action(panel,"RESET TAPS",.62,.65,.96,.8,reset_taps)
+	action(panel,"SAVE",.04,.82,.96,.97,save,"primary")
 
 	player = AudioStreamPlayer.new(); add_child(player)
 	player.stream = metronome_stream()
@@ -236,5 +236,5 @@ func draw_lane() -> void:
 			lane.draw_rect(Rect2(center-half,y-height*.5,half*2,height),Color(1,1,1,alpha*.8),false,2.0)
 	var font = preload("res://scripts/arcade_style.gd").HEAD
 	var hint = "TAP HERE ON EACH CLICK"
-	var width = font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-	lane.draw_string(font,Vector2(center-width*.5,size_value.y*.94),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color(1,1,1,.45))
+	var width = font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+	lane.draw_string(font,Vector2(center-width*.5,size_value.y*.94),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color(1,1,1,.45))

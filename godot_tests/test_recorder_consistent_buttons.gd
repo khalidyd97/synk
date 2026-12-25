@@ -30,7 +30,14 @@ func run():
 	check(spots(bar)==record,"Correct mode keeps every shared button in place")
 	check(bar.buttons.mode.text=="Record" and not bar.buttons.all.visible,"Correct mode: the mode button reads Record and All steps away")
 	check(bar.buttons.mode.anchor_top>bar.buttons.undo.anchor_bottom and bar.buttons.undo.anchor_top>bar.buttons.flick.anchor_bottom,"The mode button sits at the bottom, Undo and Redo just above it")
-	check(bar.column_bottom<=bar.COLUMN_BOTTOM and is_equal_approx(bar.plate.anchor_bottom,bar.column_bottom),"The columns end where the track's edge allows")
+	check(bar.column_bottom<=bar.LOWEST and is_equal_approx(bar.buttons.mode.anchor_bottom,bar.column_bottom),"The rows stand where the track's edge allows")
+	# No button reaches the road, and each is a finger tall where the rows fit.
+	for key in bar.buttons:
+		var b=bar.buttons[key]
+		if not b.visible or key in bar.TOP_ORDER: continue
+		var side=-1 if b.anchor_left<.5 else 1
+		var width=(b.anchor_right-bar.EDGE if side<0 else 1-bar.EDGE-b.anchor_left)*bar.size.x
+		check(width<=bar.room(side,b.anchor_bottom*bar.size.y)+1,key+" stays off the track")
 	check(bar.buttons.tap.disabled and not bar.buttons.delete.visible,"With nothing selected the type buttons wait, disabled, in their places")
 	check(game.record_types_caption.text=="Change to","Correct mode's caption: Change to")
 	game.arrange_selection={"note":hold,"document":false,"index":1}; game.refresh_arrange_controls(); bar._process(0)

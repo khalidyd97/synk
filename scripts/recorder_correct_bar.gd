@@ -1,13 +1,15 @@
 extends Control
-# The recorder's buttons, in two columns beside the highway so nothing covers the track.
-# Both columns stack up from the bottom of the screen, so the buttons used most sit lowest,
-# where thumbs rest, and never move when the column above them grows or shrinks:
-#   left:   note types (record: what to listen for; correct: change the selected note to)
-#           then Undo Redo, then Correct / Record at the very bottom.
-#   right:  correct mode's tools. A selected note: its shape tools, Stage FX, then the lane
-#           and timing nudges and Delete at the bottom. Nothing selected: saved sections,
-#           Copy and Stagger, then Type text and Number (a 0-9 drawn by at most two slides)
-#           and Step entry at the bottom.
+# The recorder's buttons, stacked in rows on both sides of the highway so nothing covers the track.
+# Every button is a full finger tall. The road is a triangle on screen, so the rows follow its edge:
+# the lowest row holds two buttons, the rows above it more, and the stacks stand on the lowest
+# height where two buttons still fit beside the road. The most used buttons sit lowest, where
+# thumbs rest, and never move when the rows above them come and go:
+#   left:   note types (record: what to listen for; correct: change the selected note to),
+#           Undo Redo, then Correct / Record with All at the very bottom.
+#   right:  correct mode's tools. A selected note: sections and Stage FX, how to edit its shape,
+#           then the lane and timing nudges and Delete at the bottom. More swaps them for the
+#           arranger's reshaping tools (recorder_note_arranger.gd). Nothing selected: sections,
+#           Copy and Stagger, Type text and Number, Draw slide, and Step entry at the bottom.
 #   top:    Aids, beside Zoom and Snap (main.gd) on one plate, and ✦ with the number of Stage
 #           FX (notes and timed), which opens their list (recorder_fx_list.gd): a Notes tab to
 #           jump to any of them, and a Timed tab for Stage FX that run from a start to an end.
@@ -16,40 +18,40 @@ extends Control
 const ACTION = preload("res://scripts/recorder_action.gd")
 const A = preload("res://scripts/arcade_style.gd")
 var game: Control
-var plate: Panel
 var buttons: Dictionary = {}
 var layout_key = ""
 const KINDS = ["tap", "hold", "slide", "flick"]
 const MODES = {"move": "Move", "shape": "Bend", "draw": "Draw", "points": "Connector"}
-# Column placement (fractions of the screen): the room left of and right of the highway.
-# Columns end at COLUMN_BOTTOM and grow upwards.
-const COLUMN_BOTTOM = .975
-const ROW = .072
-const LEFT_X = [.012, .115]
-const RIGHT_X = [.885, .988]
-const GROUP_GAP = .012
-# Which column a button lives in, top to bottom; "|" marks a gap between groups.
-# Two keys in one entry share a row. The most used rows come last, so they sit lowest.
-const LEFT_ORDER = ["all", "tap", "hold", "slide", "flick", "|", ["undo", "redo"], "mode"]
-const RIGHT_ORDER = ["overlaps", "|", ["section", "paste_section"], "|",
-	["move", "shape"], ["draw", "points"], ["letter", "more"], "|",
-	["copy", "stagger"], "paste", "up", "down", "zigzag", "alternate", "|",
-	"wild", "|", ["text", "number"], "step", ["back", "rest"],
-	["lane_left", "lane_right"], ["earlier", "later"], "start", "end", "delete", "cancel"]
+# Which row a button lives in, top to bottom; a row shows only the buttons wanted now.
+const LEFT_ROWS = [["tap", "hold"], ["slide", "flick"], ["undo", "redo"], ["mode", "all"]]
+const RIGHT_ROWS = [["section", "paste_section", "copy", "stagger", "letter", "wild"],
+	["move", "shape", "draw", "points", "paste"], ["overlaps", "text", "number", "more", "lane_left", "lane_right"],
+	["back", "rest", "earlier", "later"], ["up", "down"], ["zigzag", "alternate"],
+	["step"], ["start"], ["end"], ["delete"], ["cancel"]]
+# Sizes in design units (2.3 to a point on a phone).
+const ROW = 90.0          # a button's height
+const ROW_LEAST = 60.0    # when the rows would not fit otherwise
+const GAP = 8.0
+const CELL = 150.0        # a button's width where there is room
+const CELL_LEAST = 112.0
+const EDGE = .012         # the stacks start this share of the width in from the sides
+const LOWEST = .975
+const HIGHEST = .45
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
 const TOP_ORDER = ["aids", "fx"]
 const TOP_X = [[.462, .54], [.546, .616]]
-const TOP_Y = [.03, .1]
+const TOP_Y = [.014, .12]
 const TOP_LEFT_CORRECT = .114
-# The columns never reach over the track: each ends above the point where the track's edge
-# (judgement bar and rails included) would pass under its inner side. How far that is depends
-# on the screen's shape, its safe area and the camera, so it is measured, not fixed.
+# The rows never reach over the track (judgement bar and rails included). Where it runs depends on
+# the screen's shape, its safe area and the camera, so it is measured, not fixed.
 const OFF_TRACK_MARGIN = .4   # world units beyond the rail's outer edge (its glow)
-const LEFT_TOP_LIMIT = .17    # under the pause button, with room for the caption
-const RIGHT_TOP_LIMIT = .125  # under Stop & review
-var column_bottom = COLUMN_BOTTOM
+const LEFT_TOP_LIMIT = .24    # under the seek strip, with room for the caption
+const RIGHT_TOP_LIMIT = .135  # under Stop & review
+const STRIP_BOTTOM = .2       # above this the right rows keep clear of the seek strip
+const STRIP_RIGHT = .68
+var column_bottom = LOWEST
 var bottom_frames = 0
-var right_plate: Panel
+var track_edge = {-1: PackedVector2Array(), 1: PackedVector2Array()}   # each side's edge, top to bottom, in this control's units
 var top_plate: Panel
 var sections: Control   # named sections: save one from a first and last note, paste it at a note
 var popup_layer: CanvasLayer
@@ -60,10 +62,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var style = StyleBoxFlat.new(); style.bg_color = Color(.05, .05, .06, .92)
 	style.border_color = Color(1, 1, 1, .07); style.set_border_width_all(1); style.set_corner_radius_all(22)
-	plate = Panel.new(); add_child(plate); plate.mouse_filter = Control.MOUSE_FILTER_STOP
-	plate.add_theme_stylebox_override("panel", style)
-	right_plate = Panel.new(); add_child(right_plate); right_plate.mouse_filter = Control.MOUSE_FILTER_STOP
-	right_plate.add_theme_stylebox_override("panel", style)
 	top_plate = Panel.new(); add_child(top_plate); top_plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	top_plate.add_theme_stylebox_override("panel", style)
 	# The full-screen popups (Sections list, Stage FX list) live on their own canvas layer, over every
@@ -73,7 +71,6 @@ func _ready() -> void:
 	sections = preload("res://scripts/recorder_sections.gd").new(); sections.game = game
 	sections.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
-	buttons.mode.variant = "surface"
 	add("all", "All", game.select_all_record_types)
 	add("undo", "Undo", game.undo_record_note)
 	add("redo", "Redo", game.redo_record_note)
@@ -94,7 +91,6 @@ func _ready() -> void:
 	add("later", "Later", func(): game.nudge_arrange_note(1, 0))
 	add("lane_left", "◂ Lane", func(): game.nudge_arrange_note(0, -1))
 	add("lane_right", "Lane ▸", func(): game.nudge_arrange_note(0, 1))
-	for key in ["earlier", "later", "lane_left", "lane_right", "undo", "redo"]: buttons[key].caption_size = 15
 	# Stage FX: any note can be marked to set off a light show when it is hit (as in the editor).
 	add("wild", "Stage FX", func():
 		var note = selected_note()
@@ -111,7 +107,6 @@ func _ready() -> void:
 	add("step", "Step entry", func(): game.toggle_step_entry())
 	add("back", "Back", func(): game.step_entry_advance(-1))
 	add("rest", "Rest", func(): game.step_entry_advance(1))
-	for key in ["back", "rest"]: buttons[key].caption_size = 15
 	buttons.step.tooltip_text = "Tap a lane to place a note at the line; each tap moves one grid step on"
 	buttons.back.tooltip_text = "Go back one grid step"
 	buttons.rest.tooltip_text = "Skip one grid step without a note"
@@ -133,12 +128,8 @@ func _ready() -> void:
 	buttons.more.tooltip_text = "Snap, curves, endpoints and one-tap shapes"
 	buttons.mode.tooltip_text = "Pause the music to move or correct notes; tap again to resume recording"
 	buttons.all.tooltip_text = "Listen for every note type"
-	for key in ["copy", "stagger"]: buttons[key].caption_size = 15
-	for key in ["text", "number", "step"]: buttons[key].caption_size = 15
 	add("section", "+ Section", func(): sections.begin())
 	add("paste_section", "Sections", func(): sections.open_list())
-	for key in ["section", "paste_section"]: buttons[key].caption_size = 15
-	for key in ["move", "shape", "draw", "points", "more", "letter"]: buttons[key].caption_size = 15
 	buttons.section.tooltip_text = "Tap the first note, then the last note, and name the part to keep it"
 	buttons.paste_section.tooltip_text = "Paste a saved section so its first note lands on the selected note"
 	fx_list = preload("res://scripts/recorder_fx_list.gd").new(); fx_list.game = game
@@ -147,7 +138,7 @@ func _ready() -> void:
 	fx_list.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(fx_list)
 
 func add(key: String, text: String, action: Callable) -> void:
-	var b = ACTION.new(); b.text = text; b.caption_size = 17; b.compact = true; b.variant = "tool"
+	var b = ACTION.new(); b.text = text; b.caption_size = 23; b.compact = true; b.variant = "tool" if key in TOP_ORDER else "surface"
 	add_child(b); b.pressed.connect(action); buttons[key] = b
 
 func choose_mode(key: String) -> void:
@@ -174,6 +165,8 @@ func wanted() -> Array:
 	if sections.stage != "":
 		keys.append("cancel")
 		return keys
+	# More: the arranger's reshaping tools take the right side until Back.
+	if reshaping(): keys.append("more"); return keys
 	# Sections sit in the same place whether or not a note is selected.
 	if copy_stage == "": keys.append_array(["section", "paste_section"])
 	if copy_stage == "pattern":
@@ -199,6 +192,9 @@ func wanted() -> Array:
 		else: keys.append_array(MODES.keys()); keys.append_array(["more", "letter"])
 	return keys
 
+func reshaping() -> bool:
+	return game.note_arranger.expanded and copy_stage == "" and selected_note().get("kind", "") in ["hold", "slide"]
+
 func _process(_delta: float) -> void:
 	visible = game.mode == "record" and not (game.aids_drawer and game.aids_drawer.visible)
 	if not game.arranging and copy_stage != "": copy_stage = ""
@@ -208,49 +204,69 @@ func _process(_delta: float) -> void:
 	bottom_frames -= 1
 	if bottom_frames <= 0:
 		bottom_frames = 20
-		var measured = clear_bottom()
-		if absf(measured - column_bottom) > .002: column_bottom = measured; layout_key = ""
+		if measure_track(): layout_key = ""
 	var keys = wanted()
 	var key = ",".join(keys) + ("|c" if game.arranging else "")
+	if reshaping(): for b in game.note_arranger.more_tools(): key += "," + str(b.get_instance_id())
 	if key != layout_key: layout_key = key; arrange(keys)
 	refresh()
 
-# The lowest column bottom (a share of this control's height) at which neither column reaches
-# the track. The rail's outer edge is sampled from the far end to past the judgement bar,
-# through the stage's own projection (SKD's warp bends it), and each column must end above the
-# highest point where that edge reaches its inner side.
-func clear_bottom() -> float:
+# Samples the rail's outer edge on both sides, from the far end to past the judgement bar, through
+# the stage's own projection (SKD's warp bends it). Returns true when it moved.
+func measure_track() -> bool:
 	var field: Control = game.field
-	if field == null or field.get("viewport") == null or field.world == null or field.world.camera == null: return COLUMN_BOTTOM
+	if field == null or field.get("viewport") == null or field.world == null or field.world.camera == null: return false
 	var world = field.world
 	var camera: Camera3D = world.camera
 	var view = Vector2(field.viewport.size)
 	var screen = field.get_global_rect()
 	var area = get_global_rect()
-	if view.x < 1 or screen.size.x < 1 or area.size.y < 1: return COLUMN_BOTTOM
+	if view.x < 1 or screen.size.x < 1 or area.size.y < 1: return false
 	var edge = world.HIGHWAY_HALF_WIDTH + world.RAIL_WIDTH + OFF_TRACK_MARGIN
-	var bottom = COLUMN_BOTTOM
-	for side in [-1.0, 1.0]:
-		var inner = area.position.x + (LEFT_X[1] if side < 0 else RIGHT_X[0]) * area.size.x
+	var moved = false
+	for side in [-1, 1]:
+		var points = PackedVector2Array()
 		for i in 97:
 			var p = world.warp_point(Vector3(side * edge, 0.0, lerpf(-world.TRACK_LENGTH, 16.0, i / 96.0)))
 			if camera.is_position_behind(p): continue
-			var at = screen.position + camera.unproject_position(p) / view * screen.size
-			if (at.x <= inner) if side < 0 else (at.x >= inner):
-				bottom = minf(bottom, (at.y - area.position.y) / area.size.y - .015)
-	return clampf(bottom, .45, COLUMN_BOTTOM)
+			points.append(screen.position + camera.unproject_position(p) / view * screen.size - area.position)
+		var old: PackedVector2Array = track_edge[side]
+		moved = moved or old.size() != points.size() or range(points.size()).any(func(i): return points[i].distance_to(old[i]) > 3)
+		track_edge[side] = points
+	var bottom = LOWEST
+	while bottom > HIGHEST and minf(room(-1, bottom * size.y), room(1, bottom * size.y)) < CELL_LEAST * 2 + GAP: bottom -= .005
+	# A camera whose road is as wide everywhere (seen from above): the usual place, whatever the room.
+	if bottom <= HIGHEST: bottom = LOWEST
+	if absf(bottom - column_bottom) > .002: moved = true
+	column_bottom = bottom
+	return moved
+
+# How wide a row whose bottom is at height y may be on that side.
+func room(side: int, y: float) -> float:
+	var free = size.x * .35
+	var points: PackedVector2Array = track_edge[side]
+	for i in points.size():
+		if points[i].y > y: break
+		var x = points[i].x
+		if i + 1 < points.size() and points[i + 1].y > y: x = lerpf(x, points[i + 1].x, (y - points[i].y) / maxf(.001, points[i + 1].y - points[i].y))
+		free = minf(free, x - EDGE * size.x if side < 0 else size.x * (1 - EDGE) - x)
+	return free
 
 func arrange(keys: Array) -> void:
 	# Zoom and Snap (main.gd) sit on the top plate, so they must draw after it.
 	for node in game.correct_zoom_controls:
 		if node.get_parent() != self: node.reparent(self, false)
 	for b in buttons.values(): b.visible = false
-	var left_top = column(keys, LEFT_ORDER, LEFT_X, plate, LEFT_TOP_LIMIT)
-	column(keys, RIGHT_ORDER, RIGHT_X, right_plate, RIGHT_TOP_LIMIT)
+	# All steps away in Correct mode, but keeps its place beside the mode button (null: an empty spot).
+	var left: Array = LEFT_ROWS.map(func(row): return row.map(func(k): return buttons[k] if k in keys else null))
+	var left_top = stack(left, -1, LEFT_TOP_LIMIT)
+	var right: Array = game.note_arranger.more_rows(buttons.more) if reshaping() else RIGHT_ROWS.map(func(row): return row.filter(func(k): return k in keys).map(func(k): return buttons[k]))
+	stack(right, 1, RIGHT_TOP_LIMIT)
 	# The column's caption ("Listen for" / "Change to") rides just above it.
 	var caption: Control = game.record_types_caption
 	if caption:
-		caption.anchor_top = left_top - .034; caption.anchor_bottom = left_top - .004
+		caption.anchor_left = EDGE; caption.anchor_right = EDGE + (CELL * 2 + GAP) / size.x
+		caption.anchor_top = left_top - .042; caption.anchor_bottom = left_top - .006
 		caption.offset_top = 0; caption.offset_bottom = 0
 	var top_right = TOP_X[0][1]
 	for i in TOP_ORDER.size(): if TOP_ORDER[i] in keys: top_right = maxf(top_right, TOP_X[i][1])
@@ -264,41 +280,41 @@ func arrange(keys: Array) -> void:
 		b.anchor_left = TOP_X[i][0]; b.anchor_right = TOP_X[i][1]; b.anchor_top = TOP_Y[0]; b.anchor_bottom = TOP_Y[1]
 		b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
 
-# Stacks the wanted buttons of one column upwards from column_bottom and fits its plate around
-# them; rows get shorter if the column would rise past top_limit. Returns the plate's top.
-func column(keys: Array, order: Array, x: Array, panel: Panel, top_limit: float) -> float:
-	var rows: Array = []  # [keys in the row, gap above it, a pair left with one key]
-	var gap = false
-	for entry in order:
-		if entry is String and entry == "|": gap = not rows.is_empty(); continue
-		var row: Array = (entry if entry is Array else [entry]).filter(func(k): return k in keys)
-		if row.is_empty(): continue
-		var half = entry is Array and row.size() == 1
-		# Two pairs that each lost a key share one row (SKD's Connector and More).
-		if half and not gap and not rows.is_empty() and rows[-1][2]:
-			rows[-1][0].append(row[0]); rows[-1][2] = false; continue
-		rows.append([row, gap, half]); gap = false
-	var height = .008 + .004
-	for r in rows: height += ROW + (GROUP_GAP if r[1] else 0.0)
-	var fit = clampf((column_bottom - top_limit - .012) / maxf(.001, height - .012), .7, 1.0)
-	var row_height = ROW * fit
-	height = .012 + (height - .012) * fit
-	var top = column_bottom - height
-	var y = top + .008
-	for r in rows:
-		var row: Array = r[0]
-		if r[1]: y += GROUP_GAP * fit
-		var width = (x[1] - x[0] - .012) / row.size()
-		for i in row.size():
-			var b: Control = buttons[row[i]]; b.visible = true
-			b.anchor_left = x[0] + .006 + width * i + (.002 if i > 0 else 0.0); b.anchor_right = x[0] + .006 + width * (i + 1) - (.002 if i < row.size() - 1 else 0.0)
-			b.anchor_top = y; b.anchor_bottom = y + row_height - .012
-			b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
-		y += row_height
-	panel.visible = not rows.is_empty()
-	panel.anchor_left = x[0]; panel.anchor_right = x[1]; panel.anchor_top = top; panel.anchor_bottom = column_bottom
-	panel.offset_left = 0; panel.offset_right = 0; panel.offset_top = 0; panel.offset_bottom = 0
-	return top
+# Stacks rows of buttons upwards from column_bottom, each as wide as the road leaves room for; a row
+# with too many buttons for its height becomes two. The rows get shorter if they would rise past
+# top_limit. Returns the top of the stack, as a share of the height.
+func stack(rows: Array, side: int, top_limit: float) -> float:
+	rows = rows.filter(func(row): return row.any(func(b): return b != null))
+	var height = ROW
+	var spots: Array = []
+	var top = column_bottom * size.y
+	while true:
+		spots = []
+		var y = column_bottom * size.y
+		for r in range(rows.size() - 1, -1, -1):
+			var row: Array = rows[r].duplicate()
+			while not row.is_empty():
+				var width = room(side, y)
+				if side > 0 and y - height < STRIP_BOTTOM * size.y: width = minf(width, (1 - EDGE - STRIP_RIGHT) * size.x)
+				width = maxf(width, CELL_LEAST * 2 + GAP)
+				var fit = clampi(int((width + GAP) / (CELL_LEAST + GAP)), 2, row.size() if row.size() > 1 else 2)
+				var line: Array = row.slice(maxi(0, row.size() - fit)); row = row.slice(0, maxi(0, row.size() - fit))
+				var cells = line.size()
+				var cell = minf(CELL, (width - GAP * (cells - 1)) / cells)
+				if cells == 1: cell = minf(CELL * 2 + GAP, width)
+				var from = EDGE * size.x if side < 0 else size.x * (1 - EDGE) - cell * cells - GAP * (cells - 1)
+				for i in cells: if line[i] != null: spots.append([line[i], Rect2(from + i * (cell + GAP), y - height, cell, height)])
+				top = y - height
+				y -= height + GAP
+		if top >= top_limit * size.y or height <= ROW_LEAST: break
+		height -= 3
+	for spot in spots:
+		var b: Control = spot[0]; var r: Rect2 = spot[1]
+		b.visible = true
+		b.anchor_left = r.position.x / size.x; b.anchor_right = r.end.x / size.x
+		b.anchor_top = r.position.y / size.y; b.anchor_bottom = r.end.y / size.y
+		b.offset_left = 0; b.offset_right = 0; b.offset_top = 0; b.offset_bottom = 0
+	return top / size.y
 
 # --- Copy a part and paste it somewhere else --------------------------------------------
 # Correct mode's line is "here": scroll so the start of the part is on the line and mark it,
@@ -493,7 +509,7 @@ func refresh() -> void:
 	var arranger = game.note_arranger
 	for key in MODES:
 		buttons[key].set_selected(game.dots_mode if key == "points" else (not game.dots_mode and arranger.edit_mode == key))
-	buttons.more.set_selected(arranger.expanded)
+	buttons.more.text = "Back" if arranger.expanded else "More"
 	buttons.letter.disabled = "slide" in locks or note.kind in locks
 	buttons.delete.disabled = note.kind in locks
 	var wild = SynkWildScenes.of(note)

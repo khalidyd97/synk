@@ -19,7 +19,7 @@ func _draw() -> void:
     draw_set_transform(center*(1-pop),0,Vector2.ONE*pop)
     for i in 48:
         var t=TAU*i/48.0
-        points.append(center+Vector2(16*pow(sin(t),3),-(13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t)))*minf(size.x,size.y)/60.0)
+        points.append(center+Vector2(16*pow(sin(t),3),-(13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t)))*minf(76,minf(size.x,size.y))/60.0)
     if amount>.001: draw_colored_polygon(points,Color("ff8a5b",amount))
     points.append(points[0]); draw_polyline(points,Color("6b637e").lerp(Color("ff8a5b"),amount) if not preload("res://scripts/ui_motion.gd").hovered(self) else Color("ff8a5b"),1.4,true)
     draw_set_transform(Vector2.ZERO)

@@ -76,11 +76,11 @@ const QUIET=Color("9aa0b4")
 func label(value:String,parent:Node=null,font_size:int=17) -> Label:
 	var node=Label.new();node.text=value;node.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	node.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	node.add_theme_font_size_override("font_size",font_size)
+	node.add_theme_font_size_override("font_size",maxi(22,font_size))
 	(details if parent==null else parent).add_child(node);return node
 func button(value:String,parent:Node,callback:Callable) -> Button:
-	var node=Button.new();node.text=value;node.custom_minimum_size=Vector2(0,44)
-	node.add_theme_font_size_override("font_size",16);parent.add_child(node);node.pressed.connect(callback);return node
+	var node=Button.new();node.text=value;node.custom_minimum_size=Vector2(0,90)
+	node.add_theme_font_size_override("font_size",23);parent.add_child(node);node.pressed.connect(callback);return node
 func row(parent:Node) -> HBoxContainer:
 	var node=HBoxContainer.new();node.add_theme_constant_override("separation",10);parent.add_child(node);return node
 func clear_children(node:Node) -> void:
@@ -89,26 +89,26 @@ func clear_children(node:Node) -> void:
 func _ready() -> void:
 	preload("res://scripts/modal_input.gd").register(self)
 	name="SSRGImportWizard";set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=MOUSE_FILTER_STOP
-	var shade=ColorRect.new();add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.color=Color(0,0,0,.88)
+	var shade=ColorRect.new();add_child(shade);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.color=Color(0,0,0,.88);shade.offset_left=-800;shade.offset_right=800;shade.offset_top=-400;shade.offset_bottom=400
 	var panel=PanelContainer.new();add_child(panel)
 	panel.anchor_left=.025;panel.anchor_right=.975;panel.anchor_top=.025;panel.anchor_bottom=.975
 	var style=StyleBoxFlat.new();style.bg_color=Color("11131e");style.set_corner_radius_all(18);style.content_margin_left=20;style.content_margin_right=20;style.content_margin_top=16;style.content_margin_bottom=16
 	panel.add_theme_stylebox_override("panel",style)
 	var content=VBoxContainer.new();panel.add_child(content);content.add_theme_constant_override("separation",10)
 	var heading=row(content)
-	var title=label("SSRG  /  SCAN · REVIEW · IMPORT",heading,22);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button("CLOSE",heading,close_window)
-	var tools=row(content)
+	var title=label("Import songs",heading,30);title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var tools=heading
 	files_button=button("ADD FILES / ZIP",tools,choose_files)
 	folder_button=button("CHOOSE FOLDER",tools,choose_folder)
 	csv_button=button("IMPORT DETAILS CSV",tools,choose_csv)
 	# The iOS Files picker returns files, not folders; ZIPs and multi-select cover whole songs there.
 	folder_button.visible=OS.get_name()!="iOS"
 	clear_button=button("CLEAR",tools,clear)
+	button("CLOSE",heading,close_window)
 	var steps=row(content);steps.add_theme_constant_override("separation",6)
 	for i in STEPS.size():
 		var chip=Label.new();chip.text="%d  %s" % [i+1,STEPS[i]];chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		chip.size_flags_horizontal=Control.SIZE_EXPAND_FILL;chip.add_theme_font_size_override("font_size",14);steps.add_child(chip);step_labels.append(chip)
+		chip.size_flags_horizontal=Control.SIZE_EXPAND_FILL;chip.add_theme_font_size_override("font_size",22);steps.add_child(chip);step_labels.append(chip)
 	summary=label("Choose a folder, ZIP, or song files.",content,18)
 	var bar_row=row(content)
 	progress=ProgressBar.new();progress.show_percentage=false;progress.custom_minimum_size.y=14;progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL;progress.size_flags_vertical=Control.SIZE_SHRINK_CENTER;bar_row.add_child(progress)
@@ -144,7 +144,7 @@ func _ready() -> void:
 	cover_request=HTTPRequest.new();add_child(cover_request);cover_request.timeout=20;cover_request.body_size_limit=6*1024*1024;cover_request.max_redirects=4;cover_request.use_threads=true
 	for target in [list_scroll,detail_scroll]:
 		var helper=preload("res://scripts/drag_scroll.gd").attach(target)
-		helper.friction=6.0;scroll_helpers.append(helper)
+		scroll_helpers.append(helper)
 	for dialog in [picker,folder_picker,csv_picker,report_picker]:preload("res://scripts/modal_input.gd").register(dialog)
 	build_automatic()
 	visible=false;set_step("idle");show_details();update_controls()
@@ -168,12 +168,12 @@ func build_automatic() -> void:
 	auto_song=label("",column,18);auto_song.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;auto_song.add_theme_color_override("font_color",QUIET)
 	auto_report_scroll=ScrollContainer.new();auto_report_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;auto_report_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(auto_report_scroll)
 	auto_report=VBoxContainer.new();auto_report.size_flags_horizontal=Control.SIZE_EXPAND_FILL;auto_report.add_theme_constant_override("separation",8);auto_report_scroll.add_child(auto_report)
-	var helper=preload("res://scripts/drag_scroll.gd").attach(auto_report_scroll);helper.friction=6.0;scroll_helpers.append(helper)
+	var helper=preload("res://scripts/drag_scroll.gd").attach(auto_report_scroll);scroll_helpers.append(helper)
 	var buttons=row(column);buttons.alignment=BoxContainer.ALIGNMENT_CENTER;buttons.add_theme_constant_override("separation",16)
 	auto_cancel=button("CANCEL",buttons,func():job.cancel();auto_phase.text="Stopping after the current song…")
 	auto_fix=button("FIX BY HAND",buttons,func():automatic=false;auto_overlay.hide();update_controls())
 	auto_done=button("DONE",buttons,close_window)
-	for control in [auto_cancel,auto_fix,auto_done]:control.custom_minimum_size=Vector2(240,64);control.add_theme_font_size_override("font_size",20)
+	for control in [auto_cancel,auto_fix,auto_done]:control.custom_minimum_size=Vector2(280,96);control.add_theme_font_size_override("font_size",26)
 	auto_overlay.hide()
 
 # Shows the loader and lets the next scan run straight into the import.
@@ -346,7 +346,7 @@ func render_list() -> void:
 		include.toggled.connect(func(value):
 			if not job.busy():job.plan[i].include=value;job.plan[i].include_edited=true;warning_ack.button_pressed=false;update_controls())
 		var select=button("",line,func():selected=i;showing_results=false;show_details());select.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		select.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;select.alignment=HORIZONTAL_ALIGNMENT_LEFT;select.custom_minimum_size.y=64
+		select.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;select.alignment=HORIZONTAL_ALIGNMENT_LEFT;select.custom_minimum_size.y=90
 		row_buttons.append(select)
 	if selected<0 and not public_items.is_empty():selected=0
 	refresh_rows()
@@ -450,12 +450,12 @@ func show_details() -> void:
 	for field in ["title","artist","game"]:
 		var column=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;fields.add_child(column)
 		label(str(field).capitalize(),column,14)
-		var edit=LineEdit.new();edit.editable=field!="game" or target_game.is_empty();edit.text=str(item.get(field,""));edit.custom_minimum_size.y=42;column.add_child(edit)
+		var edit=LineEdit.new();edit.editable=field!="game" or target_game.is_empty();edit.text=str(item.get(field,""));edit.custom_minimum_size.y=90;column.add_child(edit)
 		edit.text_changed.connect(func(value):
 			if not job.busy():job.plan[index][field]=value;job.plan[index][field+"_edited"]=true)
 	var audio_row=row(details);label("Audio: "+str(item.get("audio","")).get_file(),audio_row,15);button("CHOOSE AUDIO",audio_row,func():choose_match("audio"))
 	if item.get("audio_matches",[]).size()>1:
-		var matches=OptionButton.new();matches.custom_minimum_size.y=40;matches.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var matches=OptionButton.new();matches.custom_minimum_size.y=90;matches.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		matches.add_item("Suggested audio matches…")
 		for value in item.audio_matches:matches.add_item(str(value.path).get_file())
 		details.add_child(matches);matches.item_selected.connect(func(i):
@@ -500,7 +500,7 @@ func show_details() -> void:
 		for error in chart.errors:label("Cannot import: "+str(error),details,14).modulate=Color("ff9c9c")
 	label("Existing song policy",details,14)
 	var policy_row=row(details)
-	var policy=OptionButton.new();policy.custom_minimum_size.y=44;policy.size_flags_horizontal=Control.SIZE_EXPAND_FILL;policy_row.add_child(policy)
+	var policy=OptionButton.new();policy.custom_minimum_size.y=90;policy.size_flags_horizontal=Control.SIZE_EXPAND_FILL;policy_row.add_child(policy)
 	for caption in ["Add missing difficulties", "Replace unchanged imported charts", "Skip this song"]:policy.add_item(caption)
 	policy.select(["add_missing","replace_imported","skip"].find(str(item.get("policy","add_missing"))))
 	policy.item_selected.connect(func(i):

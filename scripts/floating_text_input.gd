@@ -27,21 +27,22 @@ func _ready() -> void:
     style.content_margin_left=18; style.content_margin_right=18
     style.content_margin_top=16; style.content_margin_bottom=16
     panel.add_theme_stylebox_override("panel",style)
-    var column=VBoxContainer.new(); panel.add_child(column); column.add_theme_constant_override("separation",12)
-    var row=HBoxContainer.new(); column.add_child(row); row.add_theme_constant_override("separation",12)
-    caption=Label.new(); row.add_child(caption); caption.text="Enter text"
-    caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    var column=VBoxContainer.new(); panel.add_child(column); column.add_theme_constant_override("separation",8)
+    caption=Label.new(); column.add_child(caption); caption.text="Enter text"
     caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; caption.add_theme_font_size_override("font_size",22)
+    # The field and its buttons share one row: a phone's keyboard leaves less than half the height.
+    var row=HBoxContainer.new(); column.add_child(row); row.add_theme_constant_override("separation",12)
+    row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    single=LineEdit.new(); row.add_child(single); single.custom_minimum_size.y=90
+    single.add_theme_font_size_override("font_size",28); single.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    single.text_changed.connect(write_text); single.text_submitted.connect(func(_value): finish(true))
+    multiple=TextEdit.new(); row.add_child(multiple); multiple.custom_minimum_size.y=140
+    multiple.add_theme_font_size_override("font_size",28); multiple.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     for label in ["CANCEL","DONE"]:
         var button=preload("res://scripts/settings_action.gd").new(); row.add_child(button)
-        button.text=label; button.primary=label=="DONE"; button.caption_size=20
-        button.custom_minimum_size=Vector2(140,54)
+        button.text=label; button.primary=label=="DONE"; button.caption_size=22
+        button.custom_minimum_size=Vector2(170,90); button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
         button.pressed.connect(finish.bind(label=="DONE"))
-    single=LineEdit.new(); column.add_child(single); single.custom_minimum_size.y=58
-    single.add_theme_font_size_override("font_size",24); single.size_flags_vertical=Control.SIZE_EXPAND_FILL
-    single.text_changed.connect(write_text); single.text_submitted.connect(func(_value): finish(true))
-    multiple=TextEdit.new(); column.add_child(multiple); multiple.custom_minimum_size.y=140
-    multiple.add_theme_font_size_override("font_size",24); multiple.size_flags_vertical=Control.SIZE_EXPAND_FILL
     multiple.text_changed.connect(func(): write_text(multiple.text))
     get_viewport().gui_focus_changed.connect(on_focus_changed)
     overlay.hide(); set_process(false)
@@ -117,8 +118,8 @@ func layout_for_keyboard(keyboard_pixels: float) -> void:
     var resized=maxf(0,opening_window.y-window.y)
     var covered=maxf(0,keyboard_pixels-resized)/maxf(1,window.y)*game.size.y
     var bottom=minf(safe.end.y,game.size.y-covered)-16
-    var width=minf(1100,safe.size.x-32)
-    var height=minf(300 if multiple.visible else 184,maxf(160,bottom-safe.position.y-16))
+    var width=minf(1300,safe.size.x-32)
+    var height=minf(300 if multiple.visible else 172,maxf(160,bottom-safe.position.y-16))
     panel.size=Vector2(width,height)
     panel.position=Vector2(safe.position.x+(safe.size.x-width)*.5,maxf(safe.position.y+8,bottom-height))
 

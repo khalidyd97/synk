@@ -29,14 +29,14 @@ For a first attempt, use **Layer**, **All Types**, **Free timing**, and **Loop T
 
 1. From the lobby, choose **CREATE CHARTS**.
 2. Open a song in the **CHART LIBRARY**, or choose **IMPORT AUDIO**.
-3. In Chart Studio, open **CHART TOOLS → THIS CHART → Timing**. Check the BPM and first-beat offset.
-4. Move the playhead to the start of the phrase. For a bounded section, select a range with **RANGE**.
-5. Press **SETUP** beside **RECORD**. Choose Layer and All Types. Enable Punch In if you selected a section. Optionally choose one bar of pre-roll.
+3. In Chart Studio, open **••• → Chart tools → THIS CHART → Timing**. Check the BPM and first-beat offset.
+4. Move the playhead to the start of the phrase. For a bounded section, choose **Passage** on the left and drag over it.
+5. Open **••• → Recording setup**. Choose Layer and All Types. Enable Punch In if you selected a section. Optionally choose one bar of pre-roll.
 6. Press **DONE**, then **● RECORD**. Wait for the countdown and any audible lead-in.
 7. Tap near the glowing judgment bar in time with the music. Each gesture creates a note in its lane.
 8. Press **■ STOP** to open **TAKE REVIEW**. Replay the phrase and inspect the highlighted notes.
 9. Choose **KEEP TAKE** when satisfied, or **RETRY SECTION** to record another attempt.
-10. Press **SAVE** in Chart Studio. Use **TEST FROM HERE** to check how the chart plays.
+10. Press **SAVE** in Chart Studio. Use **Test** to play the chart from the playhead.
 
 **The important saving distinction:** Keep Take accepts notes into your draft. **SAVE** updates the chart used for published playback.
 
@@ -63,15 +63,15 @@ The Chart Library lists available songs. Tap a song card to edit its chart. To s
 In Chart Studio:
 
 - **● RECORD** starts recording using the current setup.
-- **SETUP** opens recording options.
-- **CHART TOOLS** contains chart timing, versions, validation, and the Recording section.
+- **•••** (More) opens Recording setup, Chart tools, Settings, vocals, note sounds, beat clicks and zoom.
+- **Chart tools** contains chart timing, versions, validation, and the Recording section.
 - **SONG DETAILS** contains shared song information and audio import.
 - **SAVE** saves the chart.
 - The vertical timeline shows time increasing downward, with lanes across the width.
 
 ![Chart Studio with the vertical timeline and recording buttons](docs/recorder/images/03-chart-studio.png)
 
-*Figure 3. RECORD and SETUP are beside each other in the top toolbar.*
+*Figure 3. An earlier version of the editor. RECORD is still in the top row; SETUP is now under •••.*
 
 You can open **SONG DETAILS** to edit the song title and album, import audio, or reach **CHART TIMING**. These song details apply across the song's chart versions.
 
@@ -81,7 +81,7 @@ You can open **SONG DETAILS** to edit the song title and album, import audio, or
 
 ## 2. Check the song timing
 
-Open **CHART TOOLS → THIS CHART → Timing**, or use **SONG DETAILS → CHART TIMING**.
+Open **••• → Chart tools → THIS CHART → Timing**, or use **SONG DETAILS → CHART TIMING**.
 
 ![Chart timing settings showing BPM and first-beat offset](docs/recorder/images/05-chart-timing.png)
 
@@ -105,26 +105,34 @@ Changing BPM or the grid offset does not automatically move previously placed no
 
 ### Record from the playhead
 
-With **Punch In OFF**, recording begins at the current editor playhead and continues toward the song end. Move the playhead using the timeline or bottom seek slider before pressing RECORD.
+With **Punch In OFF**, recording begins at the current editor playhead and continues toward the song end. Move the playhead using the timeline or the song bar at the bottom before pressing RECORD.
+
+### Edit notes by hand
+
+- **Select**: tap a note. A bar beside it has one-tap steps left, right, earlier and later, plus Copy, Repeat, Mirror, Delete and **Details** for exact values. Drag a note to move it; a close-up shows what your finger hides.
+- **Pick**: tap notes to add or drop them, or drag a box around several. Drag any picked note to move them all.
+- **Passage**: drag over a stretch of time to take every note in it.
+- **Tap, Hold, Slide, Flick**: tap a lane to place a note. Drag as you place a tap or flick to position it, or a hold or slide to draw it out.
+- **Snap** offers 1/4 to 1/32 and triplets. While the song plays, each note ticks and lights up as the line crosses it (**••• → Note sounds**).
 
 ### Record only a selected section
 
-1. Choose **RANGE** on the left tool rail.
+1. Choose **Passage** on the left tool rail.
 2. Drag along the vertical timeline to select a time interval.
-3. Check the start and end times in the right-hand **RANGE SELECTION** panel.
-4. Open **SETUP** and turn **PUNCH IN · USE SELECTED RANGE / A–B** on.
+3. Press **Details** in the bar beside the selection to check its start and end.
+4. Open **••• → Recording setup** and turn **PUNCH IN · USE SELECTED RANGE / A–B** on.
 
 ![An eight-second range selected on the timeline](docs/recorder/images/06-select-range.png)
 
 *Figure 6. The example selects 8.00–16.00 seconds. Punch-in restricts new notes to that interval.*
 
-Alternatively, position the playhead and use **SET A**, then move to the desired end and use **SET B**. With Punch In enabled, the recorder uses an active range selection first; otherwise it uses A–B.
+Alternatively, position the playhead and press **Loop → Start here**, then move to the desired end and press **Loop → End here**. With Punch In enabled, the recorder uses an active range selection first; otherwise it uses A–B.
 
-**Before recording, confirm which bounds you intend to use.** An active range takes precedence over A–B. Editor **LOOP ON/OFF** controls editor audition; **LOOP TAKES** in Recording Setup controls repeated recording attempts.
+**Before recording, confirm which bounds you intend to use.** An active range takes precedence over A–B. **Loop on / Loop off** in the editor's Loop list controls editor audition; **LOOP TAKES** in Recording Setup controls repeated recording attempts.
 
 ## 4. Configure the recorder
 
-Press **SETUP** beside RECORD. You can also open **CHART TOOLS → THIS CHART → Recording → RECORDING SETUP**. During recording, **TAKE SETUP** pauses the recorder and opens the same options.
+Open **••• → Recording setup**. You can also open **••• → Chart tools → THIS CHART → Recording → RECORDING SETUP**. During recording, **TAKE SETUP** pauses the recorder and opens the same options.
 
 ![Recording Setup showing punch-in, layer mode, looping, pre-roll, and quantization](docs/recorder/images/07-recording-setup.png)
 
@@ -167,7 +175,7 @@ Choose the recording grid separately:
 
 Quantization is applied when the take is prepared for review. It uses this chart's BPM and first-beat offset; sustained-note lengths, slide paths, and checkpoint timing follow the duration adjustment.
 
-**The recorder grid and the editor SNAP button are separate controls.** Changing editor SNAP does not change the recording quantization mode.
+**The recorder grid and the editor's Snap button are separate controls.** Changing the editor's snap does not change the recording quantization mode.
 
 ### Recording passes, locks, and rhythm guide
 
@@ -375,7 +383,7 @@ Open **CHART TOOLS → THIS CHART → Validate** and press **RUN CHECK**. Inspec
 
 ### Play-test it
 
-Close Chart Tools, position the playhead near the phrase, and press **TEST FROM HERE**. Check whether the chart is comfortable to play, whether sustains release naturally, and whether flick directions match your intended gestures.
+Close Chart Tools, position the playhead near the phrase, and press **Test**. Check whether the chart is comfortable to play, whether sustains release naturally, and whether flick directions match your intended gestures.
 
 Repeat the cycle as needed: **record → review → correct → save → test**.
 

@@ -51,7 +51,7 @@ func place(node: Control,parent: Control,x: float,y: float,w: float,h: float,bas
     node.anchor_right=(x+w)/base.x; node.anchor_bottom=(y+h)/base.y
 func label(parent: Control,value: String,x: float,y: float,w: float,h: float,font_size: int,tint: Color=Color("f4f1ea"),base: Vector2=Vector2(2048,1152),bold: bool=false) -> Label:
     var n=Label.new(); place(n,parent,x,y,w,h,base); n.text=value; n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    n.add_theme_font_size_override("font_size",maxi(23,roundi(font_size*1.15)) if font_size<=30 else font_size); n.add_theme_color_override("font_color",tint)
+    n.add_theme_font_size_override("font_size",30 if font_size<=30 else font_size); n.add_theme_color_override("font_color",tint)
     n.mouse_filter=Control.MOUSE_FILTER_IGNORE; n.clip_text=true; n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     if bold:
         var f=FontVariation.new(); f.base_font=preload("res://scripts/arcade_style.gd").HEAD; f.variation_embolden=.6; n.add_theme_font_override("font",f)
@@ -73,19 +73,19 @@ func _ready() -> void:
     canvas.theme=preload("res://scripts/game_theme.gd").arcade(); resized.connect(layout); game.safe_area_changed.connect(layout); layout()
     card=Control.new(); place(card,canvas,68,51,137,137)
     # Settings, top right, like every other screen.
-    var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=Color("f4f1ea"); place(gear,canvas,1916,56,88,88)
+    var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=Color("f4f1ea"); place(gear,canvas,1874,51,106,122)
     gear.pressed.connect(func(): game.open_lobby_settings())
     card.anchor_right=card.anchor_left; card.anchor_bottom=card.anchor_top; card.offset_right=137; card.offset_bottom=137
     card_art=TextureRect.new(); card.add_child(card_art); card_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     card_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; card_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
     card_art.mouse_filter=Control.MOUSE_FILTER_IGNORE; preload("res://scripts/screen_style.gd").round_cover(card_art,27)
-    completion_label=label(canvas,"Song complete",236,51,1050,31,18,Color("bcb7ad"))
-    song_title=label(canvas,"",236,80,1500,68,52,Color("f4f1ea"),Vector2(2048,1152),true)
-    song_meta=label(canvas,"",236,149,390,36,23,Color("bcb4d2"))
-    difficulty_label=label(canvas,"",644,149,110,42,20,Color("f4f1ea"))
+    completion_label=label(canvas,"Song complete",236,42,1050,42,18,Color("bcb7ad"))
+    song_title=label(canvas,"",236,82,1500,70,52,Color("f4f1ea"),Vector2(2048,1152),true)
+    song_meta=label(canvas,"",236,154,390,44,23,Color("bcb4d2"))
+    difficulty_label=label(canvas,"",644,154,110,44,20,Color("f4f1ea"))
     var pill=style(Color(1,1,1,.13),Color(1,1,1,.08),18); pill.content_margin_left=13; pill.content_margin_right=13
     difficulty_label.add_theme_stylebox_override("normal",pill); difficulty_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    bpm_label=label(canvas,"",768,149,132,42,20,Color("c1b9d6"))
+    bpm_label=label(canvas,"",768,154,132,44,20,Color("c1b9d6"))
     var bpm_style=style(Color(1,1,1,.07),Color(0,0,0,0),18); bpm_style.content_margin_left=12; bpm_style.content_margin_right=12
     bpm_label.add_theme_stylebox_override("normal",bpm_style); bpm_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     ring=Control.new(); place(ring,canvas,265,295,400,400); ring.mouse_filter=Control.MOUSE_FILTER_IGNORE; ring.draw.connect(draw_ring)
@@ -100,35 +100,35 @@ func _ready() -> void:
     rank_art=Control.new(); rank_art.visible=false; canvas.add_child(rank_art)
     ring_accuracy=label(ring,"",70,276,260,55,30,Color("6b6258"),Vector2(400,400),true)
     ring_accuracy.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    best_badge=label(canvas,"NEW BEST!",552,280,168,48,20,Color.WHITE)
+    best_badge=label(canvas,"NEW BEST!",552,272,196,56,20,Color.WHITE)
     var badge=style(Color("ff8a5b"),Color(0,0,0,0),24)
     best_badge.add_theme_stylebox_override("normal",badge); best_badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; best_badge.rotation=.12
-    label(canvas,"Score",275,733,380,36,20,Color("bcb7ad")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    label(canvas,"Score",275,728,380,42,20,Color("bcb7ad")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     score_label=label(canvas,"0",170,776,590,98,86,Color("f4f1ea"),Vector2(2048,1152),true)
     score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    note_label=label(canvas,"",150,891,630,47,22,Color("ff8a5b")); note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    note_label=label(canvas,"",60,886,810,50,22,Color("ff8a5b")); note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     detail_panel=panel(canvas,922,225,1058,753)
     var p=Vector2(1058,753)
     var combo=panel(detail_panel,44,41,311,150,p)
     var accuracy=panel(detail_panel,372,41,311,150,p)
     var hits=panel(detail_panel,700,41,314,150,p)
     for n in [combo,accuracy,hits]: n.add_theme_stylebox_override("panel",style(Color(1,1,1,.06),Color("292539"),23))
-    label(combo,"Max combo",26,21,260,31,20,Color("bcb7ad"),Vector2(311,150))
-    combo_slot=Control.new(); place(combo_slot,combo,26,54,260,48,Vector2(311,150))
+    label(combo,"Max combo",26,12,260,40,20,Color("bcb7ad"),Vector2(311,150))
+    combo_slot=Control.new(); place(combo_slot,combo,26,53,260,48,Vector2(311,150))
     combo_value_label=label(combo_slot,"0",0,0,260,48,38,Color.WHITE,Vector2(260,48),true)
-    combo_context=label(combo,"",26,104,260,32,17,Color("8d85a9"),Vector2(311,150))
-    label(accuracy,"Accuracy",26,21,260,31,20,Color("bcb7ad"),Vector2(311,150))
+    combo_context=label(combo,"",26,103,260,40,17,Color("8d85a9"),Vector2(311,150))
+    label(accuracy,"Accuracy",26,12,260,40,20,Color("bcb7ad"),Vector2(311,150))
     stats_label=label(accuracy,"",26,54,260,48,38,Color.WHITE,Vector2(311,150),true)
-    label(hits,"Notes hit",26,21,260,31,20,Color("bcb7ad"),Vector2(314,150))
+    label(hits,"Notes hit",26,12,260,40,20,Color("bcb7ad"),Vector2(314,150))
     hit_value=label(hits,"",26,54,262,48,38,Color.WHITE,Vector2(314,150),true)
-    breakdown=Control.new(); place(breakdown,detail_panel,44,223,970,344,p)
+    breakdown=Control.new(); place(breakdown,detail_panel,44,212,970,312,p)
     breakdown.mouse_filter=Control.MOUSE_FILTER_IGNORE; breakdown.draw.connect(draw_breakdown)
-    graph_title=label(detail_panel,"Accuracy over the song",44,575,600,32,19,Color("b6accf"),p)
-    graph_time=label(detail_panel,"",830,575,184,32,19,Color("a69bbf"),p); graph_time.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    timing_button=ButtonArt.new(); timing_button.menu_motion=true; timing_button.text="TIMING"; timing_button.caption_size=21
-    place(timing_button,detail_panel,650,547,156,80,p); timing_button.pressed.connect(toggle_graph)
-    accuracy_graph=preload("res://scripts/result_accuracy_graph.gd").new(); place(accuracy_graph,detail_panel,44,635,970,102,p)
-    timing_graph=preload("res://scripts/timing_graph.gd").new(); place(timing_graph,detail_panel,44,635,970,102,p); timing_graph.visible=false
+    graph_title=label(detail_panel,"Accuracy over the song",44,560,560,46,19,Color("b6accf"),p)
+    graph_time=label(detail_panel,"",804,560,210,46,19,Color("a69bbf"),p); graph_time.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    timing_button=ButtonArt.new(); timing_button.menu_motion=true; timing_button.text="TIMING"; timing_button.caption_size=30
+    place(timing_button,detail_panel,606,522,190,120,p); timing_button.pressed.connect(toggle_graph)
+    accuracy_graph=preload("res://scripts/result_accuracy_graph.gd").new(); place(accuracy_graph,detail_panel,44,648,970,92,p)
+    timing_graph=preload("res://scripts/timing_graph.gd").new(); place(timing_graph,detail_panel,44,648,970,92,p); timing_graph.visible=false
     buttons.append(button("☷  SONG LIST",68,994,350,128,open_song_list))
     buttons.append(button("↶  RETRY",440,994,290,128,retry))
     next_button=button("NEXT SONG  →",1460,994,520,128,next_song,true); buttons.append(next_button)
@@ -166,7 +166,7 @@ func show_results(data: Dictionary) -> void:
     difficulty_label.anchor_left=236/2048.0; difficulty_label.anchor_right=difficulty_label.anchor_left
     difficulty_label.offset_left=artist_width+14; difficulty_label.offset_right=artist_width+14+difficulty_width
     bpm_label.anchor_left=difficulty_label.anchor_left; bpm_label.anchor_right=bpm_label.anchor_left
-    bpm_label.offset_left=artist_width+28+difficulty_width; bpm_label.offset_right=bpm_label.offset_left+132
+    bpm_label.offset_left=artist_width+28+difficulty_width; bpm_label.offset_right=bpm_label.offset_left+168
     var automated=bool(info.get("auto_play",false)); var practice=bool(info.get("practice",false))
     completion_label.text="Auto play preview" if automated else ("Practice complete" if practice else "Song complete")
     var rank="AUTO" if automated else ("PRACTICE" if practice else str(info.get("rank","—")))
@@ -294,14 +294,14 @@ func draw_breakdown() -> void:
         var grow=ease_out((elapsed-.35-i*.08)/.7); var y=i*row
         var color: Color=JUDGMENT_COLORS[names[i]]; var count=maxi(0,int(counts.get(names[i],0)))
         var share=float(count)/maxi(1,total_judgments)
-        breakdown.draw_string(font,Vector2(0,y+29),names[i],HORIZONTAL_ALIGNMENT_LEFT,-1,24,color)
+        breakdown.draw_string(font,Vector2(0,y+32),names[i],HORIZONTAL_ALIGNMENT_LEFT,-1,30,color)
         var percent="%.1f%%" % (share*100)
-        var percent_width=font.get_string_size(percent,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
-        breakdown.draw_string(font,Vector2(breakdown.size.x-percent_width,y+29),percent,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("c2b9d8"))
-        var number=str(roundi(count*grow)); var number_width=font.get_string_size(number,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x
-        breakdown.draw_string(font,Vector2(breakdown.size.x-percent_width-number_width-18,y+29),number,HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color.WHITE)
+        var percent_width=font.get_string_size(percent,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x
+        breakdown.draw_string(font,Vector2(breakdown.size.x-percent_width,y+32),percent,HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color("c2b9d8"))
+        var number=str(roundi(count*grow)); var number_width=font.get_string_size(number,HORIZONTAL_ALIGNMENT_LEFT,-1,34).x
+        breakdown.draw_string(font,Vector2(breakdown.size.x-percent_width-number_width-18,y+32),number,HORIZONTAL_ALIGNMENT_LEFT,-1,34,Color.WHITE)
         var rail=style(Color("1c1c1c"),Color(0,0,0,0),6)
-        breakdown.draw_style_box(rail,Rect2(0,y+49,breakdown.size.x,11))
+        breakdown.draw_style_box(rail,Rect2(0,y+46,breakdown.size.x,11))
         var width=breakdown.size.x*share*grow
         if width>0:
-            var fill=style(color,Color(0,0,0,0),6); breakdown.draw_style_box(fill,Rect2(0,y+49,maxf(1,width),11))
+            var fill=style(color,Color(0,0,0,0),6); breakdown.draw_style_box(fill,Rect2(0,y+46,maxf(1,width),11))

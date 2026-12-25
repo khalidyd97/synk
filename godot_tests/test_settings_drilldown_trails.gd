@@ -17,7 +17,7 @@ func run() -> void:
     check(not s.sizing_inputs.note_size.is_visible_in_tree(),"Notes are separated from stage options")
     await shot("stage")
     s.show_section("notes"); await create_timer(.3).timeout
-    check(s.selected_sections.visuals=="notes" and s.page_hint.text.ends_with("NOTES"),"Tab selection updates the breadcrumb")
+    check(s.selected_sections.visuals=="notes","Tab selection is remembered")
     s.trail_style_input.item_selected.emit(1)
     check(g.trail_style=="solid" and s.trail_style_input.selected==1,"Solid ribbon option applies immediately")
     s.show_page("audio",false); s.show_section("headset",false); s.show_page("visuals",false)

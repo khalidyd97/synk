@@ -27,10 +27,10 @@ func _ready() -> void:
     cover_rect.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover_rect.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
     cover_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
     preload("res://scripts/screen_style.gd").round_cover(cover_rect,4)
-    title_label=label("",31); artist_label=label("",15); artist_label.add_theme_color_override("font_color",Arcade.SUBTLE)
+    title_label=label("",34); artist_label=label("",22); artist_label.add_theme_color_override("font_color",Arcade.SUBTLE)
     title_label.add_theme_font_override("font",Arcade.SERIF)
     artist_label.add_theme_font_override("font",Arcade.mono())
-    duration_label=label("",14); duration_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    duration_label=label("",22); duration_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     duration_label.add_theme_color_override("font_color",Arcade.MUTED); duration_label.add_theme_font_override("font",Arcade.mono())
     heart=Favorite.new(); add_child(heart)
     heart.pressed.connect(func():
@@ -39,10 +39,10 @@ func _ready() -> void:
     button_down.connect(func(): if not disabled: motion.press=1.0)
 func layout() -> void:
     if title_label==null: return
-    title_label.position=Vector2(122,19); title_label.size=Vector2(maxf(40,size.x-350),29)
-    artist_label.position=Vector2(122,59); artist_label.size=Vector2(maxf(40,size.x-350),27)
-    duration_label.position=Vector2(size.x-144,40); duration_label.size=Vector2(60,32)
-    heart.position=Vector2(size.x-76,20); heart.size=Vector2(72,72)
+    title_label.position=Vector2(122,16); title_label.size=Vector2(maxf(40,size.x-394),40)
+    artist_label.position=Vector2(122,60); artist_label.size=Vector2(maxf(40,size.x-394),32)
+    duration_label.position=Vector2(size.x-174,40); duration_label.size=Vector2(74,32)
+    heart.position=Vector2(size.x-96,8); heart.size=Vector2(92,96)
 func update_entry(value: Dictionary) -> void:
     entry=value; set_meta("song_id",entry.id); set_meta("song_index",entry.index)
     title_label.text=entry.title; artist_label.text=entry.artist+(" · "+str(entry.genre) if not str(entry.genre).is_empty() else "")
@@ -80,7 +80,7 @@ func _draw() -> void:
     # Difficulty pips.
     for i in 5:
         var lit=i<intensity
-        draw_circle(Vector2(size.x-238+i*14,56),5.5,Color(Arcade.TEXT,.92) if lit else Color(1,1,1,.3),true,-1.0,true)
+        draw_circle(Vector2(size.x-256+i*15,56),5.5,Color(Arcade.TEXT,.92) if lit else Color(1,1,1,.3),true,-1.0,true)
 func bar_style(tint: Color) -> StyleBoxFlat:
     var style=StyleBoxFlat.new(); style.bg_color=tint; style.set_corner_radius_all(2); return style
 

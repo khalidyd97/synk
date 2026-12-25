@@ -15,7 +15,7 @@ func run():
     check(audit.inspect([hold,SynkChart.note(4,3)],100).is_empty(),"Note at hold release is allowed")
     var g=load("res://scenes/main.tscn").instantiate(); root.add_child(g); await process_frame
     g.set_process(false); g.set_mode("editor"); g.document.load_notes(notes); g.refresh_editor()
-    g.studio.overview.seek_at(Vector2(10,24+(g.studio.overview.size.y-30)*.5))
+    g.studio.overview.seek_at(Vector2(14+(g.studio.overview.size.x-22)*.5,10))
     check(absf(g.cursor-g.length()*.5)<.01,"Overview jumps to whole-song position")
     g.features.open_tools("Check")
     for i in 3: await process_frame

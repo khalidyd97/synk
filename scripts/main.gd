@@ -521,7 +521,7 @@ const SSRG_SLIDE_END_LANES = 4.5
 var studio_mark_buttons: Dictionary = {}
 var tool = "auto"
 var cursor = 0.0
-var zoom_seconds = 8.0
+var zoom_seconds = 5.0
 var snap_division = 4
 var loop_a = 0.0
 var loop_b = 8.0
@@ -622,7 +622,6 @@ var play_button: Button
 var snap_button: Button
 var loop_button: Button
 var speed_button: Button
-var seek: HSlider
 var features: Node
 var timeline: Control
 var editor_tool = "select"
@@ -868,7 +867,8 @@ func _ready() -> void:
 	ensure_android_debug_flick_chart()
 	ensure_new_notes_demo_chart()
 	features.activate_song()
-	for scope in [settings_panel,studio,sync_helper,record_tools]: preload("res://scripts/interface_life.gd").mount(scope)
+	for scope in [settings_panel,sync_helper,record_tools]: preload("res://scripts/interface_life.gd").mount(scope)
+	var touch=preload("res://scripts/touch_ui.gd").new(); touch.game=self; add_child(touch)
 	queue_song_metadata()
 
 func _exit_tree() -> void:
@@ -992,7 +992,7 @@ func button(parent: Node,text: String,x: float,y: float,right: float,bottom: flo
 	var result=load("res://scripts/recorder_action.gd").new() if record_tools!=null and (parent==record_tools or (aids_drawer!=null and parent==aids_drawer)) else NeonAction.new()
 	result.text=text; result.caption_size=19 if variant in ["primary","record"] else 17; result.compact=true
 	result.variant=variant
-	if record_tools!=null and parent==record_tools: result.caption_size=21
+	if record_tools!=null and (parent==record_tools or parent==aids_drawer): result.caption_size=23
 	rect(result,parent,x,y,right,bottom)
 	result.pressed.connect(action)
 	return result
@@ -1098,7 +1098,7 @@ func build_ui() -> void:
 
 
 	record_left_plate = recorder_plate(Rect2(0.012, 0.135, 0.105, 0.5))
-	record_types_caption = label(record_tools, "Listen for", 0.012, 0.108, 0.117, 0.134, 14);record_types_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record_types_caption = label(record_tools, "Listen for", 0.012, 0.108, 0.117, 0.134, 22);record_types_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	record_types_caption.add_theme_color_override("font_color", Color("9a968d"))
 	record_right_plate = recorder_plate(Rect2(0.883, 0.135, 0.105, 0.405))
 	var kinds = ["all", "tap", "hold", "slide", "flick"]
@@ -1112,28 +1112,28 @@ func build_ui() -> void:
 				if kind=="all":select_all_record_types()
 				else:toggle_record_type(kind), "tool"))
 		kind_buttons[-1].tooltip_text = {"all": "Enable every note type for gesture detection", "tap": "Detect taps", "hold": "Detect holds", "slide": "Detect slides", "flick": "Detect flicks"}[kind]
-	button(record_tools, "STOP & REVIEW", 0.84, 0.022, 0.988, 0.105, stop_take, "record")
+	button(record_tools, "STOP & REVIEW", 0.84, 0.012, 0.988, 0.122, stop_take, "record")
 	# Correct mode: back to recording sits beside Stop & review; the side columns step away.
 	resume_record_button = button(record_tools, "RESUME RECORDING", 0.66, 0.022, 0.83, 0.105, toggle_arrange, "tool")
 	resume_record_button.tooltip_text = "Resume recording from here"; resume_record_button.visible = false
-	recorder_angle_caption = label(record_tools, "Angle", 0.12, 0.035, 0.19, 0.095, 16);recorder_angle_caption.add_theme_color_override("font_color", Color("bcb7ad"))
-	recorder_angle_slider=HSlider.new();rect(recorder_angle_slider,record_tools,0.20,0.047,0.40,0.087)
+	recorder_angle_caption = label(record_tools, "Angle", 0.12, 0.035, 0.19, 0.1, 22);recorder_angle_caption.add_theme_color_override("font_color", Color("bcb7ad"))
+	recorder_angle_slider=HSlider.new();rect(recorder_angle_slider,record_tools,0.20,0.018,0.40,0.118)
 	recorder_angle_slider.min_value=18;recorder_angle_slider.max_value=90;recorder_angle_slider.step=1
 	recorder_angle_slider.value=highway_angle
 	recorder_angle_slider.tooltip_text="Recorder camera: 35° is the original view; 90° is flat overhead."
 	recorder_angle_slider.value_changed.connect(change_highway_angle)
-	recorder_angle_label=label(record_tools,"%d°" % roundi(highway_angle),0.405,0.035,0.465,0.095,16)
+	recorder_angle_label=label(record_tools,"%d°" % roundi(highway_angle),0.405,0.035,0.465,0.1,22)
 	recorder_angle_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	# Correct mode: zoom the track in to place notes more precisely.
-	var zoom_caption = label(record_tools, "Zoom", 0.12, 0.035, 0.17, 0.095, 16);zoom_caption.add_theme_color_override("font_color", Color("bcb7ad"))
-	var zoom_out = button(record_tools, "−", 0.175, 0.03, 0.225, 0.1, func(): change_correct_zoom(-1), "tool")
-	correct_zoom_label = label(record_tools, "1×", 0.228, 0.035, 0.288, 0.095, 18);correct_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var zoom_in = button(record_tools, "+", 0.291, 0.03, 0.341, 0.1, func(): change_correct_zoom(1), "tool")
+	var zoom_caption = label(record_tools, "Zoom", 0.12, 0.018, 0.17, 0.118, 22);zoom_caption.add_theme_color_override("font_color", Color("bcb7ad"))
+	var zoom_out = button(record_tools, "−", 0.172, 0.014, 0.227, 0.12, func(): change_correct_zoom(-1), "tool")
+	correct_zoom_label = label(record_tools, "1×", 0.228, 0.018, 0.288, 0.118, 24);correct_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var zoom_in = button(record_tools, "+", 0.289, 0.014, 0.344, 0.12, func(): change_correct_zoom(1), "tool")
 	correct_snap = bool(prefs.get_value("editor", "correct_snap", false))
 	grid_free = bool(prefs.get_value("editor", "grid_free", false))
 	snap_to_notes = bool(prefs.get_value("editor", "snap_to_notes", true))
 	if grid_free: correct_snap = false
-	correct_snap_button = button(record_tools, "", 0.355, 0.03, 0.455, 0.1, toggle_correct_snap, "tool")
+	correct_snap_button = button(record_tools, "", 0.35, 0.014, 0.456, 0.12, toggle_correct_snap, "tool")
 	correct_snap_button.tooltip_text = "Snap on: moved notes land on the grid. Snap off: slide points still follow the grid. Grid off: nothing snaps"
 	zoom_out.tooltip_text = "Zoom out: see more of the take";zoom_in.tooltip_text = "Zoom in: notes sit further apart, so moves are finer"
 	correct_zoom_controls = [zoom_caption, zoom_out, correct_zoom_label, zoom_in, correct_snap_button]
@@ -1154,25 +1154,25 @@ func build_ui() -> void:
 	text_slides_field.text_submitted.connect(func(value: String): insert_text_slides(value); text_slides_field.text = "")
 
 	# The status sits between the top bar's Record/Undo/Redo/Aids (recorder_correct_bar.gd TOP_X) and Stop & review.
-	record_info = label(record_tools, "", 0.695, 0.026, 0.83, 0.104, 17);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	record_info = label(record_tools, "", 0.628, 0.018, 0.832, 0.118, 22);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	record_info.add_theme_font_override("font", preload("res://scripts/arcade_style.gd").semi())
-	recorder.progress = ProgressBar.new();rect(recorder.progress, record_tools, 0.12, 0.111, 0.67, 0.116)
+	recorder.progress = ProgressBar.new();rect(recorder.progress, record_tools, 0.12, 0.127, 0.67, 0.132)
 	recorder.progress.show_percentage = false;recorder.progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track = StyleBoxFlat.new();track.bg_color = Color(1, 1, 1, 0.08);track.set_corner_radius_all(2)
 	var fill = track.duplicate();fill.bg_color = Color("ff8a5b")
 	recorder.progress.add_theme_stylebox_override("background", track);recorder.progress.add_theme_stylebox_override("fill", fill)
 	record_overview=preload("res://scripts/song_overview.gd").new()
 	record_overview.game=self;record_overview.horizontal=true;record_overview.recorder_mode=true
-	rect(record_overview,record_tools,0.12,0.126,0.67,0.186)
+	rect(record_overview,record_tools,0.12,0.136,0.67,0.198)
 	record_overview.rebuild()
 
-	record_help = label(record_tools, "", 0.2, 0.925, 0.8, 0.985, 17);record_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	record_help = label(record_tools, "", 0.2, 0.92, 0.8, 0.985, 23);record_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	record_help.add_theme_color_override("font_color", Color("e6e1d7"))
 	record_help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .85)); record_help.add_theme_constant_override("shadow_outline_size", 6)
 
 	# Recording aids, in four labelled rows of three: playback, what shows on the track,
 	# placement, and the song's marks with the take's setup. Every aid is a full-size touch target.
-	record_sidebar = recorder_plate(Rect2(0.315, 0.135, 0.56, 0.585))
+	record_sidebar = recorder_plate(Rect2(0.1, 0.015, 0.735, 0.96));record_sidebar.get_theme_stylebox("panel").bg_color.a = .97
 	aids_drawer = Control.new();rect(aids_drawer, record_tools, 0, 0, 1, 1);aids_drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A tap anywhere outside the panel closes it. In Correct mode the button that opened it is
 	# hidden while it is up, so without this (and Close) there was no way back.
@@ -1182,27 +1182,27 @@ func build_ui() -> void:
 			aids_outside.accept_event();toggle_record_aids())
 	record_sidebar.reparent(aids_drawer)
 	record_sidebar.mouse_filter = Control.MOUSE_FILTER_STOP
-	label(aids_drawer, "Recording aids", 0.33, 0.145, 0.78, 0.18, 16).add_theme_color_override("font_color", Color("bcb7ad"))
-	var aids_close = button(aids_drawer, "CLOSE", 0.79, 0.141, 0.868, 0.184, toggle_record_aids, "tool")
-	aids_close.caption_size = 15;aids_close.tooltip_text = "Close the recording aids"
-	var group_top = func(g: int) -> float: return 0.195 + g * 0.128
+	label(aids_drawer, "Recording aids", 0.12, 0.03, 0.6, 0.14, 30).add_theme_color_override("font_color", Color("bcb7ad"))
+	var aids_close = button(aids_drawer, "CLOSE", 0.7, 0.03, 0.82, 0.14, toggle_record_aids, "surface")
+	aids_close.caption_size = 25;aids_close.tooltip_text = "Close the recording aids"
+	var group_top = func(g: int) -> float: return 0.15 + g * 0.2
 	for g in 4:
-		var heading = label(aids_drawer, ["Playback", "On the track", "Placement", "Song and take"][g], 0.333, group_top.call(g), 0.86, group_top.call(g) + 0.034, 14)
+		var heading = label(aids_drawer, ["Playback", "On the track", "Placement", "Song and take"][g], 0.123, group_top.call(g), 0.82, group_top.call(g) + 0.04, 22)
 		heading.add_theme_color_override("font_color", Color("9a968d"))
 	var cell = func(g: int, i: int) -> Array:
-		var top = group_top.call(g) + 0.038
-		return [0.33 + i * 0.18, top, 0.50 + i * 0.18, top + 0.08]
+		var top = group_top.call(g) + 0.044
+		return [0.12 + i * 0.238, top, 0.344 + i * 0.238, top + 0.11]
 	# Both speeds are steppers: minus and plus either side of the value (tapping the value still cycles).
 	var stepper = func(c: Array, down: Callable, up: Callable) -> Array:
-		var minus = button(aids_drawer, "−", c[0], c[1], c[0] + 0.04, c[3], down)
-		var plus = button(aids_drawer, "+", c[2] - 0.04, c[1], c[2], c[3], up)
+		var minus = button(aids_drawer, "−", c[0], c[1], c[0] + 0.054, c[3], down)
+		var plus = button(aids_drawer, "+", c[2] - 0.054, c[1], c[2], c[3], up)
 		minus.caption_size = 26; plus.caption_size = 26
 		return [minus, plus]
 	# Playback: how fast the music and the notes go, and the vocals.
-	var r = cell.call(0, 0);record_speed_button = button(aids_drawer, "MUSIC  " + str(record_speed) + "×", r[0] + 0.043, r[1], r[2] - 0.043, r[3], cycle_record_speed)
+	var r = cell.call(0, 0);record_speed_button = button(aids_drawer, "MUSIC  " + str(record_speed) + "×", r[0] + 0.057, r[1], r[2] - 0.057, r[3], cycle_record_speed)
 	record_speed_steps = stepper.call(r, func(): step_record_speed(-1), func(): step_record_speed(1))
 	record_speed_button.tooltip_text = "Recording playback speed: 1×, 0.75×, 0.5×, 0.25×, 1.25×, 1.5×"
-	r = cell.call(0, 1);recorder_note_speed_button = button(aids_drawer, "NOTES  %.1f×" % recorder_note_speed, r[0] + 0.043, r[1], r[2] - 0.043, r[3], cycle_recorder_note_speed)
+	r = cell.call(0, 1);recorder_note_speed_button = button(aids_drawer, "NOTES  %.1f×" % recorder_note_speed, r[0] + 0.057, r[1], r[2] - 0.057, r[3], cycle_recorder_note_speed)
 	note_speed_steps = stepper.call(r, func(): step_recorder_note_speed(-1), func(): step_recorder_note_speed(1))
 	recorder_note_speed_button.tooltip_text = "Note travel speed only. Music playback speed stays unchanged."
 	refresh_speed_steppers()
@@ -1271,11 +1271,11 @@ func build_shape_picker() -> void:
 	var box = StyleBoxFlat.new(); box.bg_color = Color(A.NIGHT, .96); box.set_corner_radius_all(roundi(A.CARD_RADIUS))
 	box.shadow_color = Color(0, 0, 0, .5); box.shadow_size = 24
 	card.add_theme_stylebox_override("panel", box)
-	var heading = label(card, "Turn into a letter or number", .04, .05, .7, .2, 30)
+	var heading = label(card, "Turn into a letter or number", .04, .05, .7, .18, 42)
 	heading.add_theme_font_override("font", A.SERIF)
-	var hint = label(card, "Pick a letter or number. The hold becomes up to two slides drawn in that shape; a short hold is lengthened so the shape stays playable.", .04, .19, .96, .28, 16)
-	hint.add_theme_color_override("font_color", A.MUTED)
-	button(card, "Cancel", .8, .06, .96, .18, close_shape_picker, "tool")
+	var hint = label(card, "Pick a letter or number. The hold becomes up to two slides drawn in that shape; a short hold is lengthened so the shape stays playable.", .04, .18, .96, .31, 23)
+	hint.add_theme_color_override("font_color", A.MUTED); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button(card, "Cancel", .8, .04, .96, .17, close_shape_picker, "secondary").caption_size = 26
 	var characters = Glyphs.SHAPE_ORDER
 	var columns = 11
 	for i in characters.length():
@@ -1343,7 +1343,7 @@ func build_number_picker() -> void:
 	heading.add_theme_font_override("font", A.SERIF)
 	var hint = label(card, "Pick a number. It is drawn on the highway by at most two slides, ending just before the line.", .04, .22, .96, .36, 23)
 	hint.add_theme_color_override("font_color", A.MUTED); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var cancel = button(card, "Cancel", .8, .06, .96, .18, close_number_picker, "tool")
+	var cancel = button(card, "Cancel", .8, .04, .96, .17, close_number_picker, "secondary")
 	cancel.caption_size = 26
 	# The digits in two rows of five, big enough to tap and read.
 	for i in NUMBER_DIGITS.length():
@@ -1516,11 +1516,8 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 	guide_button.visible=false; guide_back.visible=mode=="guide"
 	pause_home.visible=mode=="paused"; pause_restart.visible=mode=="paused"
 	settings_panel.visible=false; sync_helper.visible=false
-	var large_pause=mode=="paused" and paused_mode!="record"
-	# Recorder controls retain their compact layout; the recorder pause card matches the gameplay one minus note speed.
-	pause_button.anchor_right=.095 if mode=="play" or large_pause else .08
-	pause_button.anchor_bottom=.125 if mode=="play" or large_pause else .105
-	pause_button.caption_size=22 if mode=="play" or large_pause else 17
+	# The same size everywhere; the recorder pause card matches the gameplay one minus note speed.
+	pause_button.anchor_right=.095; pause_button.anchor_bottom=.125; pause_button.caption_size=22
 	if mode=="paused": modal.present()
 	else: pause_editor_here.visible=false
 	if mode=="menu":
@@ -3254,7 +3251,7 @@ func _process(delta: float) -> void:
 	if mode=="editor" and audio.playing:
 		cursor=clampf(chart_time(),0,length())
 		if not recorder.reviewing_audio and loop_enabled and loop_b>loop_a+.1 and cursor>=loop_b: audio.play(loop_a); cursor=loop_a
-		refresh_editor()
+		studio.refresh_playing(); refresh_transport()
 	if mode=="play": advance_displayed_score(delta)
 	hud.text=format_score(roundi(displayed_score))
 	# The score counter glows gold while a combo multiplier is active, brighter as it climbs.
@@ -3382,7 +3379,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode=="guide": set_mode("menu")
 		elif song_details.visible: close_song_details()
 		elif mode=="library": set_mode("menu")
-		elif mode=="editor": close_editor()
+		elif mode=="editor":
+			if not studio.handles_back(): close_editor()
 		elif ssrg_screens.handles_back(): ssrg_screens.back()
 		else: toggle_pause()
 	# flow-14: fingers held through an imported song's pause still report their moves and releases (queued
@@ -4410,12 +4408,12 @@ func refresh_editor() -> void:
 	title_label.text=preload("res://scripts/lobby.gd").display_title(str(song.title))+("  •  unsaved" if document.dirty else "")
 	refresh_section_marks()
 	studio.refresh_inspector()
-	info.text="%d NOTES    /    %.2f s    /    %d BPM    /    %s" % [document.notes.size(),cursor,roundi(chart_bpm()),editor_tool.to_upper() if editor_tool in ["select","range"] else "PLACE "+editor_tool.to_upper()]
-	snap_button.text="SNAP OFF" if snap_division==0 else "SNAP 1/"+str(snap_division*4)
+	studio.refresh_playing()
+	snap_button.text="Snap off" if snap_division==0 else "Snap "+studio.snap_label(snap_division)
 	loop_button.set_selected(loop_enabled)
-	loop_button.text="LOOP ON" if loop_enabled else "LOOP OFF"; speed_button.text=str(audition_speed)+"× SPEED"; refresh_transport()
+	speed_button.text=str(audition_speed).trim_suffix(".0")+"×"; speed_button.set_selected(audition_speed!=1.0); refresh_transport()
 func refresh_transport() -> void:
-	updating=true; seek.max_value=length(); seek.set_value_no_signal(cursor); updating=false; play_button.text="PAUSE" if audio.playing else "PLAY"
+	play_button.text="PAUSE" if audio.playing else "PLAY"; play_button.icon_kind="pause" if audio.playing else "play"
 func seek_to(time: float) -> void:
 	cursor=clampf(time,0,maxf(0,length()-.001))
 	if timeline and mode=="editor": timeline.reveal_time(cursor)

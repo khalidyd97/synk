@@ -52,11 +52,11 @@ func _draw() -> void:
         var compression=1.0-motion.press*.025
         draw_set_transform(size*(1-compression)*.5,0,Vector2.ONE*compression)
     # Leading symbols become drawn icons (ui_icons.gd); with a subtitle the caption sits higher.
-    var line=Rect2(0,0,size.x,size.y) if subtitle.is_empty() else Rect2(0,size.y*.12,size.x,size.y*.5)
+    var line=Rect2(0,0,size.x,size.y) if subtitle.is_empty() else Rect2(0,size.y*.1,size.x,size.y*.5)
     preload("res://scripts/ui_icons.gd").draw_caption(self,line,text,font,font_size,tint)
     if not subtitle.is_empty():
-        var small=font.get_string_size(subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
-        draw_string(font,Vector2((size.x-small)*.5,size.y*.76),subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color(tint,.72))
+        var small=font.get_string_size(subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x
+        draw_string(font,Vector2((size.x-small)*.5,size.y*.8),subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color(tint,.72))
     if motion: draw_set_transform(Vector2.ZERO)
 
 # Hidden widgets stop their per-frame update (screens keep many of them alive offscreen).

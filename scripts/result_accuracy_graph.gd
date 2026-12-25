@@ -32,7 +32,7 @@ func tint(x: float) -> Color:
     return Color("2bdaed").lerp(Color("ff8a5b"),x)
 func _draw() -> void:
     if points.is_empty():
-        draw_string(get_theme_font("font"),Vector2(0,size.y*.5),"No judgments recorded for this run",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("8d85a6")); return
+        draw_string(get_theme_font("font"),Vector2(0,size.y*.6),"No judgments recorded for this run",HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color("8d85a6")); return
     var path=points.duplicate()
     if path.size()==1: path=[Vector2(0,path[0].y),Vector2(1,path[0].y)]
     for i in range(1,path.size()):

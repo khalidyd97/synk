@@ -19,7 +19,7 @@ func _process(delta: float) -> void:
 # its knob sliding across, and a small sentence-case caption underneath.
 func _draw() -> void:
     var Soft=preload("res://scripts/soft_button.gd")
-    var track=Rect2(size.x*.5-34,size.y*.08,68,size.y*.5)
+    var track=Rect2(size.x*.5-42,size.y*.08,84,size.y*.5)
     var pill=StyleBoxFlat.new(); pill.set_corner_radius_all(int(track.size.y*.5)); pill.anti_aliasing=true
     pill.bg_color=Color("3a3840").lerp(Soft.CREAM,amount)
     draw_style_box(pill,track)
@@ -27,5 +27,5 @@ func _draw() -> void:
     var knob=Vector2(lerpf(track.position.x+track.size.y*.5,track.end.x-track.size.y*.5,amount),track.get_center().y)
     draw_circle(knob,knob_radius,Color("cfcbd2").lerp(Soft.INK,amount))
     var caption="Auto play"; var caption_font=Soft.font_for(self)
-    var caption_width=caption_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-    draw_string(caption_font,Vector2((size.x-caption_width)*.5,size.y*.95),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("8f8b94").lerp(Soft.TEXT,amount))
+    var caption_width=caption_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x
+    draw_string(caption_font,Vector2((size.x-caption_width)*.5,size.y*.95),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("8f8b94").lerp(Soft.TEXT,amount))

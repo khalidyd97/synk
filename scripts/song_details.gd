@@ -43,7 +43,7 @@ func label(parent: Control,value: String,x: float,y: float,w: float,h: float,fon
 	n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	return n
 func action(parent: Control,value: String,x: float,y: float,w: float,h: float,callback: Callable,primary: bool=false) -> Button:
-	var n=Action.new(); n.text=value; n.primary=primary; n.caption_size=20; place(n,parent,x,y,w,h)
+	var n=Action.new(); n.text=value; n.primary=primary; n.caption_size=22; place(n,parent,x,y,w,h)
 	n.pressed.connect(func(): if not Action.was_dragged(n): callback.call())
 	return n
 
@@ -58,27 +58,29 @@ func _ready() -> void:
 	canvas=Control.new(); add_child(canvas); canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.theme=preload("res://scripts/game_theme.gd").arcade()
 	resized.connect(layout); game.safe_area_changed.connect(layout); layout()
-	var back=action(canvas,"‹",48,36,84,84,cancel); back.caption_size=34
-	label(canvas,"",144,33,600,24,14,ACCENT)
-	heading=label(canvas,"",144,57,900,52,40)
+	var back=action(canvas,"‹",12,12,92,92,cancel); back.caption_size=38
+	heading=label(canvas,"",122,12,600,92,42)
 	var bold=FontVariation.new(); bold.base_font=preload("res://scripts/arcade_style.gd").HEAD; bold.variation_embolden=.5
 	heading.add_theme_font_override("font",bold)
+	# Cancel and Save sit at the top right, clear of the keyboard.
+	for item in [["CANCEL",cancel,-412.0,-222.0],["SAVE",save,-212.0,-12.0]]:
+		var b=action(canvas,item[0],0,0,0,0,item[1],item[0]=="SAVE"); b.caption_size=25
+		b.anchor_left=1; b.anchor_right=1; b.offset_left=item[2]; b.offset_right=item[3]; b.offset_top=12; b.offset_bottom=104
 	# Text details.
-	var info=place(Panel.new(),canvas,48,150,620,520); info.add_theme_stylebox_override("panel",style())
-	label(info,"Details",28,20,230,40,26)
-	recognition_button=action(info,"RECOGNIZE SONG",290,18,300,48,configure_recognition)
-	recognition_button.caption_size=16
-	var rows=[["title","Title","Song title"],["artist","Artist","Artist name"],["album","Album","Album name"],["track","Track number","e.g. 3"]]
-	for i in rows.size():
-		var y=78+i*106
-		label(info,rows[i][1],28,y,560,26,17,MUTED)
-		var input=LineEdit.new(); place(input,info,28,y+30,564 if i<3 else 200,62)
-		input.placeholder_text=rows[i][2]; input.add_theme_font_size_override("font_size",22)
-		var box=style(Color(1,1,1,.05),Color("34353a"),15); box.content_margin_left=18; box.content_margin_right=14
+	var info=place(Panel.new(),canvas,12,120,706,644); info.add_theme_stylebox_override("panel",style())
+	label(info,"Details",28,18,230,88,28)
+	recognition_button=action(info,"RECOGNIZE SONG",386,18,300,88,configure_recognition)
+	recognition_button.caption_size=22
+	# name, caption, hint, x, y, width
+	for field in [["title","Title","Song title",28.0,122.0,650.0],["artist","Artist","Artist name",28.0,292.0,650.0],["album","Album","Album name",28.0,462.0,436.0],["track","Track number","e.g. 3",484.0,462.0,194.0]]:
+		label(info,field[1],field[3]+4,field[4],field[5],34,22,MUTED)
+		var input=LineEdit.new(); place(input,info,field[3],field[4]+40,field[5],92)
+		input.placeholder_text=field[2]; input.add_theme_font_size_override("font_size",26)
+		var box=style(Color(1,1,1,.05),Color("34353a"),22); box.content_margin_left=24; box.content_margin_right=18
 		input.add_theme_stylebox_override("normal",box)
 		var focus=box.duplicate(); focus.border_color=ACCENT; input.add_theme_stylebox_override("focus",focus)
 		input.text_submitted.connect(func(_text): input.release_focus())
-		fields[rows[i][0]]=input
+		fields[field[0]]=input
 	fields.track.max_length=4
 	fields.track.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
 	fields.track.text_changed.connect(func(value):
@@ -86,32 +88,30 @@ func _ready() -> void:
 		for c in value: if c>="0" and c<="9": digits+=c
 		if digits!=value:
 			fields.track.text=digits; fields.track.caret_column=digits.length())
-	# Artwork.
-	var art=place(Panel.new(),canvas,696,150,712,520); art.add_theme_stylebox_override("panel",style())
-	label(art,"Artwork",28,20,640,40,26)
-	label(art,"Album art",28,78,300,26,17,MUTED)
-	var cover_frame=place(Panel.new(),art,28,110,180,180); cover_frame.add_theme_stylebox_override("panel",style(Color(1,1,1,.05),Color("34353a"),18))
+	# Artwork, as wide as the phone allows.
+	var art=place(Panel.new(),canvas,734,120,710,644); art.add_theme_stylebox_override("panel",style())
+	art.set_anchors_preset(Control.PRESET_TOP_WIDE); art.offset_left=734; art.offset_right=-12; art.offset_top=120; art.offset_bottom=764
+	label(art,"Album art",28,18,400,34,22,MUTED)
+	var cover_frame=place(Panel.new(),art,28,60,220,220); cover_frame.add_theme_stylebox_override("panel",style(Color(1,1,1,.05),Color("34353a"),18))
 	cover_frame.clip_contents=true
-	cover_preview=TextureRect.new(); place(cover_preview,cover_frame,0,0,180,180)
+	cover_preview=TextureRect.new(); place(cover_preview,cover_frame,0,0,220,220)
 	cover_preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; cover_preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	preload("res://scripts/screen_style.gd").round_cover(cover_preview,18)
-	choose_cover_button=action(art,"CHOOSE IMAGE",230,110,210,64,func(): pick("cover"))
-	remove_cover_button=action(art,"REMOVE",452,110,140,64,func(): pending_cover="remove"; refresh_previews())
-	cover_note=label(art,"",230,186,450,100,15,MUTED); cover_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	choose_cover_button=action(art,"CHOOSE IMAGE",268,60,230,88,func(): pick("cover"))
+	remove_cover_button=action(art,"REMOVE",510,60,170,88,func(): pending_cover="remove"; refresh_previews())
+	cover_note=label(art,"",272,162,408,110,22,MUTED); cover_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	cover_note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	label(art,"Gameplay background",28,306,400,26,17,MUTED)
-	var bg_frame=place(Panel.new(),art,28,338,288,162); bg_frame.add_theme_stylebox_override("panel",style(Color(1,1,1,.05),Color("34353a"),14))
+	label(art,"Gameplay background",28,310,500,34,22,MUTED)
+	var bg_frame=place(Panel.new(),art,28,352,300,169); bg_frame.add_theme_stylebox_override("panel",style(Color(1,1,1,.05),Color("34353a"),14))
 	bg_frame.clip_contents=true
-	background_black=ColorRect.new(); place(background_black,bg_frame,1,1,286,160); background_black.color=Color.BLACK
-	background_preview=TextureRect.new(); place(background_preview,bg_frame,1,1,286,160)
+	background_black=ColorRect.new(); place(background_black,bg_frame,1,1,298,167); background_black.color=Color.BLACK
+	background_preview=TextureRect.new(); place(background_preview,bg_frame,1,1,298,167)
 	background_preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; background_preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	action(art,"CHOOSE IMAGE",338,338,210,64,func(): pick("background"))
-	remove_background_button=action(art,"REMOVE",560,338,124,64,func(): pending_background="remove"; refresh_previews())
-	background_note=label(art,"",338,410,350,90,15,MUTED); background_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	action(art,"CHOOSE IMAGE",346,352,186,88,func(): pick("background"))
+	remove_background_button=action(art,"REMOVE",542,352,138,88,func(): pending_background="remove"; refresh_previews())
+	background_note=label(art,"",350,454,330,120,22,MUTED); background_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	background_note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	message=label(canvas,"",48,690,900,40,17,Color("ff9bb5"))
-	action(canvas,"CANCEL",1010,690,180,84,cancel)
-	action(canvas,"SAVE",1210,690,198,84,save,true).caption_size=24
+	message=label(canvas,"",24,768,1400,44,22,Color("ff9bb5"))
 	picker=FileDialog.new(); add_child(picker)
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE; picker.access=FileDialog.ACCESS_FILESYSTEM; picker.use_native_dialog=true
 	picker.filters=PackedStringArray(["*.png,*.jpg,*.jpeg;Images;image/png,image/jpeg"])
@@ -121,7 +121,8 @@ func _ready() -> void:
 	recognition.progress.connect(func(text):if visible:message.text=text)
 	recognition_setup=ConfirmationDialog.new();add_child(recognition_setup)
 	recognition_setup.title="Recognize song";recognition_setup.ok_button_text="RECOGNIZE"
-	recognition_setup.min_size=Vector2i(440,340)
+	recognition_setup.min_size=Vector2i(900,560); recognition_setup.theme=canvas.theme
+	for b in [recognition_setup.get_ok_button(),recognition_setup.get_cancel_button()]: b.custom_minimum_size=Vector2(260,88); b.add_theme_font_size_override("font_size",24)
 	preload("res://scripts/modal_input.gd").register(recognition_setup)
 	var setup=VBoxContainer.new();recognition_setup.add_child(setup);setup.add_theme_constant_override("separation",16)
 	var explanation=Label.new();setup.add_child(explanation);explanation.text="AcoustID first: sends a fingerprint, free for personal use.\nIf no match, AudD sends a 12-second audio excerpt.\nAudD account allowance applies. Leave its token blank to disable.\nReview results before SAVE. Keys stay on this device."
@@ -129,6 +130,8 @@ func _ready() -> void:
 	recognition_fallback_token=LineEdit.new();setup.add_child(recognition_fallback_token);recognition_fallback_token.secret=true;recognition_fallback_token.placeholder_text="AudD fallback token (optional)"
 	var account=LinkButton.new();setup.add_child(account);account.text="Register a free application at acoustid.org"
 	account.pressed.connect(func():OS.shell_open("https://acoustid.org/new-application"))
+	for part in [explanation,recognition_token,recognition_fallback_token,account]: part.add_theme_font_size_override("font_size",24)
+	for part in [recognition_token,recognition_fallback_token,account]: part.custom_minimum_size.y=88
 	recognition_setup.confirmed.connect(start_recognition)
 	visibility_changed.connect(func():
 		if not visible:
@@ -139,8 +142,7 @@ func layout() -> void:
 	if not canvas: return
 	var available=game.safe_rect_for(self)
 	var k=maxf(.1,minf(available.size.x/1456.0,available.size.y/819.0))
-	canvas.scale=Vector2.ONE*k; canvas.size=Vector2(1456,819)
-	canvas.position=available.position+(available.size-Vector2(1456,819)*k)*.5
+	canvas.scale=Vector2.ONE*k; canvas.size=available.size/k; canvas.position=available.position
 
 func open(id: String) -> void:
 	song_id=id; pending_cover=null; pending_background=null; message.text=""

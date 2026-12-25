@@ -18,13 +18,12 @@ func run() -> void:
     g.toggle_pause()
     var gameplay_pause=g.primary.size; var gameplay_card=g.modal.size
     g.set_mode("editor"); g.record_here()
-    check(is_equal_approx(g.pause_button.anchor_right,.08) and is_equal_approx(g.pause_button.anchor_bottom,.105),"Recorder pause button retains its original dimensions")
+    check(g.pause_button.anchor_right>.08 and g.pause_button.anchor_bottom>.105,"The recorder's pause button is as large as gameplay's")
     g.toggle_pause()
     check(g.modal.size.y<gameplay_card.y and is_equal_approx(g.modal.size.x,gameplay_card.x) and not g.pause_speed.visible,"Recorder pause is the same card without note speed")
     check(is_equal_approx(g.primary.size.y,gameplay_pause.y),"Recorder pause actions are as tall as gameplay's")
     for n in editor_buttons: check(anchors(n).is_equal_approx(editor_buttons[n]),"Editor control geometry stays unchanged")
     for n in recorder_buttons: check(anchors(n).is_equal_approx(recorder_buttons[n]),"Recorder control geometry stays unchanged")
-    check(anchors(g.studio.record_button).is_equal_approx(Vector4(.46,.02,.56,.075)),"Editor Record keeps its existing toolbar footprint")
     check(g.studio.has_meta("keep_caption_size"),"Editor keeps compact caption sizing")
     g.queue_free(); await process_frame
     print("Button sizing scope: ","PASS" if failures==0 else str(failures)+" FAILED"); quit(0 if failures==0 else 1)

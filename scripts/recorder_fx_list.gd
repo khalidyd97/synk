@@ -11,7 +11,7 @@ extends Control
 
 const ACTION = preload("res://scripts/recorder_action.gd")
 const A = preload("res://scripts/arcade_style.gd")
-const ROW_HEIGHT = 84   # each row, tall enough for its larger text and an easy tap
+const ROW_HEIGHT = 92   # each row, tall enough for its larger text and an easy tap
 const LEAD = .3   # seconds past the note after a jump: Correct mode shows played notes above the line
 var game: Control
 var card: Control
@@ -46,18 +46,18 @@ func _ready() -> void:
 	var tab_specs = [["notes", "Notes", .05, .24], ["timed", "Timed", .25, .44]]
 	for spec in tab_specs:
 		var button = ACTION.new(); panel.add_child(button); button.text = spec[1]
-		button.variant = "tool"; button.compact = true; button.caption_size = 26
-		button.anchor_left = spec[2]; button.anchor_right = spec[3]; button.anchor_top = .13; button.anchor_bottom = .22
+		button.variant = "surface"; button.compact = true; button.caption_size = 26
+		button.anchor_left = spec[2]; button.anchor_right = spec[3]; button.anchor_top = .125; button.anchor_bottom = .235
 		var key: String = spec[0]
 		button.pressed.connect(func(): show_tab(key))
 		tabs[key] = button
 	hint = Label.new(); panel.add_child(hint)
 	hint.add_theme_font_size_override("font_size", 23); hint.add_theme_color_override("font_color", A.MUTED)
-	hint.anchor_left = .05; hint.anchor_right = .95; hint.anchor_top = .23; hint.anchor_bottom = .32
+	hint.anchor_left = .05; hint.anchor_right = .95; hint.anchor_top = .24; hint.anchor_bottom = .325
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var close_button = ACTION.new(); panel.add_child(close_button); close_button.text = "Close"
-	close_button.variant = "tool"; close_button.compact = true; close_button.caption_size = 26
-	close_button.anchor_left = .80; close_button.anchor_right = .95; close_button.anchor_top = .045; close_button.anchor_bottom = .13
+	close_button.variant = "surface"; close_button.compact = true; close_button.caption_size = 26
+	close_button.anchor_left = .80; close_button.anchor_right = .95; close_button.anchor_top = .018; close_button.anchor_bottom = .13
 	close_button.pressed.connect(close)
 	var scroll = ScrollContainer.new(); panel.add_child(scroll)
 	scroll.anchor_left = .04; scroll.anchor_right = .96; scroll.anchor_top = .33; scroll.anchor_bottom = .96
@@ -125,7 +125,7 @@ func fill_notes(list: Array) -> void:
 		var row = ACTION.new(); list_box.add_child(row)
 		var scene = SynkWildScenes.of(note)
 		row.text = "✦ %s   ·   %s   ·   %s   ·   lane %d%s" % [SynkWildScenes.NAMES.get(scene, scene), clock(float(note.time)), str(note.kind).capitalize(), int(round(float(note.lane))) + 1, "" if entry.document else "   ·   new"]
-		row.variant = "tool"; row.compact = true; row.caption_size = 26
+		row.variant = "surface"; row.compact = true; row.caption_size = 26
 		row.custom_minimum_size = Vector2(0, ROW_HEIGHT); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if reachable(float(note.time)): row.pressed.connect(func(): jump(entry))
 		else: row.disabled = true; outside += 1
@@ -135,7 +135,7 @@ func fill_notes(list: Array) -> void:
 
 func fill_timed(list: Array) -> void:
 	var add_button = ACTION.new(); list_box.add_child(add_button)
-	add_button.text = "+  Add timed Stage FX"; add_button.variant = "tool"; add_button.compact = true; add_button.caption_size = 26
+	add_button.text = "+  Add timed Stage FX"; add_button.variant = "surface"; add_button.compact = true; add_button.caption_size = 26
 	add_button.custom_minimum_size = Vector2(0, ROW_HEIGHT); add_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_button.pressed.connect(func(): begin_marking(-1))
 	if list.size() >= SynkWildScenes.MAX_TIMED: add_button.disabled = true
@@ -147,7 +147,7 @@ func fill_timed(list: Array) -> void:
 		row.add_theme_constant_override("separation", 8)
 		var main_button = ACTION.new(); row.add_child(main_button)
 		main_button.text = "✦ %s   ·   %s → %s   ·   %.1f s%s" % [SynkWildScenes.NAMES.get(str(period.scene), str(period.scene)), clock(start), clock(end), end - start, "   ·   here" if i == now else ""]
-		main_button.variant = "tool"; main_button.compact = true; main_button.caption_size = 26
+		main_button.variant = "surface"; main_button.compact = true; main_button.caption_size = 26
 		main_button.custom_minimum_size = Vector2(0, ROW_HEIGHT); main_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		main_button.set_selected(i == now)
 		var index = i
@@ -155,7 +155,7 @@ func fill_timed(list: Array) -> void:
 		else: main_button.disabled = true
 		for spec in [["Effect", func(): change_effect(index)], ["Re-mark", func(): begin_marking(index)], ["Delete", func(): delete_timed(index)]]:
 			var button = ACTION.new(); row.add_child(button); button.text = spec[0]
-			button.variant = "tool"; button.compact = true; button.caption_size = 24
+			button.variant = "surface"; button.compact = true; button.caption_size = 24
 			button.custom_minimum_size = Vector2(170, ROW_HEIGHT)
 			button.pressed.connect(spec[1])
 	if list.is_empty(): hint.text = "Timed Stage FX run from a start point to an end point, whatever notes are played. Tap Add, then mark where it starts and ends on the highway."
