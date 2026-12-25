@@ -1,5 +1,5 @@
 extends SceneTree
-# Two hit styles, both drawn by the SKD hit pipeline: SKD's flash art, and Lumen. Classic and
+# Two hit styles (SYNK's own have their own test, test_hit_looks.gd), both drawn by the SKD hit pipeline: SKD's flash art, and Lumen. Classic and
 # Bloom are gone; an old saved choice opens as SKD.
 var failures := 0
 func check(ok: bool, message: String) -> void:
@@ -12,7 +12,7 @@ func run() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var game = load("res://scenes/main.tscn").instantiate(); root.add_child(game)
 	for i in 4: await process_frame
-	check(game.HIT_STYLES == ["ssrg", "lumen"], "Only the SKD and Lumen hit styles are offered")
+	check(game.HIT_STYLES == ["ssrg", "lumen", "splash", "lotus", "hole", "equalizer"], "The known hit styles")
 	for old in ["classic", "bloom", "anything"]:
 		game.change_hit_style(old)
 		check(game.hit_style == "ssrg", "An old or unknown hit style (%s) falls back to SKD" % old)

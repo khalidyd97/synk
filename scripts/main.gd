@@ -657,9 +657,9 @@ func apply_frame_rate() -> void:
 	Engine.max_fps=0 if chosen<=0 else chosen
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 # Hit effect style (Settings > Visual effects > Hit effects).
-# SKD's own flash art, or Lumen, SYNK's flash drawn the same way. Old saved Classic and
-# Bloom choices open as SKD.
-const HIT_STYLES = ["ssrg","lumen"]
+# "ssrg" is the standard flash; "lumen" is no longer offered; the rest are SYNK's own, on SYNK songs.
+const HIT_STYLES = ["ssrg","lumen","splash","lotus","hole","equalizer"]
+const HIT_STYLE_NAMES = {"ssrg":"Flash","splash":"Prism Splash","lotus":"Lotus Bloom","hole":"Black Hole","equalizer":"Equalizer"}
 var hit_style = "ssrg"
 # Hit effect size (0.6-1.6) and an optional colour ("" follows the note colours).
 var hit_size = 1.0
@@ -672,7 +672,7 @@ func change_hit_look(key: String,value: Variant) -> void:
 	if settings_panel: settings_panel.refresh()
 func change_hit_style(value: String) -> void:
 	hit_style=value if value in HIT_STYLES else "ssrg"
-	prefs.set_value("effects","hit_style",hit_style); prefs.save("user://preferences.cfg")
+	prefs.set_value("effects","hit_look",hit_style); prefs.save("user://preferences.cfg")
 	if settings_panel: settings_panel.refresh()
 # Highway render resolution (Settings): the 3D highway is drawn at 100%, 85% or 75% of the
 # screen's resolution and scaled up. Lower is softer but much lighter on phone GPUs.
@@ -740,9 +740,10 @@ func _ready() -> void:
 	record_speed=float(prefs.get_value("editor","record_speed",1.0))
 	if record_speed not in RECORD_SPEEDS: record_speed=1.0
 	copy_rule_settings()
-	# The hit style and highway darkness settings were removed (play always uses the SKD flash,
-	# and darkness showed no change): saved values are not kept.
-	hit_style="ssrg"
+	# The highway darkness setting was removed, and so was the first hit style setting ("hit_style"):
+	# their saved values are not kept. The style picked now is saved as "hit_look".
+	hit_style=str(prefs.get_value("effects","hit_look","ssrg"))
+	if hit_style not in HIT_STYLE_NAMES: hit_style="ssrg"
 	hit_size = clampf(float(prefs.get_value("effects","hit_size",1.0)),.6,1.6)
 	hit_color = str(prefs.get_value("effects","hit_color",""))
 	if hit_color!="" and not Color.html_is_valid(hit_color): hit_color=""

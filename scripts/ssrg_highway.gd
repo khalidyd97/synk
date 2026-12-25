@@ -43,6 +43,18 @@ const SYNK_PROCEDURAL_HITS = false
 const SYNK_SSRG_HITS = true
 const ROAD_HIT = preload("res://scripts/road_hit.gdshader")
 const ROAD_POOL_SIZE = 32
+# SYNK's own hit styles (Settings > Hit effects > Hit style), drawn on the road. They keep SKD's
+# lanes, starts and rewinds; only their pictures run on their own clock, so a held lane's
+# rewinds never flicker. All share scripts/hit_pieces.gdshaderinc.
+const HIT_LOOKS = {
+	"splash": preload("res://scripts/splash_hit.gdshader"),
+	"lotus": preload("res://scripts/lotus_hit.gdshader"),
+	"hole": preload("res://scripts/hole_hit.gdshader"),
+	"equalizer": preload("res://scripts/equalizer_hit.gdshader"),
+}
+const LOOK_LIFE = .42
+const LOOK_CROSSING = .42   # how strong a hit is on a lane a slide only passes through
+const LOOK_THROWS = [Vector2(0,1), Vector2(1,.25), Vector2(0,-.35), Vector2(-1,.25)]   # a flick's up, right, down, left
 const ROAD_IMPACT_SCALE = 1.75
 var road_mesh: ArrayMesh
 
@@ -159,7 +171,7 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 			if old.sustain_entry.is_empty() and (h.is_empty() or old.age > h.age): h = old
 	var recycled = not h.is_empty()
 	if not recycled: h = hit_pool.pop_back() if not hit_pool.is_empty() else make_hit()
-	h.channel = channel; h.open_age = 0.0
+	h.channel = channel; h.open_age = 0.0; h.hold_level = 0.0; h.touch_only = false
 	style_hit(h)
 	# B belongs to source special event/item notes. Ordinary taps and sustains use A.
 	var frames=special_frames if kind=="special" else imported_frames
@@ -193,12 +205,15 @@ func spawn(lane: float, kind: String, sustain_entry: Dictionary, pointer_id: int
 		h.material.set_shader_parameter("lane",h.lane)
 		var color = lumen_tint(kind) if h.style=="lumen" else hit_tint(kind)
 		var recolor = h.style=="lumen" or world.game.hit_color!="" or NOTE_HIT_KEYS.has(kind)
-		if h.style=="ssrg" and world.game.synk_art() and world.game.hit_color=="":
+		if (h.style=="ssrg" or HIT_LOOKS.has(h.style)) and world.game.synk_art() and world.game.hit_color=="":
 			color = world.synk_toned("stage",SYNK_NOTE_COLORS.tap)
 			recolor = true
 		h.material.set_shader_parameter("recolor",recolor)
 		h.material.set_shader_parameter("tint",color)
-		h.material.set_shader_parameter("lumen",h.style=="lumen")
+		if HIT_LOOKS.has(h.style):
+			var way = LOOK_THROWS[direction] if kind=="flick" and direction>=0 and direction<LOOK_THROWS.size() else Vector2.ZERO
+			h.material.set_shader_parameter("throw_way",way)
+		else: h.material.set_shader_parameter("lumen",h.style=="lumen")
 		h.material.set_shader_parameter("seed",randf()*100.0)
 		update_road_hit(h,0.0)
 		h.node.visible = true
@@ -659,15 +674,17 @@ func spark_multimesh() -> MultiMesh:
 		for i in SPARK_COUNT: shared_spark_multimesh.set_instance_transform(i, Transform3D.IDENTITY)
 	return shared_spark_multimesh
 
-# Two hit styles share everything above: the sprite, its place on the lanes, the 33 fps frame
-# clock, the lifetime and the sustain re-triggers. Only the picture differs.
-#   SKD:   the source flash artwork.
-#   Lumen: SYNK's own flash, drawn by lumen_hit.gdshader, coloured by note type.
+# The hit styles share everything above: their place on the lanes, the starts and the sustain
+# re-triggers. Only the picture differs.
+#   SKD:    the source flash artwork.
+#   Lumen:  SYNK's own flash, drawn by lumen_hit.gdshader, coloured by note type.
+#   HIT_LOOKS: SYNK's own, on SYNK's road.
 const STYLE_SHADERS = {"ssrg": preload("res://scripts/ssrg_hit.gdshader"), "lumen": preload("res://scripts/lumen_hit.gdshader")}
 func hit_style() -> String:
 	# Imported SSRG playback always uses its original flash style.
 	# Other SYNK highways keep the player's SKD/Lumen preference.
 	if world.game.uses_ssrg_gameplay() and not road_hits(): return "ssrg"
+	if HIT_LOOKS.has(world.game.hit_style): return world.game.hit_style if road_hits() else "ssrg"
 	return "lumen" if world.game.hit_style == "lumen" else "ssrg"
 
 func style_hit(h: Dictionary) -> void:
@@ -676,8 +693,41 @@ func style_hit(h: Dictionary) -> void:
 	if h.get("style", "") == style and h.road == road: return
 	h.style = style
 	h.road = road
+	if HIT_LOOKS.has(style): h.material.shader = HIT_LOOKS[style]; h.node.mesh = look_mesh(style); return
 	h.material.shader = ROAD_HIT if road else STYLE_SHADERS[style]
 	h.node.mesh = road_hit_mesh() if road else h.sprite
+
+# A style's pieces in one surface, the piece's number in Y (hit_pieces.gdshaderinc).
+var look_meshes = {}
+func look_mesh(style: String) -> ArrayMesh:
+	if look_meshes.has(style): return look_meshes[style]
+	var surface = SurfaceTool.new(); surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var square = [-1.0, 1.0]
+	var base = add_look_grid(surface, 0, 0, [-1.32, 1.32], [-.66,-.42,-.2,0.0,.012,.2,.42,.66])
+	match style:
+		"splash":   # the crown, then twelve beads
+			base = add_look_grid(surface, base, 1, range(73).map(func(i): return i/72.0), [0.0,.3,.6,.85,1.0])
+			for i in 12: base = add_look_grid(surface, base, 2+i, square, square)
+		"lotus":   # sixteen petals, then ten motes
+			for i in 16: base = add_look_grid(surface, base, 1+i, [-1.0,-.5,0.0,.5,1.0], range(10).map(func(i): return i/9.0))
+			for i in 10: base = add_look_grid(surface, base, 17+i, square, square)
+		"hole":   # the hole on one upright square, then ten sparks
+			base = add_look_grid(surface, base, 1, square, square)
+			for i in 10: base = add_look_grid(surface, base, 2+i, square, square)
+		"equalizer":   # twenty-four bars, then ten pixels
+			for i in 24: base = add_look_grid(surface, base, 1+i, square, [0.0, 1.0])
+			for i in 10: base = add_look_grid(surface, base, 25+i, square, square)
+	look_meshes[style] = surface.commit()
+	return look_meshes[style]
+static func add_look_grid(surface: SurfaceTool, base: int, piece: int, columns: Array, rows: Array) -> int:
+	var across = columns.size()
+	for z in rows:
+		for x in columns: surface.add_vertex(Vector3(x, piece, z))
+	for row in rows.size()-1:
+		for column in across-1:
+			var a = base+row*across+column
+			for index in [a, a+1, a+across, a+across, a+1, a+across+1]: surface.add_index(index)
+	return base+across*rows.size()
 
 # One indexed surface per pool, with layer number in Y. The strips, shards,
 # sparks and low dome fit in one draw.
@@ -744,6 +794,12 @@ func update_road_hit(h: Dictionary, shown: float) -> void:
 	if h.x != h.lane.x:
 		h.lane.x = h.x
 		h.material.set_shader_parameter("lane",h.lane)
+	if HIT_LOOKS.has(h.style):
+		var look_age = float(h.spark_age)
+		h.material.set_shader_parameter("state",Vector4(minf(look_age/LOOK_LIFE,1.0),ease(float(h.hold_level),.5),look_age,LOOK_CROSSING if h.pulse or h.get("touch_only",false) else 1.0))
+		h.material.set_shader_parameter("particles",game.features.effect("Particles"))
+		h.material.set_shader_parameter("opacity",game.features.effect("Hit flashes"))
+		return
 	var air = fmod(h.spark_age,HIT_LIFE) if h.looping else minf(h.spark_age/HIT_LIFE,1.0)
 	var phase = h.age/(2.0*HOLD_RETRIGGER) if h.pulse else shown/HIT_LIFE
 	if not h.pulse and skd_channel_hits(): phase = skd_flash_phase(shown)
@@ -844,6 +900,8 @@ func poke_channel(channel: int, d: Dictionary, playing: bool) -> void:
 		spawn(flash_lane_value(channel), str(d.kind), {}, int(d.pointer))
 		h = hits[hits.size()-1]
 		stop_cover(h)   # no note sits there: no swirl
+		h.touch_only = true
+		if HIT_LOOKS.has(h.style): update_road_hit(h, 0.0)
 	elif playing and float(h.age) > HOLD_RETRIGGER + float(h.get("open_age", 0.0)):
 		h.age = float(h.get("open_age", 0.0))
 		var frame_index = int(float(h.age)*HIT_FPS)
@@ -1085,6 +1143,10 @@ func advance_hits(delta: float, playing: bool) -> void:
 		# Held: the calm glow comes up; let go, it fades out quickly (never cut off).
 		if procedural and playing:
 			h.hold_level = 1.0 if held else move_toward(float(h.hold_level), 0.0, delta/HOLD_GLOW_FADE)
+		# SYNK's own styles: their held look comes up under a finger and sinks when it leaves.
+		if HIT_LOOKS.has(h.style) and playing:
+			var pressed: bool = held or (exact and not h.sustain_entry.is_empty())
+			h.hold_level = move_toward(float(h.hold_level), 1.0 if pressed else 0.0, delta/(.07 if pressed else .18))
 		advance_cover(h, delta, playing)
 		var pulse: bool = h.get("pulse",false)
 		var frames: Array=h.get("frames",imported_frames)
@@ -1095,6 +1157,7 @@ func advance_hits(delta: float, playing: bool) -> void:
 		var bloom_done: bool = h.age >= (HOLD_RETRIGGER*2.0 if pulse else HIT_LIFE)
 		if split or procedural: bloom_done = bloom_done and float(h.spark_age) >= SPARK_LIFE
 		if procedural: bloom_done = bloom_done and float(h.hold_level) <= 0.0
+		if HIT_LOOKS.has(h.style): bloom_done = float(h.age) >= HIT_LIFE and float(h.spark_age) >= LOOK_LIFE and float(h.hold_level) <= 0.0
 		if (not held and bloom_done) or (game.mode not in ["play", "paused"] and not game.highway_preview):
 			hits.remove_at(i); release(h); continue
 		if held and not exact:

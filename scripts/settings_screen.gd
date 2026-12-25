@@ -231,6 +231,7 @@ var subtab_buttons: Dictionary={}
 var selected_sections: Dictionary={}
 var trail_style_input: OptionButton
 var rail_design_input: OptionButton
+var hit_style_input: OptionButton
 var rail_design_row: Control
 var highway_design_input: OptionButton
 var highway_design_row: Control
@@ -240,7 +241,7 @@ var note_thickness_input: OptionButton
 var note_design_cards: Dictionary = {}
 const PAGE_NAMES={"gameplay":"Gameplay","audio":"Audio & sync","visuals":"Visual effects","editor":"Editor preferences"}
 const SUBPAGES={"gameplay":{"play":"Play","browsing":"Browsing"},"audio":{"timing":"Timing","headset":"Headset"},"visuals":{"highway":"Highway","notes":"Notes","hits":"Hit effects","stage":"Stage effects","colors":"Colors"},"editor":{"recording":"Recording","guides":"Guides & audio"}}
-const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit size, colour and brightness.","stage":"Choose your stage atmosphere.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
+const SUBPAGE_HINTS={"colors":"Choose Theme in Highway to use custom colors. Adaptive keeps your choices saved.","play":"Tune how notes travel while you play.","browsing":"Choose how the song library behaves.","timing":"Match the judgment timing to your music.","headset":"Compensate for wireless audio delay.","highway":"Choose your rail style and colors. Gameplay uses the SSRG view.","notes":"Choose trail styles and sizes.","hits":"Tune hit style, size, colour and brightness.","stage":"Choose your stage atmosphere.","recording":"Personal recording aids and playback preferences.","guides":"Listen for the rhythm while you create charts."}
 const PAGE_HINTS={"gameplay":"Tune your highway and browsing experience.","audio":"Match your taps to the music and your headset.","visuals":"Customize the highway, note sizes and stage effects.","editor":"Personal preferences for every chart you create."}
 
 func style(fill: Color=Color(1,1,1,.05),edge: Color=Color("34353a"),radius: int=22) -> StyleBoxFlat:
@@ -693,6 +694,18 @@ func effect_row(items: VBoxContainer,key: String,hint: String) -> void:
 func build_hit_effects(items: VBoxContainer) -> void:
     # The live highway keeps firing hits here, so every change shows at once.
     var preview=preload("res://scripts/hit_effect_preview.gd").new(); preview.game=game; items.add_child(preview)
+    hit_style_input=OptionButton.new()
+    for key in game.HIT_STYLE_NAMES: hit_style_input.add_item(game.HIT_STYLE_NAMES[key])
+    hit_style_input.add_theme_font_size_override("font_size",21); hit_style_input.get_popup().add_theme_font_size_override("font_size",21)
+    hit_style_input.get_popup().add_theme_constant_override("v_separation",16)
+    var picker_style=style(Color(1,1,1,.06),Color("373c55"),14)
+    picker_style.content_margin_left=18; picker_style.content_margin_right=18
+    hit_style_input.add_theme_stylebox_override("normal",picker_style)
+    var picker_focus=picker_style.duplicate(); picker_focus.border_color=ACCENT
+    for state in ["focus","hover","pressed"]: hit_style_input.add_theme_stylebox_override(state,picker_focus)
+    add_control(row(items,"Hit style","How hits look in SYNK songs. SSRG songs keep their own flash."),hit_style_input)
+    preload("res://scripts/modal_input.gd").register(hit_style_input.get_popup())
+    hit_style_input.item_selected.connect(func(index): game.change_hit_style(game.HIT_STYLE_NAMES.keys()[index]))
     hit_size_input=Stepper.new(60,160,10,game.hit_size*100,"%",0)
     add_control(row(items,"Hit size","How big each hit flash is. SSRG mode always uses SKD's own size."),hit_size_input)
     hit_size_input.value_changed.connect(func(v): game.change_hit_look("size",v/100))
@@ -700,7 +713,7 @@ func build_hit_effects(items: VBoxContainer) -> void:
     effect_row(items,"Hit flashes","Set the brightness of hit flashes and impact rings.")
     action(items,"RESET HIT EFFECTS",func():
         for key in ["Hit flashes"]: effect_inputs[key].value=100
-        hit_size_input.value=100; game.change_hit_look("color",""))
+        hit_size_input.value=100; game.change_hit_look("color",""); game.change_hit_style("ssrg"))
 func build_stage_effects(items: VBoxContainer) -> void:
     effect_row(items,"Lasers","Light streaks that shoot along both sides of the highway. 0% turns them off.")
     action(items,"RESET STAGE EFFECTS",func():
@@ -735,6 +748,7 @@ func refresh() -> void:
         color_reset_buttons[key].disabled=picker.disabled
         color_reset_buttons[key].set_selected(not game.gameplay_colors.has(key))
     if trail_style_input: trail_style_input.select(1 if game.trail_style=="solid" else 0)
+    if hit_style_input: hit_style_input.select(maxi(0,game.HIT_STYLE_NAMES.keys().find(game.hit_style)))
     if rail_design_input: rail_design_input.select(game.SYNK_RAIL_DESIGNS.keys().find(game.synk_rail_design))
     if highway_design_row: highway_design_row.visible=game.highway_style=="synk"
     if backdrop_row: backdrop_row.visible=game.highway_style=="synk"
