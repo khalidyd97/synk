@@ -6,7 +6,7 @@ extends Control
 # thumbs rest, and never move when the rows above them come and go:
 #   left:   note types (record: what to listen for; correct: change the selected note to),
 #           Undo Redo, then Correct / Record with All at the very bottom.
-#   right:  correct mode's tools. A selected note: sections and Stage FX, how to edit its shape,
+#   right:  recording: Loop and Redo 2 bars (recorder_loop.gd). Otherwise correct mode's tools. A selected note: sections and Stage FX, how to edit its shape,
 #           then the lane and timing nudges and Delete at the bottom. More swaps them for the
 #           arranger's reshaping tools (recorder_note_arranger.gd). Nothing selected: sections,
 #           Copy and Stagger, Type text and Number, Draw slide, and Step entry at the bottom.
@@ -28,7 +28,7 @@ const LEFT_ROWS = [["tap", "hold"], ["slide", "flick"], ["undo", "redo"], ["mode
 const RIGHT_ROWS = [["section", "paste_section", "copy", "stagger", "letter", "wild"],
 	["move", "shape", "draw", "points", "paste"], ["overlaps", "text", "number", "more", "lane_left", "lane_right"],
 	["back", "rest", "earlier", "later"], ["up", "down"], ["zigzag", "alternate"],
-	["step"], ["start"], ["end"], ["delete"], ["cancel"]]
+	["loop", "again"], ["step"], ["start"], ["end"], ["delete"], ["cancel"]]
 # Sizes in design units (2.3 to a point on a phone).
 const ROW = 90.0          # a button's height
 const ROW_LEAST = 60.0    # when the rows would not fit otherwise
@@ -38,8 +38,8 @@ const CELL_LEAST = 112.0
 const EDGE = .012         # the stacks start this share of the width in from the sides
 const LOWEST = .975
 const HIGHEST = .45
-# The left rows also show while recording, when a thumb taps the first lane from beside the rail
-# (highway.gd input_position): they end above that place.
+# While recording a thumb taps the outer lanes from beside the rails (highway.gd input_position), so
+# the rows end above that place: the left ones always, as they never move, the right ones then.
 const LEFT_LOWEST = .63
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
 const TOP_ORDER = ["aids", "fx", "test"]
@@ -76,6 +76,10 @@ func _ready() -> void:
 	sections.theme = preload("res://scripts/game_theme.gd").arcade(); popup_layer.add_child(sections)
 	add("mode", "Correct", game.toggle_arrange)
 	add("all", "All", game.select_all_record_types)
+	add("again", "Redo 2 bars", func(): game.recorder_loop.again())
+	add("loop", "Loop", func(): game.recorder_loop.cycle())
+	buttons.again.tooltip_text = "Drop the last bars and record them again after a run-up"
+	buttons.loop.tooltip_text = "Record the same 2 or 4 bars round and round; a round you play replaces the one before"
 	add("undo", "Undo", game.undo_record_note)
 	add("redo", "Redo", game.redo_record_note)
 	add("text", "Type text", game.open_text_slides)
@@ -166,7 +170,7 @@ func wanted() -> Array:
 	fx_list.count(); keys.append("fx")
 	# Marking a part (Copy, Stagger, Section) is finished or cancelled before a test.
 	if copy_stage == "" and sections.stage == "": keys.append("test")
-	if not game.arranging: keys.append("all")
+	if not game.arranging: keys.append_array(["all", "loop", "again"])
 	keys.append_array(KINDS)
 	if not game.arranging: return keys
 	var note = selected_note()
@@ -293,7 +297,7 @@ func arrange(keys: Array) -> void:
 # top_limit. Returns the top of the stack, as a share of the height.
 func stack(rows: Array, side: int, top_limit: float) -> float:
 	rows = rows.filter(func(row): return row.any(func(b): return b != null))
-	var lowest = (minf(column_bottom, LEFT_LOWEST) if side < 0 else column_bottom) * size.y
+	var lowest = (minf(column_bottom, LEFT_LOWEST) if side < 0 or not game.arranging else column_bottom) * size.y
 	var height = ROW
 	var spots: Array = []
 	var top = lowest
@@ -493,6 +497,9 @@ func refresh() -> void:
 	var locks = game.recorder.locks()
 	var pass_name = game.recorder.current_pass()
 	if not game.arranging:
+		var loop = game.recorder_loop
+		buttons.loop.text = "Loop %d bars" % loop.bars if loop.bars > 0 else "Loop"; buttons.loop.set_selected(loop.bars > 0)
+		buttons.again.text = "Redo round" if loop.bars > 0 else "Redo 2 bars"; buttons.again.disabled = not loop.ready_to_record()
 		# Record mode: the types the recorder listens for are lit.
 		buttons.all.set_selected(game.record_types.size() == 4)
 		buttons.all.disabled = pass_name != "all"

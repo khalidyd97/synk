@@ -24,6 +24,8 @@ var loop_takes = false
 var pre_roll = 0
 
 var resume_lead = 2
+var record_from = -1.0   # nothing is recorded before this (the run-up of main.gd begin_resume_lead); -1: no run-up
+const EARLY_TOUCH = .12  # a press this little before the line still counts
 var quantize = "free"
 var division = 4
 var pass_kind = "all"
@@ -53,7 +55,7 @@ var config: Dictionary = {}
 
 func _ready() -> void :
 	pre_roll = clampi(int(game.prefs.get_value("recorder", "pre_roll", 0)), 0, 4)
-	resume_lead = clampi(int(game.prefs.get_value("recorder", "resume_lead", 2)), 1, 3)
+	resume_lead = clampi(int(game.prefs.get_value("recorder", "resume_lead", 2)), 0, 3)
 	quantize = str(game.prefs.get_value("recorder", "quantize", "free"))
 	if quantize not in ["free", "soft", "strict"]: quantize = "free"
 	division = clampi(int(game.prefs.get_value("recorder", "division", 4)), 1, 8)
@@ -66,7 +68,7 @@ func current_pass() -> String: return str(config.get("pass", pass_kind))
 func looping() -> bool: return bool(config.get("loop", loop_takes))
 func writable(n: Dictionary) -> bool:
 	return n.kind not in locks() and (current_pass() == "all" or n.kind == current_pass())
-func can_capture(at: float) -> bool: return active and at >= region.x and at < region.y
+func can_capture(at: float) -> bool: return active and at >= region.x and at < region.y and at >= record_from - EARLY_TOUCH
 func allowed_types() -> Array:
 	if current_pass()!="all":return [current_pass()] if current_pass() not in locks() else []
 	return game.record_types.filter(func(kind):return kind not in locks())
@@ -90,7 +92,7 @@ func begin() -> void :
 		region.x = clampf(region.x, 0, maxf(0, game.length() - 0.02))
 		region.y = clampf(region.y, region.x + 0.01, game.length())
 		bank_key = key()
-	continuing = false;active = true;auto_round = false
+	continuing = false;active = true;auto_round = false;record_from = -1.0;game.recorder_loop.stop()
 	game.start_position = maxf(0, region.x - int(config.pre_roll) * 4 * 60.0 / game.chart_bpm())
 	game.song_time = game.start_position - game.countdown
 	game.tool = capture_tool()
@@ -410,7 +412,7 @@ func show_setup(global_only: bool = false) -> void :
 				if on and kind not in locked: locked.append(kind)
 				elif not on: locked.erase(kind))
 		setup_line(more, "Lock finished types", "Locked types can't be replaced or corrected.", chips, 490)
-	setup_choice(more, "Lead-in after Correct", "Music you hear before recording resumes.", ["1 second", "2 seconds", "3 seconds"], resume_lead - 1, func(i): resume_lead = i + 1;persist("resume_lead", i + 1))
+	setup_choice(more, "Run-up", "Music you hear before recording goes on, after a pause, Correct or Test.", ["None", "1 second", "2 seconds", "3 seconds"], resume_lead, func(i): resume_lead = i;persist("resume_lead", i))
 	setup_switch(more, "Rhythm guide", "A tick on every beat, louder on the first of each bar.", game.beat_clock.enabled, func(on):
 		game.beat_clock.enabled = on;game.beat_clock.last_time = -1;game.prefs.set_value("editor", "metronome", on);game.prefs.save("user://preferences.cfg"))
 	setup_choice(more, "Guide clicks on", "", ["Beats", "Eighths", "Sixteenths"], [1, 2, 4].find(game.beat_clock.subdivision), func(i): game.beat_clock.subdivision = [1, 2, 4][i];persist("guide_subdivision", game.beat_clock.subdivision))
@@ -444,6 +446,7 @@ func show_review() -> void :
 	var card = review_column(review_panel, Rect2(0.035, 0.19, 0.93, 0.545), "THIS TAKE")
 	headline_label = text(card, "", 34)
 	compare_label = text(card, "", 24)
+	timing_row(card)
 	warnings_label = text(card, "", 17);warnings_label.add_theme_color_override("font_color", Color("bcb7ad"))
 	var titles: Array = []
 	for i in takes.size(): titles.append("Take %d · %d notes" % [i + 1, takes[i].notes.size()])
@@ -478,6 +481,51 @@ func show_review() -> void :
 	Motion.pop(review_panel)
 	update_review()
 
+# --- Timing check -----------------------------------------------------------------------
+# A take played evenly late (or early) against the beat grid can be moved onto it in one tap.
+const LEAST_SHIFT = .012
+const LEAST_NOTES = 8
+var timing_box: VBoxContainer
+
+# How late the notes land after the grid, in seconds (early is negative). 0 when they are on it, too few, or
+# too uneven to tell. Tries quarter notes first: the wider the grid, the surer which line a note belongs to.
+func lateness(notes: Array) -> float:
+	if notes.size() < LEAST_NOTES: return 0.0
+	for per_beat in [1, 2, 4]:
+		var step = 60.0 / game.chart_bpm() / per_beat
+		var sum = Vector2.ZERO
+		for n in notes: sum += Vector2.from_angle(TAU * (float(n.time) - game.chart_offset()) / step)
+		if sum.length() / notes.size() < .7: continue
+		var late = sum.angle() / TAU * step
+		return late if absf(late) >= LEAST_SHIFT else 0.0
+	return 0.0
+
+func timing_row(card: Control) -> void:
+	timing_box = VBoxContainer.new();card.add_child(timing_box);timing_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func update_timing() -> void:
+	if not is_instance_valid(timing_box): return
+	for child in timing_box.get_children(): timing_box.remove_child(child);child.queue_free()
+	var take: Dictionary = takes[selected_take]
+	var moved = float(take.get("shift", 0.0))
+	var late = moved if moved != 0.0 else lateness(take.notes)
+	timing_box.visible = late != 0.0
+	if late == 0.0: return
+	var ms = roundi(absf(late) * 1000)
+	var b = Action.new();b.variant = "secondary";b.caption_size = 24
+	if moved != 0.0:
+		b.text = "Undo the shift";b.pressed.connect(shift_take.bind(-moved, 0.0))
+		setup_line(timing_box, "Moved %d ms %s" % [ms, "earlier" if moved > 0 else "later"], "Every note of this take.", b, 330)
+	else:
+		b.text = "Move %d ms %s" % [ms, "earlier" if late > 0 else "later"];b.pressed.connect(shift_take.bind(late, late))
+		setup_line(timing_box, "Your notes are about %d ms %s" % [ms, "late" if late > 0 else "early"], "Measured against the chart's beat grid.", b, 330)
+
+func shift_take(by: float, kept: float) -> void:
+	var take: Dictionary = takes[selected_take]
+	for n in take.notes: n.time = clampf(float(n.time) - by, 0.0, maxf(0.0, game.length() - .001))
+	take.shift = kept
+	apply_take(take.notes);update_review()
+
 func review_action(title: String, left: float, right: float, callback: Callable, role: String) -> void :
 	var action = Action.new();action.text = title;action.variant = role;action.caption_size = 24
 	game.rect(action, review_panel, left, 0.835, right, 0.965);action.pressed.connect(callback)
@@ -503,6 +551,7 @@ func update_review() -> void :
 	compare_label.text = "Compared with %s\n+%d added · −%d removed\n%d moved · %.1f ms average shift" % ["previous take" if selected_take > 0 else "existing section", diff.added, diff.removed, diff.shifted, diff.ms]
 	if selected_take == 0 and not replacing: compare_label.text = "Layered on the existing section\n+%d added · existing notes kept" % diff.added
 	if selected.is_empty(): compare_label.text = "EMPTY TAKE · Existing chart kept unchanged."
+	update_timing()
 	var lines = PackedStringArray()
 	for issue in pending_warnings.slice(0, 8): lines.append("%.2f s · %s" % [float(issue.time), str(issue.message)])
 	warnings_label.text = "Quality check · " + ("No issues found" if pending_warnings.is_empty() else "%d flags\n" % pending_warnings.size() + "\n".join(lines))

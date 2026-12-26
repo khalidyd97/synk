@@ -62,17 +62,11 @@ func run() -> void:
 	check(game.mode=="paused" and not game.modal.visible and not game.pause_layer.visible and not game.pause_backdrop.visible,"Imported: SYNK's opaque pause card and #101010 layer stay hidden")
 	check(flow_layer.dim.visible and is_equal_approx(flow_layer.dim.color.a,.5176471) and is_zero_approx(flow_layer.dim.color.r),"Imported: paused_black dims the frozen stage (black, a .5176)")
 	check(flow_layer.dim.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Imported: the dim lets held fingers through")
-	check(flow_layer.pause_card.visible and not flow_layer.lobby_card.visible and not flow_layer.gameover.visible,"Imported: the SKD PAUSE popup shows")
+	check(flow_layer.pause_card.visible and not flow_layer.lobby_card.visible and not flow_layer.gameover.visible,"Imported: the SSRG pause card shows")
 	var retry:Button=flow_layer.buttons.pause_retry;var lobby:Button=flow_layer.buttons.pause_lobby;var resume:Button=flow_layer.buttons.pause_resume
-	# SYNK's flat pause popup (tools/ui_source/pause): SONG LIST (SKD's LOBBY), RETRY, RESUME, each 232x142 with
-	# its own pressed picture and an Inter Tight label, on an 806x380 card, and a speed row under them.
-	check(lobby.position.x<retry.position.x and retry.position.x<resume.position.x,"Imported: SONG LIST, RETRY, RESUME from left to right")
-	check(is_equal_approx(retry.size.x,232) and is_equal_approx(retry.size.y,142),"Imported: buttons are 232x142")
-	check(str(retry.get_theme_stylebox("pressed").texture.resource_path).ends_with("ssrg/pause/btn_retry_pressed.png"),"Imported: RETRY has its own pressed picture")
-	check(retry.find_children("*","Label",true,false).any(func(l):return l.text=="RETRY"),"Imported: RETRY is labelled in text")
-	var panel:TextureRect=flow_layer.pause_card.get_child(0)
-	check(panel.size.is_equal_approx(Vector2(806,380)) and str(panel.texture.resource_path).ends_with("ssrg/pause/pause_card.png"),"Imported: pause card 806x380")
-	check(flow_layer.buttons.has("pause_speed_down") and flow_layer.buttons.has("pause_speed_up") and flow_layer.pause_speed.text.begins_with("SPEED"),"Imported: the speed row shows the song's speed")
+	# The SSRG pause card (ssrg_pause_card.gd, test_ssrg_pause_card.gd): Resume, Restart, Song list, speed and skin.
+	check(resume.position.x<retry.position.x and retry.position.x<lobby.position.x and resume.size.x>retry.size.x,"Imported: Resume is the wide one, then Restart and Song list")
+	check(flow_layer.buttons.has("pause_speed_down") and flow_layer.buttons.has("pause_speed_up") and flow_layer.pause_speed.text=="%.1f" % game.ssrg_speed_setting(),"Imported: the speed row shows the song's speed")
 	game.toggle_pause(false)
 	start_run(true);check(not game.ssrg_imported_run(),"Forced run")
 	game.toggle_pause(false);flow()
@@ -120,7 +114,7 @@ func run() -> void:
 	check(game.countdown_label.visible and not flow_layer.countdown.visible,"Forced: SYNK's countdown label stays")
 	game.resume_countdown=0.0
 
-	# flow-11: LOBBY asks first, then goes to the lobby.
+	# flow-11: SONG LIST asks first, then goes back to the list of the game the song is from.
 	start_run(false);game.ssrg_playables.return_game="skd"
 	game.toggle_pause(false);flow()
 	game.ssrg_screens._process(0.0)
@@ -130,7 +124,11 @@ func run() -> void:
 	flow_layer.buttons.lobby_cancel.pressed.emit();flow()
 	check(flow_layer.pause_card.visible and not flow_layer.lobby_card.visible,"Imported: CANCEL returns to the pause popup")
 	flow_layer.buttons.pause_lobby.pressed.emit();flow_layer.buttons.lobby_ok.pressed.emit();flow()
-	check(game.mode=="menu" and game.lobby.visible and not game.ssrg_playables.visible and game.ssrg_playables.return_game=="","Imported: OK goes to the lobby, not the song list")
+	check(game.mode=="menu" and not game.lobby.visible and game.ssrg_playables.visible and game.ssrg_playables.song_page.visible and not game.ssrg_playables.games_page.visible,"Imported: LEAVE goes to the song list, not the lobby")
+	check(game.ssrg_playables.selected_game=="SKD","Imported: ... of the game it was picked in (%s)" % game.ssrg_playables.selected_game)
+	start_run(false);game.ssrg_playables.return_game="";game.toggle_pause(false);flow()
+	flow_layer.buttons.pause_lobby.pressed.emit();flow_layer.buttons.lobby_ok.pressed.emit();flow()
+	check(game.ssrg_playables.song_page.visible and game.ssrg_playables.selected_game==preload("res://scripts/ssrg_game_catalog.gd").category(game.song),"Imported: ... or of the game the song is from, never the list of games (%s)" % game.ssrg_playables.selected_game)
 	start_run(true);game.toggle_pause(false)
 	game.ssrg_screens._process(0.0);check(not game.ssrg_screens.pause_icon.visible,"Forced: the pause button still hides while paused")
 	game.pause_home.pressed.emit()

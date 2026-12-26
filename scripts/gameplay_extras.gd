@@ -124,9 +124,12 @@ func on_song_start() -> void:
 	tween.tween_interval(1.4)
 	tween.tween_property(intro_card, "modulate:a", 0.0, .5)
 
+# SYNK's play modes are for SYNK's songs: an imported SSRG song is played as it was charted.
+func play_mode(key: String) -> bool: return bool(settings.get(key, false)) and not game.ssrg_imported_run()
+
 # --- Modifiers -----------------------------------------------------------------------
 func apply_mods(notes: Array) -> Array:
-	if not bool(settings.mirror): return notes
+	if not play_mode("mirror"): return notes
 	var mirrored: Array = []
 	for original in notes:
 		var n: Dictionary = original.duplicate(true)
@@ -139,7 +142,7 @@ func apply_mods(notes: Array) -> Array:
 func mods_text() -> String:
 	var parts: Array = []
 	for key in ["mirror", "hidden", "sudden"]:
-		if bool(settings[key]): parts.append(key.capitalize())
+		if play_mode(key): parts.append(key.capitalize())
 	if str(settings.judgement) == "easy": parts.append("Easy judge")
 	return " · ".join(parts)
 

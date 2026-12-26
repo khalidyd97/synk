@@ -36,7 +36,9 @@ var loading:Control
 var black:ColorRect
 var dim:ColorRect
 var frame:Control
+var card:Control        # the pause (ssrg_pause_card.gd), with its two parts:
 var pause_card:Control
+var pause_speed:Label
 var lobby_card:Control
 var gameover:Control
 var countdown:Control
@@ -60,7 +62,7 @@ func _ready() -> void:
 	dim=ColorRect.new();dim.name="PausedBlack";root.add_child(dim);dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.color=Color(0,0,0,PAUSED_BLACK_ALPHA);dim.mouse_filter=Control.MOUSE_FILTER_IGNORE;dim.visible=false
 	frame=Control.new();frame.name="SkdFrame";root.add_child(frame);frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	build_gameover();build_pause();build_lobby();build_countdown()
+	build_gameover();build_pause();build_countdown()
 	black=ColorRect.new();black.name="SkdFade";root.add_child(black);black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	black.color=Color(0,0,0,0);black.mouse_filter=Control.MOUSE_FILTER_IGNORE;black.visible=false
 	visible=true
@@ -106,76 +108,20 @@ func sprite_button(key:String,parent:Control,cx:float,cy:float,w:float,h:float,b
 	put(button,parent,cx,cy,w,h);button.pressed.connect(action);buttons[key]=button
 	return button
 
-# The pause popup in SYNK's flat design (tools/ui_source/pause, rendered to assets/ssrg/pause by
-# tools/render_ui_svgs.gd): an 806x380 card with a coral accent mark, "PAUSED", SONG LIST (SKD's LOBBY:
-# OnClickLobbyCheck), RETRY and the coral RESUME, each 232x142 with its own pressed picture, and a speed row
-# (- SPEED 3.0 +, held to repeat) for the song's note speed. Labels are drawn here in Inter Tight (the SVGs'
-# Inter), at the sizes, weights and letter spacing the SVGs give.
-const PAUSE_ART="res://assets/ssrg/pause/"
-const PAUSE_TEXT=Color("fff1dc")
-const PAUSE_DARK=Color("121014")
-var pause_speed:Label
-var pause_fonts:Dictionary={}
-func pause_font(weight:int,size:int,spacing_em:float) -> FontVariation:
-	var key="%d|%d|%s" % [weight,size,spacing_em]
-	if not pause_fonts.has(key):
-		var font=FontVariation.new();font.base_font=load("res://assets/fonts/InterTight-Variable.ttf")
-		font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):weight};font.spacing_glyph=roundi(size*spacing_em)
-		pause_fonts[key]=font
-	return pause_fonts[key]
-func pause_label(parent:Control,text:String,cx:float,cy:float,w:float,h:float,weight:int,size:int,spacing_em:float,color:Color) -> Label:
-	var node=Label.new();node.text=text;put(node,parent,cx,cy,w,h)
-	node.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;node.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	node.add_theme_font_override("font",pause_font(weight,size,spacing_em));node.add_theme_font_size_override("font_size",size)
-	node.add_theme_color_override("font_color",color)
-	return node
-func picture(parent:Control,name:String,cx:float,cy:float,w:float,h:float) -> TextureRect:
-	var node=TextureRect.new();node.texture=load(PAUSE_ART+name+".png");node.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	node.stretch_mode=TextureRect.STRETCH_SCALE;put(node,parent,cx,cy,w,h);return node
-func art_button(key:String,parent:Control,cx:float,cy:float,w:float,h:float,picture_name:String,label_text:String,label_color:Color,action:Callable,label_y:float=110.0) -> Button:
-	var button=Button.new();button.name=key;button.mouse_filter=Control.MOUSE_FILTER_STOP;button.focus_mode=Control.FOCUS_NONE
-	for state in ["normal","hover","pressed","disabled"]:
-		var style=StyleBoxTexture.new();style.texture=load(PAUSE_ART+picture_name+("_pressed" if state=="pressed" else "")+".png")
-		button.add_theme_stylebox_override(state,style)
-	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	put(button,parent,cx,cy,w,h);if action.is_valid():button.pressed.connect(action)
-	# The label sits centred label_y down the button (110 on the 142-tall pause buttons, under the icon).
-	if label_text!="":
-		var caption=pause_label(button,label_text,w*.5,-label_y,w,24,600,18,.08,label_color)
-		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	buttons[key]=button
-	return button
+# The pause menu and its "leave?" question (ssrg_pause_card.gd): the buttons' actions, with SKD's sounds.
+func build_pause() -> void:
+	card=preload("res://scripts/ssrg_pause_card.gd").new();root.add_child(card);card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.build(game);buttons.merge(card.buttons);pause_card=card.menu;lobby_card=card.ask;pause_speed=card.speed
+	buttons.pause_resume.pressed.connect(func():game.toggle_pause())
+	buttons.pause_retry.pressed.connect(with_cancel(func():game.restart_from_pause()))
+	buttons.pause_lobby.pressed.connect(with_cancel(open_lobby_check))
+	buttons.lobby_cancel.pressed.connect(close_lobby_check)
+	buttons.lobby_ok.pressed.connect(with_cancel(func():game.return_home()))
+	hook_speed.call_deferred(buttons.pause_speed_down,buttons.pause_speed_up)
 # The speed buttons step and repeat through the SSRG screen's own speed control, once it exists.
 func hook_speed(minus:Button,plus:Button) -> void:
 	if game.get("ssrg_playables")==null:return
 	game.ssrg_playables.hold_speed(minus,-.1);game.ssrg_playables.hold_speed(plus,.1)
-func build_pause() -> void:
-	pause_card=Control.new();pause_card.name="SkdPausePopup";put(pause_card,frame,0,0,0,0)
-	picture(pause_card,"pause_card",0,0,806,380)
-	# Top to bottom (380 tall, y up from the card's centre): accent mark 24 down, "PAUSED" centred 72 down, the
-	# button row centred 195 down (20 apart), the speed row centred 319 down.
-	pause_label(pause_card,"PAUSED",0,118,400,56,800,40,.3,PAUSE_TEXT)
-	art_button("pause_lobby",pause_card,-252,-5,232,142,"btn_song_list","SONG LIST",PAUSE_TEXT,with_cancel(open_lobby_check))
-	art_button("pause_retry",pause_card,0,-5,232,142,"btn_retry","RETRY",PAUSE_TEXT,with_cancel(func():game.restart_from_pause()))
-	art_button("pause_resume",pause_card,252,-5,232,142,"btn_resume","RESUME",PAUSE_DARK,func():game.toggle_pause())
-	var minus=art_button("pause_speed_down",pause_card,-153,-129,72,58,"btn_minus","",PAUSE_TEXT,Callable())
-	var plus=art_button("pause_speed_up",pause_card,153,-129,72,58,"btn_plus","",PAUSE_TEXT,Callable())
-	hook_speed.call_deferred(minus,plus)
-	picture(pause_card,"speed_pill",0,-129,210,58)
-	pause_speed=pause_label(pause_card,"",0,-129,210,58,600,18,.08,PAUSE_TEXT)
-
-# The leave check (SKD's PopupPanel/paused/End, opened by SONG LIST) in the pause menu's flat design
-# (tools/ui_source/pause): a 540x256 card with the coral accent mark, "LEAVE SONG?" and a line saying what
-# happens, then CANCEL (back to the pause menu) and the coral LEAVE (SKD's OK: back to the song list).
-func build_lobby() -> void:
-	lobby_card=Control.new();lobby_card.name="SkdLobbyPopup";put(lobby_card,frame,0,0,0,0)
-	picture(lobby_card,"leave_card",0,0,540,256)
-	# Top to bottom (256 tall, y up from the card's centre): accent mark 24 down, the title centred 70 down, the
-	# line 108 down, the buttons centred 194 down, 16 apart.
-	pause_label(lobby_card,"LEAVE SONG?",0,58,480,40,800,28,.2,PAUSE_TEXT)
-	pause_label(lobby_card,"Stop playing and go back to the song list.",0,20,480,28,500,17,.02,Color(PAUSE_TEXT,.6))
-	art_button("lobby_cancel",lobby_card,-124,-66,232,76,"btn_cancel","CANCEL",PAUSE_TEXT,close_lobby_check,38.0)
-	art_button("lobby_ok",lobby_card,124,-66,232,76,"btn_leave","LEAVE",PAUSE_DARK,with_cancel(func():game.return_home(true)),38.0)
 
 # PopupPanel/gameover: the full-screen 'try again_bg' (1514.667x852, opaque art with TRY AGAIN / YOU NEED
 # MORE PRACTICE) and normal_mode RETRY (-263), LOBBY (0), MUSIC SELECT (263) at y -119, each box 240x74.
@@ -277,9 +223,7 @@ func _process(delta:float) -> void:
 	if paused:retint()
 	if not paused:lobby_check=false
 	dim.visible=paused and not failed
-	pause_card.visible=paused and not failed and not lobby_check
-	if pause_card.visible and pause_speed:pause_speed.text="SPEED %.1f" % game.ssrg_speed_setting()
-	lobby_card.visible=paused and not failed and lobby_check
+	card.show_state(paused and not failed,lobby_check)
 	if failed:gameover_age+=delta
 	else:gameover_age=0.0
 	gameover.visible=failed

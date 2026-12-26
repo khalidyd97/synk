@@ -414,17 +414,18 @@ func _ready() -> void:
     preload("res://scripts/screen_backdrop.gd").video(self,0.17,.5)  # violet stage
     canvas=Control.new(); add_child(canvas); canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
     canvas.theme=preload("res://scripts/game_theme.gd").arcade()
-    resized.connect(layout); game.safe_area_changed.connect(layout); layout()
+    resized.connect(layout); game.safe_area_changed.connect(layout)
     # Left: the way back and the four pages. Right: the page, as tall as the screen allows.
     back_button=action(canvas,"‹",game.close_lobby_settings); back_button.caption_size=38; back_button.position=Vector2(12,14); back_button.size=Vector2(92,92)
     var heading=label(canvas,"Settings",42); heading.position=Vector2(116,14); heading.size=Vector2(210,92)
-    var rail=Panel.new(); place(rail,canvas,12,124,312,683); rail.add_theme_stylebox_override("panel",style())
+    rail=Panel.new(); place(rail,canvas,12,124,312,683); rail.add_theme_stylebox_override("panel",style())
     var y=14
     for key in PAGE_NAMES:
         var n=action(rail,PAGE_NAMES[key],func(): show_page(key)); n.caption_size=25
         n.position=Vector2(14,y); n.size=Vector2(284,104); nav_buttons[key]=n; y+=114
     var scope=label(rail,"Changes save by themselves and apply to every song.",14,Color("bcb7ad")); scope.position=Vector2(24,560); scope.size=Vector2(264,110)
     scope.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    layout()
     page_host=Panel.new(); canvas.add_child(page_host); inset(page_host,340,12,12,12); page_host.add_theme_stylebox_override("panel",style())
     build_gameplay(page("gameplay","play"),page("gameplay","browsing"))
     build_audio(page("audio","timing"),page("audio","headset"))
@@ -434,12 +435,22 @@ func _ready() -> void:
     show_page("gameplay",false); refresh()
     visibility_changed.connect(func():
         if is_visible_in_tree(): animate_page())
+const EDGE=12.0
+var rail: Panel
 func layout() -> void:
     if not canvas: return
     var available=game.safe_rect_for(self)
+    # Centred on the screen: a phone held sideways keeps only its bottom edge clear (the home bar), so the
+    # top keeps the same distance. The panels stand EDGE inside the canvas, which counts towards it.
+    # While the game is starting this screen has no height yet: the pages must not be laid out in a sliver.
+    var tall=maxf(size.y,available.end.y)
+    var inset_y=maxf(available.position.y,tall-available.end.y)
+    var clear=maxf(0,inset_y-EDGE*minf(available.size.x/1456.0,(tall-inset_y*2)/(819.0-EDGE*2)))
+    available=Rect2(available.position.x,clear,available.size.x,maxf(1,tall-clear*2))
     var k=maxf(.1,minf(available.size.x/1456.0,available.size.y/819.0)); canvas.scale=Vector2.ONE*k
     # The design is 819 units tall and as wide as the phone allows, so nothing is lost at the sides.
     canvas.position=available.position; canvas.size=available.size/k
+    rail.size.y=canvas.size.y-rail.position.y-EDGE
 func show_page(key: String,animated: bool=true) -> void:
     if not pages.has(key): return
     if page_tween: page_tween.kill()

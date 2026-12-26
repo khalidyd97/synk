@@ -1077,6 +1077,9 @@ var loudness = 0.0        # the song's bass right now, 0..1
 var loudness_mids = 0.0   # the song's melody range right now, 0..1
 var spectrum: AudioEffectSpectrumAnalyzerInstance
 
+func play_mode(key: String) -> bool:
+	return game != null and game.get("extras") != null and game.extras.play_mode(key)
+
 func extras_setting(key: String, fallback: Variant) -> Variant:
 	if game == null or game.get("extras") == null: return fallback
 	return game.extras.settings.get(key, fallback)
@@ -1332,7 +1335,7 @@ func update_multiplier_wave(delta: float) -> void:
 func update_play_aids(delta: float) -> void:
 	var playing = game.mode == "play" or (game.mode == "paused" and game.paused_mode == "play")
 	var counting = game.mode == "play" and game.countdown > 0
-	var show_bands = counting and bool(extras_setting("window_preview", false)) and game.get("extras") != null
+	var show_bands = counting and play_mode("window_preview")
 	for i in window_bands.size():
 		window_bands[i].visible = show_bands
 		if show_bands:
@@ -1387,8 +1390,8 @@ func build_chords() -> void:
 # Hidden: notes vanish as they approach the line. Sudden: notes appear late, partway down.
 func modifier_hides(z: float) -> bool:
 	var distance = -z
-	if bool(extras_setting("sudden", false)) and distance > visible_length() * .5: return true
-	if bool(extras_setting("hidden", false)) and distance < visible_length() * .28 and distance > .5: return true
+	if play_mode("sudden") and distance > visible_length() * .5: return true
+	if play_mode("hidden") and distance < visible_length() * .28 and distance > .5: return true
 	return false
 
 func clear_hit_effects() -> void:

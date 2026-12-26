@@ -236,10 +236,17 @@ Notes are finalized when you release your finger. Stopping a take also finalizes
 - **GHOST ON/OFF:** shows or hides faded existing-chart notes approaching the judgment bar. Turning ghosts off does not delete those notes.
 - **LINES ON/OFF:** toggles alignment guides.
 - **UNDO:** removes the latest completed note in the current capture.
+- **Redo 2 bars:** drops the bar you are in and the one before it, runs up to them and records them again. Tap it again during the run-up to go one bar further back; Undo brings the notes back.
+- **Loop:** records the same 2 or 4 bars round and round, starting with the bar you are in. A round you play replaces the one before; a round you leave empty keeps it. Tap again for 4 bars, and once more to turn it off.
+- **Run-up:** after a pause, Correct, Test or Redo, the music starts up to 3 seconds before the line. Notes count from the line on. Set it in Take setup, under More options.
 - **Speed:** cycles through 1×, 0.75×, 0.5×, 0.25×, 1.25×, and 1.5×. Captured timing remains in the source song's chart time.
 - **MR OFF/ON:** requests the vocal-reduced listening mode. Use it when vocals make the underlying rhythm harder to hear; the reduction depends on the audio source.
 - **Verse 2 / Bridge:** marks those chart sections at the current song time.
 - **■ STOP:** finishes the take and opens review.
+
+The take is kept on your device while you record. If the app is closed before you stop, it opens in Take review the next time you open that chart.
+
+In Take review, a take that is evenly late or early against the beat can be moved onto it with one tap.
 
 A useful first attempt is **0.75× speed**, **TAP**, and a short section. Add sustained notes and flicks after the basic rhythm feels right.
 

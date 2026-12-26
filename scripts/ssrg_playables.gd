@@ -688,6 +688,8 @@ func toggle_favourite_filter() -> void:
 	slide_pending = true
 	refresh_songs()
 
+# Groups, and back to the songs. The groups open at the one holding the chosen song, its card marked as
+# the chosen one; the songs come back at that song.
 func toggle_groups() -> void:
 	SkdAudio.play(self,"select")
 	game_filter = selected_game if game_filter == GROUPS else GROUPS
@@ -909,7 +911,9 @@ func refresh_songs() -> void:
 	if browsing_groups():
 		for entry in group_entries(matching):
 			shown += 1
-			row_queue.append(group_card(entry))
+			var slot = group_card(entry); row_queue.append(slot)
+			if entry.songs.any(func(song): return str(song.id) == selected_id): mark_group_card(slot.get_child(0),roundf(216.0*unit()),card_height())
+		center_pending = true
 	else:
 		# Every song gets a light slot at once, so the shelf has its full width and can centre the
 		# chosen song straight away; a slot's card (cover, blur, title) is built only when it comes
@@ -928,7 +932,8 @@ func refresh_songs() -> void:
 				shown += 1
 				var slot = card_slot(str(song.id),card_width()); slot.set_meta("song",song)
 				song_list.add_child(slot)
-		cards_wait = 1; center_pending = true
+		center_pending = true
+	cards_wait = 1
 	row_queue.append(shelf_spacer())
 	empty_state.visible = songs.is_empty() and game_filter not in [STAR,GROUPS]
 	carousel.visible = not empty_state.visible
@@ -1495,17 +1500,33 @@ func group_entries(songs: Array) -> Array:
 		entries.append({"name":key,"songs":buckets[key]})
 	return entries
 
+# The shelf slot of the group holding the chosen song, or null.
+func chosen_group_slot() -> Control:
+	var key = group_of(game.song_entry_for_id(selected_id)) if not selected_id.is_empty() else ""
+	for slot in song_list.get_children():
+		if slot.has_meta("group") and str(slot.get_meta("group")) == key: return slot
+	return null
+
+# The chosen song's group card stands out as the chosen song's card does: larger, in the accent frame.
+func mark_group_card(card: Button, width: float, height: float) -> void:
+	var u = unit(); card.z_index = 1; card.scale = Vector2.ONE*CARD_SELECTED_SCALE
+	var frame = Panel.new(); frame.name = "ChosenGroup"; put(frame,card,Rect2(Vector2.ZERO,Vector2(width,height))); frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style = box(Color(0,0,0,0),FLAT_CORAL if flat() else pink(),roundi((20.0 if flat() else 4.0)*u)); style.set_border_width_all(maxi(2,roundi(3.0*u)))
+	frame.add_theme_stylebox_override("panel",style)
+
 func open_group(key: String) -> void:
 	# sound-6: opening a group plays SELECT.
 	SkdAudio.play(self,"select")
 	group_level = key
-	selected_id = ""; refresh_songs()
+	# The chosen song stays chosen in its own group; another group opens at its first song.
+	if group_of(game.song_entry_for_id(selected_id)) != key: selected_id = ""
+	refresh_songs()
 
 func group_back() -> void:
 	# sound-6: closing a group plays CANCEL.
 	SkdAudio.play(self,"cancel")
 	group_level = ""
-	selected_id = ""; refresh_songs()
+	refresh_songs()   # at the group just left: its song is still the chosen one
 
 # The group's emblem or photo saved by the importer (groups/<key>_<kind>.png), or null.
 var group_art_cache: Dictionary = {}
@@ -1525,7 +1546,7 @@ func group_card(entry: Dictionary) -> Control:
 	var width = roundf(216.0*u); var height = card_height()
 	var slot = card_slot("",width)
 	var card = card_button(slot,width,height)
-	var key = str(entry.name)
+	var key = str(entry.name); slot.set_meta("group",key)
 	card.pressed.connect(func():
 		if not carousel_dragged and not touch_locked(): open_group(key))
 	if flat(): build_flat_group_card(card,entry,width,height); return slot
@@ -1692,6 +1713,7 @@ func jump_first() -> void:
 func center_selected(animate: bool) -> void:
 	var card: Control = null
 	if rows.has(selected_id) and is_instance_valid(rows[selected_id].row): card = rows[selected_id].get("slot",rows[selected_id].row)
+	elif browsing_groups(): card = chosen_group_slot()
 	else:
 		for slot in song_list.get_children():
 			if str(slot.get_meta("song_id","")) == selected_id: card = slot; break
@@ -2615,13 +2637,19 @@ func _process(delta: float) -> void:
 	# Song slots: wait one frame for the shelf to lay them out, centre the chosen song, then build the
 	# cards on screen (a few a frame) and slide them in once they are all there.
 	var cards_ready = true
-	if cards_wait > 0: cards_wait -= 1; cards_ready = false
+	if browsing_groups() and center_pending:
+		# Groups: once every card is on the shelf and laid out, it opens at the chosen song's group.
+		cards_ready = false
+		if row_queue.is_empty():
+			if cards_wait > 0: cards_wait -= 1
+			else: center_pending = false; center_selected(false)
+	elif cards_wait > 0: cards_wait -= 1; cards_ready = false
 	elif center_pending:
 		center_pending = false; center_selected(false); cards_ready = false
 	else: cards_ready = build_near_cards(4 if slide_pending else 6,1)
 	# Without a selected card on the shelf (groups, or a search that hides it), slide in once the
 	# first screenful is laid out.
-	if slide_pending and not slide_queued and cards_ready and (row_queue.is_empty() or (browsing_groups() and song_list.get_child_count() > 8)):
+	if slide_pending and not slide_queued and cards_ready and row_queue.is_empty():
 		slide_queued = true
 		get_tree().process_frame.connect(func():
 			slide_queued = false

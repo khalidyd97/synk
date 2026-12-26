@@ -48,7 +48,7 @@ func start_point(notes: Array, line: float) -> float:
 func start() -> void:
 	if active or game.mode != "record": return
 	game.recorder.seal_gestures(); game.commit_take_history()
-	var line = clampf(game.song_time, 0, game.length())
+	var line = clampf(maxf(game.song_time, game.recorder.record_from), 0, game.length())
 	var notes = chart()
 	# While recording, only what has been played so far is worth a test, not the rest of an older chart.
 	if not game.arranging: notes = notes.filter(func(n): return float(n.time) <= line)
@@ -102,6 +102,7 @@ func leave(at: float = -1.0) -> void:
 	game.set_mode("record")
 	game.modal.scale = Vector2.ONE; game.modal.modulate.a = 1
 	var line = float(kept.line) if at < 0 else clampf(at, game.recorder.region.x, maxf(game.recorder.region.x, game.recorder.region.y - .001))
+	game.recorder.record_from = -1.0
 	game.song_time = line; game.visual_song_time = line; game.visual_clock_ready = false
 	game.toggle_arrange()
 	game.audio.stream_paused = false

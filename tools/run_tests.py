@@ -89,6 +89,9 @@ def run_one(test, home, timeout):
     data = Path(home) / "Godot/app_userdata/SYNK"
     if (REAL_USERDATA / "preferences.cfg").exists():
         shutil.copy2(REAL_USERDATA / "preferences.cfg", data / "preferences.cfg")
+    # A test that quits while recording leaves its take behind, which the editor would offer to the next test.
+    for take in (data / "drafts").glob("*.take"):
+        take.unlink()
     env = dict(os.environ, APPDATA=str(home))
     start = time.time()
     try:

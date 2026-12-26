@@ -44,6 +44,7 @@ func set_effect(key: String,value: float) -> void:
 const RECORDING_OFF_EFFECTS=["Lasers","Flowing edge energy","Soft fading glow","Background brightness"]
 func recording_now() -> bool: return game.mode=="record" or (game.mode=="paused" and str(game.get("paused_mode"))=="record")
 func effect(key: String) -> float:
+    if game.ssrg_own_look(): return effect_default(key)   # SSRG songs show their own effects in full
     if key in RECORDING_OFF_EFFECTS and recording_now(): return 0.0
     return float(effects.get(key,effect_default(key)))
 func chart_path(variant: String="") -> String:

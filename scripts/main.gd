@@ -47,6 +47,8 @@ var practice: Node
 # The run was started by the editor's TEST FROM HERE: every way out leads back to the editor (the pause
 # menu's BACK TO EDITOR, the song's end, running out of life), never to the lobby or a results screen.
 var editor_test = false
+var recorder_loop: Node   # Redo 2 bars and Loop (scripts/recorder_loop.gd)
+var take_backup: Node     # the unfinished take, kept on the device (scripts/take_backup.gd)
 var recorder_test: Node   # the recorder's Test button (scripts/recorder_test.gd); its runs are editor tests too
 var practice_hud: Label
 var timing_label: Label
@@ -150,7 +152,6 @@ var highway_angle = 35.0
 var recorder_angle_slider: HSlider
 var recorder_angle_label: Label
 var record_overview: Control
-var recorder_seek_target=-1.0
 # Highway look: "gold" or "neon", optional custom rail/band colors ("" follows the style),
 # and how dark the see-through highway surface is (1 = the style's default).
 # The SSRG/SKD highway, and SYNK mode: the same SSRG stage and rules in SYNK's own artwork.
@@ -381,6 +382,13 @@ const SSRG_LEAD_SECONDS = {4: 5.0, 7: 4.25, 13: 3.5}
 # An imported SSRG song (not a SYNK chart played on SSRG rules): only these runs wear SKD's own
 # art, HUD, sounds, popups and silent start. Their gameplay rules are shared with SYNK charts.
 func ssrg_imported_run() -> bool: return ssrg_playable_run and not ssrg_forced_run
+# An imported SSRG song wears its own skin, all of it: none of SYNK's look settings (Settings > Visual effects)
+# or play modes reach it. While one plays, those settings read as SSRG's own look, wherever they are used: the
+# variables below with a getter, workbench.gd effect() and gameplay_extras.gd play_mode(). What the player set
+# is kept underneath, and the Settings page shows that even when it is opened from the pause.
+func ssrg_own_look() -> bool: return ssrg_imported_run() and not menu_settings_open
+func apply_note_brightness() -> void:
+	RenderingServer.global_shader_parameter_set("synk_note_brightness",note_brightness)
 # Gameplay rules (clock, judging, holds through pause, rave bonus) are SSRG's for every SSRG-rules run,
 # SYNK charts included. ssrg_imported_run() now only picks SKD's look, sounds, popups and start flow.
 # SKD's own note-size option: GameControl.NoteScaleConst in the APK is {1.0, .9, .8}, chosen by
@@ -429,23 +437,32 @@ func ssrg_x_judged_grade(entry: Dictionary, grade: String) -> String:
 func hit_good_window(kind: String = "tap") -> float:
 	return SsrgRules.good_window() if ssrg_playable_run else (.23*extras.scale() if kind=="slide" else extras.good_window())
 var ssrg_playable_previous_style = "gold"
-var rail_color = ""
-var band_color = ""
-var highway_opacity = 1.0
+var rail_color = "":
+	get: return "" if ssrg_own_look() else rail_color
+var band_color = "":
+	get: return "" if ssrg_own_look() else band_color
+var highway_opacity = 1.0:
+	get: return 1.0 if ssrg_own_look() else highway_opacity
 # "adaptive" colors notes and highway from the song's artwork; "theme" keeps the style's own colors.
-var highway_colors = "adaptive"
-var gameplay_colors: Dictionary = {}
+var highway_colors = "adaptive":
+	get: return "theme" if ssrg_own_look() else highway_colors
+var gameplay_colors: Dictionary = {}:
+	get: return {} if ssrg_own_look() else gameplay_colors
 var rail_glow_opacity = .12
-var note_size=1.0
+var note_size=1.0   # SSRG songs have their own: gameplay_note_size()
 # How wide hold and slide trails are drawn, as a multiple of their normal width (Settings > Gameplay).
-var trail_width=1.0
+var trail_width=1.0:
+	get: return 1.0 if ssrg_own_look() else trail_width
 # Note and trail brightness (Settings > Visuals > Notes); below 1 tones down the neon.
 const DEFAULT_NOTE_BRIGHTNESS=.8
-var note_brightness=DEFAULT_NOTE_BRIGHTNESS
+var note_brightness=DEFAULT_NOTE_BRIGHTNESS:
+	get: return DEFAULT_NOTE_BRIGHTNESS if ssrg_own_look() else note_brightness
 var hold_trail_width=1.0
-var trail_style="neon"
+var trail_style="neon":
+	get: return "neon" if ssrg_own_look() else trail_style
 # SYNK mode: how thick the note discs look. 0 flat, 1 slim, 2 medium, 3 chunky.
-var note_thickness=0
+var note_thickness=0:
+	get: return 0 if ssrg_own_look() else note_thickness
 # SYNK mode: the outline of the notes and lane markers (Settings > Visuals > Notes).
 # Notes have one outline: the original art. (Other outlines were removed.)
 const SYNK_NOTE_SHAPES = ["round"]
@@ -506,7 +523,8 @@ func synk_art_notes() -> bool: return synk_note_design in SYNK_ART_NOTE_DESIGNS
 # Every design but the disc is drawn by shader: thin hold lines, small connectors, a slim judgment bar.
 func synk_drawn_note_design() -> bool: return synk_note_design != "disc" and not synk_art_notes()
 # The oval rings on the judgment bar that light up in a lane as its next note comes close.
-var lane_rings = true
+var lane_rings = true:
+	get: return true if ssrg_own_look() else lane_rings
 func synk_note_shape_index() -> int: return maxi(0, SYNK_NOTE_SHAPES.find(synk_note_shape))
 var resume_grace = 0.0
 var overdub = false
@@ -669,10 +687,13 @@ func apply_frame_rate() -> void:
 # "ssrg" is the standard flash; "lumen" is no longer offered; the rest are SYNK's own, on SYNK songs.
 const HIT_STYLES = ["ssrg","lumen","splash","lotus","hole","equalizer"]
 const HIT_STYLE_NAMES = {"ssrg":"Flash","splash":"Prism Splash","lotus":"Lotus Bloom","hole":"Black Hole","equalizer":"Equalizer"}
-var hit_style = "ssrg"
+var hit_style = "ssrg":
+	get: return "ssrg" if ssrg_own_look() else hit_style
 # Hit effect size (0.6-1.6) and an optional colour ("" follows the note colours).
-var hit_size = 1.0
-var hit_color = ""
+var hit_size = 1.0:
+	get: return 1.0 if ssrg_own_look() else hit_size
+var hit_color = "":
+	get: return "" if ssrg_own_look() else hit_color
 func change_hit_look(key: String,value: Variant) -> void:
 	if key=="size": hit_size=clampf(float(value),.6,1.6); prefs.set_value("effects","hit_size",hit_size)
 	elif key=="color": hit_color=str(value); prefs.set_value("effects","hit_color",hit_color)
@@ -826,6 +847,8 @@ func _ready() -> void:
 	record_tools.add_child(note_arranger); note_arranger.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlap_tools=preload("res://scripts/recorder_overlaps.gd").new(); overlap_tools.game=self
 	record_tools.add_child(overlap_tools); overlap_tools.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	recorder_loop=preload("res://scripts/recorder_loop.gd").new(); recorder_loop.game=self; add_child(recorder_loop)
+	take_backup=preload("res://scripts/take_backup.gd").new(); take_backup.game=self; add_child(take_backup)
 	recorder_test=preload("res://scripts/recorder_test.gd").new(); recorder_test.game=self; add_child(recorder_test); recorder_test.build(safe_parent("SafeEndTest"))
 	correct_bar=preload("res://scripts/recorder_correct_bar.gd").new(); correct_bar.game=self; record_tools.add_child(correct_bar)
 	chart_library=Control.new(); chart_library.set_script(load("res://scripts/chart_library.gd")); chart_library.game=self; chart_library.theme=preload("res://scripts/game_theme.gd").arcade()
@@ -1472,7 +1495,7 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 		# Leaving a song: Android Back quitting returns, and after an imported one the player's frame rate.
 		if ssrg_imported_run(): apply_frame_rate()
 		get_tree().set_quit_on_go_back(true)
-		ssrg_playable_run=false; ssrg_forced_run=false
+		ssrg_playable_run=false; ssrg_forced_run=false; apply_note_brightness()
 		highway_style=ssrg_playable_previous_style if ssrg_playable_previous_style in HIGHWAY_STYLES else "ssrg"
 		if field and field.world: field.world.refresh_highway_look()
 	if value!=mode and animate_transition:
@@ -1774,7 +1797,7 @@ func change_note_sizing(key: String,value: float) -> void:
 	prefs.set_value("gameplay",key,value); prefs.save("user://preferences.cfg")
 	if field and field.world: field.world.clear_notes()
 
-# to_lobby: SKD's pause/game-over LOBBY (OnClickLobby, DoEvent(2) = Lobby scene) goes to the lobby; without it
+# to_lobby: the game-over screen's LOBBY (SKD OnClickLobby, DoEvent(2) = Lobby scene) goes to the lobby; without it
 # an imported song returns to its game's song list (game-over MUSIC SELECT, OnClickSelectMusic DoEvent(3)).
 # Test from here's EDITOR AT THIS POINT: back to the editor with its playhead where the test was
 # paused, so the note just played is right there to fix (BACK TO EDITOR keeps the point the test
@@ -1809,7 +1832,10 @@ func return_home(to_lobby: bool = false) -> void:
 		if to_lobby:
 			# Same as the result screen's LOBBY: un-pause the lobby video that open_ssrg_playables paused.
 			ssrg_playables.return_game=""; close_ssrg_playables()
-		else: open_ssrg_playables()
+		else:
+			# Back to the song list of the game this song is from, never the list of games.
+			if ssrg_playables.return_game=="": ssrg_playables.return_game=preload("res://scripts/ssrg_game_catalog.gd").category(song)
+			open_ssrg_playables()
 
 # Thin song progress bar with elapsed and total time.
 func restart_from_pause() -> void:
@@ -2367,6 +2393,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 	# An imported song plays with its game's own art (game pack); everything else on the built-in art.
 	if ssrg_imported_run(): SsrgGameArt.apply(preload("res://scripts/ssrg_game_catalog.gd").category(song))
 	else: SsrgGameArt.restore()
+	apply_note_brightness()
 	# Loop skin: each song starts on the first skin (after the game's art, which the skins' sprites cover).
 	begin_skin_loop()
 	# Mirror and other note modifiers apply to real runs; a replay reuses the exact notes it recorded.
@@ -2655,7 +2682,6 @@ func start_new_recording() -> void:
 
 func record_here() -> void :
 	audio.stop();audio.stream_paused = false;audio.pitch_scale = record_speed;capture.notes.clear();capture.gestures.clear();pointers.clear();tool = "auto"
-	recorder_seek_target=-1.0
 	visual_clock_ready = false
 	resume_countdown = 0
 	arranging = false;arrange_touches.clear();arrange_selection.clear();arrange_button.text = "CORRECT"
@@ -2678,7 +2704,6 @@ func seek_recording_to(value: float) -> void:
 		commit_take_history()
 		toggle_arrange()
 	song_time=target;visual_song_time=target;visual_clock_ready=false;cursor=target
-	recorder_seek_target=target
 	if record_overview:record_overview.queue_redraw()
 
 func stop_take() -> void :
@@ -2690,6 +2715,7 @@ func stop_take() -> void :
 	cursor = clampf(song_time, 0, length());set_mode("editor")
 	if not recorder.takes.is_empty():
 		recorder.apply_take(recorder.takes[recorder.selected_take].notes)
+		take_backup.clear()   # the take is in the chart's draft now
 		recorder.show_review()
 
 func cycle_record_speed() -> void:
@@ -2739,7 +2765,8 @@ func toggle_pause(animate_transition:bool=true) -> void:
 		if paused_mode=="record" and arranging:
 			set_mode("record"); modal.scale=Vector2.ONE; modal.modulate.a=1; return
 		if paused_mode=="record":
-			begin_resume_lead()
+			# On from where it was paused, wherever the chart's other notes are.
+			begin_resume_lead(maxf(song_time,recorder.record_from),recorder.resume_lead)
 			start_position=clampf(song_time-effective_timing_ms()/1000.0,0,maxf(0,length()-.02))
 			audio.stop()
 		resume_start_audio=not pause_had_audio
@@ -2761,13 +2788,19 @@ func toggle_arrange() -> void :
 	refresh_arrange_controls()
 	if arranging:
 		countdown = 0;audio.stream_paused = true
+		# Stopped during the run-up: the line is where recording was about to go on.
+		if recorder.record_from > song_time: song_time = recorder.record_from;visual_song_time = song_time;visual_clock_ready = false
+		recorder.record_from = -1.0
 	else:
 		# Pick up where the corrections left off, not at the end of the recorded notes.
-		recorder_seek_target = maxf(0.0, song_time)
-		begin_resume_lead()
-		var playback_time = clampf(song_time - effective_timing_ms() / 1000.0, 0, maxf(0, length() - 0.02))
-		if audio.playing: audio.seek(playback_time);audio.stream_paused = false
-		else: audio.play(playback_time)
+		record_from_line(maxf(0.0, song_time), recorder.resume_lead)
+
+# Plays the music from `lead` seconds before `at` and records from `at` on.
+func record_from_line(at: float, lead: float) -> void:
+	begin_resume_lead(at, lead)
+	var playback_time = clampf(song_time - effective_timing_ms() / 1000.0, 0, maxf(0, length() - 0.02))
+	if audio.playing: audio.seek(playback_time);audio.stream_paused = false
+	else: audio.play(playback_time)
 
 # Swaps between the SKD recording surface and the even Correct-mode view.
 func refresh_correct_view() -> void:
@@ -3105,6 +3138,7 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		if features and mode=="editor": features.autosave()
 		if mode in ["play","record"]: toggle_pause(false)
+		if take_backup and take_backup.recording(): take_backup.write()
 		elif mode=="editor" and audio!=null: stop_audition()
 	# Android Back in a song works as in SKD: it pauses play, and resumes from the pause
 	# menu (a failed run's menu stays until a button is chosen).
@@ -3117,8 +3151,9 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if mode=="record" and not arranging and ready_point>=0 and countdown<=0 and resume_countdown<=0:
 		var remaining=ready_point-song_time
-		if remaining>0: judgement="CHART ENDS IN %.1f s" % remaining; flash=1
-		else: ready_point=-1; judgement="EMPTY CHART · RECORD"; flash=1
+		var run_up: bool=recorder.record_from>=0
+		if remaining>0: judgement=("RECORDING IN %.1f s" if run_up else "CHART ENDS IN %.1f s") % remaining; flash=1
+		else: ready_point=-1; recorder.record_from=-1.0; judgement="RECORDING" if run_up else "EMPTY CHART · RECORD"; flash=1
 	poll_song_worker()
 	hud_motion_time+=delta if mode=="play" else 0.0
 	if mode!="paused": flash=maxf(0,flash-delta*2.5)
@@ -3291,6 +3326,7 @@ func _process(delta: float) -> void:
 	if mode=="record" and recorder.active:
 		if song_time<recorder.region.x and countdown==0: record_info.text="Pre-roll · listen\nRecording starts at %.2f s" % recorder.region.x
 		elif recorder.looping(): record_info.text+=" · Take %d" % (recorder.takes.size()+1)
+		elif recorder_loop.bars>0 and not arranging: record_info.text+=" · Loop"
 	var show_hit_art=false
 	hit_art.visible=show_hit_art
 	if show_hit_art:
@@ -4507,14 +4543,12 @@ func snap_recorder_move(at: float, latest: float, moving: Dictionary = {}) -> fl
 	return result
 
 
-func begin_resume_lead() -> float:
-	# Resuming from a scrub (the Correct-mode line) starts exactly at that position; the
-	# run-up lead only applies when continuing on from the end of the recorded notes.
-	var from_scrub = recorder_seek_target >= 0
-	ready_point = recorder_seek_target if from_scrub else (chart_empty_point() if capture.notes.size() + document.notes.size() > 0 else song_time)
-	recorder_seek_target=-1.0
-	var lead = 0.0 if from_scrub else float(recorder.resume_lead)
-	var target = maxf(maxf(0.0, recorder.region.x if recorder.active else 0.0), ready_point - lead)
+# The run-up: the music comes in `lead` seconds early, and what is played before the line is not
+# recorded, so playing along with it adds nothing. A lead of 0 starts right at the line.
+func begin_resume_lead(at: float, lead: float) -> float:
+	ready_point = maxf(at, recorder.region.x if recorder.active else 0.0)
+	var target = maxf(0.0, ready_point - lead)
+	recorder.record_from = ready_point if target < ready_point else -1.0
 	song_time = target;visual_song_time = target;visual_clock_ready = false
 	return target
 
