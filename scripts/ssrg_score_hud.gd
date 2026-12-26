@@ -21,7 +21,8 @@ func _process(_delta:float) -> void:
 	# song is on screen. Loop skin spreads a change over a few frames (behind its dim); otherwise all at once.
 	SsrgGameArt.use_skin(game.hud_skin() if visible else "",game.skin_swap_budget())
 	if visible:
-		follow_lost_life(_delta);queue_redraw()
+		if game.synk_mode():synk_play_hud().step(_delta)
+		queue_redraw()
 		if tail_layer:tail_layer.queue_redraw()
 # Imported SSRG songs draw SKD's HUD (skd_hud); SYNK's own charts on SSRG rules keep this HUD's own look.
 func uses_skd_hud() -> bool:
@@ -51,26 +52,22 @@ func _draw() -> void:
 	# The SBTS skin draws SBTS's own HUD layout instead of SKD's.
 	if newer_hud():
 		draw_sbts_hud(unit,alpha);return
-	var score_origin=origin
-	if not game.synk_mode():
-		draw_texture_rect(backing,Rect2(origin+Vector2(-362,-8)*unit,Vector2(850,158)*unit),false,color)
-		draw_texture_rect(caption,Rect2(score_origin+Vector2(68,62)*unit,Vector2(92,24)*unit),false,color)
 	var presentation=game.ssrg_presentation
 	var active= presentation and presentation.active
-	# SYNK mode draws its own life bar, score and best with the game's font.
+	# SYNK mode has its own pause button, score, life bar and best score.
 	if game.synk_mode():
-		draw_synk_life(presentation,active,origin,unit,alpha)
-		draw_synk_score(presentation,active,origin,unit,alpha)
-		return
+		synk_play_hud().draw(presentation,active,origin,unit,alpha);return
+	var score_origin=origin
+	draw_texture_rect(backing,Rect2(origin+Vector2(-362,-8)*unit,Vector2(850,158)*unit),false,color)
+	draw_texture_rect(caption,Rect2(score_origin+Vector2(68,62)*unit,Vector2(92,24)*unit),false,color)
 	# Imported SSRG songs: SKD's own gauge, label, rave bonus and extras (skd_hud on the presentation).
 	var skd=uses_skd_hud()
 	var score_at=score_origin
 	var gauge_rect=gauge_rect_for(origin,unit)
 	var fraction=float(presentation.shown_gauge) if active else clampf(float(game.score_panel.shown_energy),0,1)
-	if game.synk_mode():draw_synk_life(presentation,active,origin,unit,alpha)
-	else:draw_texture_rect(gauge,gauge_rect,false,Color(.22,.22,.22,alpha))
+	draw_texture_rect(gauge,gauge_rect,false,Color(.22,.22,.22,alpha))
 	if skd:draw_skd_gauge(presentation.skd_hud,origin,unit,alpha)
-	for phase in (0 if game.synk_mode() or skd else 6):
+	for phase in (0 if skd else 6):
 		var weight=float(presentation.phase_weights[phase]) if active else (1.0 if phase==0 else 0.0)
 		if weight<.001:continue
 		var phase_color=Color(1,1,1,alpha*weight)
@@ -101,121 +98,13 @@ func _draw() -> void:
 	if skd:draw_skd_extras(presentation,origin,unit,color)
 	if shows_bluetooth():draw_skd_bluetooth(unit,color)
 	elif presentation and presentation.active:draw_source_extras(presentation,origin,unit,color)
-# SYNK mode's HUD, drawn to match the Horizon road: a round pause button ringed in light like
-# the hit rings, and life as a line of light like the rails: a faint track with tick marks, the
-# lit part warming from coral to cream toward a bright head, and a pale trail that shows life
-# just lost before it drains away. LIFE and the percentage sit above it; low life turns it red.
-const SYNK_CORAL=Color("ff6b3d")
-const SYNK_AMBER=Color("ffc36b")
-const SYNK_CREAM=Color("fff1dc")
-const SYNK_DANGER=Color("ff2d4a")
-var lost_life=-1.0     # the trail of life just lost, draining down to the life left
-var screens:Control
-# With adaptive colours the gold follows the song cover (the danger red stays).
-func toned(gold:Color) -> Color:
-	return game.field.world.synk_toned("stage",gold)
-func synk_life_fraction(presentation:Node,active:bool) -> float:
-	return clampf(float(presentation.life)/100.0,0,1) if active else clampf(float(game.score_panel.shown_energy),0,1)
-func follow_lost_life(delta:float) -> void:
-	if not game.synk_mode():return
-	var presentation=game.ssrg_presentation
-	var life=synk_life_fraction(presentation,presentation and presentation.active)
-	if lost_life<life or game.mode!="play" and game.mode!="paused":lost_life=life
-	elif game.mode=="play":lost_life=maxf(life,lost_life-delta*.35)
-func draw_synk_pause(origin:Vector2,unit:float,alpha:float) -> void:
-	if not is_instance_valid(screens):screens=game.ui.find_child("SSRGPresentationScreens",true,false)
-	if screens==null or not screens.pause_icon.visible:return
-	var pressed=screens.pause_icon.get_draw_mode()==BaseButton.DRAW_PRESSED
-	var c=origin+Vector2(44,63)*unit
-	var r=27.0*unit*(.92 if pressed else 1.0)
-	var cream:Color=toned(SYNK_CREAM);var amber:Color=toned(SYNK_AMBER)
-	draw_circle(c,r+6*unit,Color(amber,.07*alpha))
-	draw_circle(c,r,Color(.05,.035,.04,.62*alpha))
-	draw_arc(c,r,0,TAU,64,Color(amber,.22*alpha),6*unit,true)
-	draw_arc(c,r,0,TAU,64,Color(cream,(1.0 if pressed else .85)*alpha),maxf(1.0,1.8*unit),true)
-	# Two rounded bars.
-	var w=5.0*unit;var h=16.0*unit
-	for x in [-6.0,6.0]:
-		var top=c+Vector2(x*unit,-h*.5+w*.5);var bottom=c+Vector2(x*unit,h*.5-w*.5)
-		var tint=Color(cream,alpha)
-		draw_rect(Rect2(top-Vector2(w*.5,0),Vector2(w,bottom.y-top.y)),tint)
-		draw_circle(top,w*.5,tint);draw_circle(bottom,w*.5,tint)
-func draw_synk_life(presentation:Node,active:bool,origin:Vector2,unit:float,alpha:float) -> void:
-	draw_synk_pause(origin,unit,alpha)
-	var life=synk_life_fraction(presentation,active)
-	var lost=maxf(life,lost_life)
-	var low=life<.25
-	var time:float=game.field.world.animation_time
-	var pulse=(.5+.5*sin(time*9.0)) if low else 0.0
-	var left=origin.x+96*unit;var right=origin.x+374*unit;var y=origin.y+66*unit
-	var length=right-left
-	var cream:Color=toned(SYNK_CREAM);var amber:Color=toned(SYNK_AMBER);var coral:Color=toned(SYNK_CORAL)
-	# The track, with a tick every tenth.
-	draw_line(Vector2(left,y),Vector2(right,y),Color(cream,.13*alpha),maxf(1.0,3*unit),true)
-	for i in range(1,10):
-		var x=left+length*i/10.0
-		draw_line(Vector2(x,y-4*unit),Vector2(x,y+4*unit),Color(cream,(.28 if i==5 else .14)*alpha),maxf(1.0,1.2*unit),true)
-	# Life just lost: a pale trail draining away.
-	if lost>life+.002:
-		draw_line(Vector2(left+length*life,y),Vector2(left+length*lost,y),Color(1,.92,.85,.5*alpha),maxf(1.0,3*unit),true)
-	# The lit part: a glow under a fine line, coral at the start warming to cream at its head.
-	var head=Vector2(left+length*life,y)
-	if life>.002:
-		var start:Color=SYNK_DANGER if low else coral
-		var end:Color=SYNK_DANGER.lerp(cream,.35*pulse) if low else amber.lerp(cream,.5)
-		for layer in [[11.0,.10],[6.0,.22],[3.0,1.0]]:
-			var a:Color=start;var e:Color=end;a.a=alpha*layer[1]*.7;e.a=alpha*layer[1]
-			draw_polyline_colors(PackedVector2Array([Vector2(left,y),head]),PackedColorArray([a,e]),maxf(1.0,layer[0]*unit),true)
-		var glow=.8+.2*sin(time*3.0)
-		draw_circle(head,9*unit,Color(SYNK_DANGER if low else amber,.22*glow*alpha))
-		draw_circle(head,3.6*unit,Color(1,.97,.92,alpha))
-	# LIFE and the percentage, above the line.
-	var font:Font=game.GAME_FONT
-	var size_px=maxi(10,roundi(13*unit))
-	spaced(font,Vector2(left,y-13*unit),"LIFE",size_px,4*unit,Color(cream,.85*alpha))
-	draw_string(font,Vector2(right-60*unit,y-13*unit),"%d%%" % roundi(life*100),HORIZONTAL_ALIGNMENT_RIGHT,60*unit,size_px,Color(SYNK_DANGER if low else amber,alpha))
-
-# Text with extra space between its letters, drawn from its left end.
-func spaced(font:Font,at:Vector2,text:String,px:int,gap:float,tint:Color) -> float:
-	var x=at.x
-	for i in text.length():
-		draw_string(font,Vector2(x,at.y),text[i],HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
-		x+=font.get_string_size(text[i],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+gap
-	return x-at.x-gap
-
-# SYNK mode's score: a small spaced label, a clean number with a soft amber glow, and a
-# thin amber rule under it that fades out to the left, and the best score in the top right.
-const SYNK_SCORE_AMBER=Color("ff9a3c")
-var best_anchor:=Vector2.ZERO   # BEST's right end and baseline, in canvas coordinates
+# SYNK mode's HUD (synk_play_hud.gd): made the first time a song plays on SYNK's own stage.
+var synk_hud:RefCounted
+var best_anchor:=Vector2.ZERO   # the best score's right end and baseline, in canvas coordinates
 var best_unit:=0.0
-func draw_synk_score(presentation:Node,active:bool,origin:Vector2,unit:float,alpha:float) -> void:
-	var font:Font=game.GAME_FONT
-	var left=origin.x+85*unit
-	var right=left+289*unit
-	var baseline=origin.y+112*unit
-	spaced(font,Vector2(left+7*unit,baseline-2*unit),"SCORE",maxi(10,roundi(13*unit)),5*unit,Color(toned(SYNK_SCORE_AMBER),.9*alpha))
-	var value:String=game.format_score(maxi(0,roundi(game.displayed_score)))
-	var px=maxi(14,roundi(40*unit))
-	var width=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	var at=Vector2(right-width,baseline)
-	draw_string_outline(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,maxi(2,roundi(9*unit)),Color(toned(SYNK_SCORE_AMBER),.14*alpha))
-	draw_string_outline(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,maxi(1,roundi(4*unit)),Color(toned(SYNK_SCORE_AMBER),.22*alpha))
-	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(1,.98,.94,alpha))
-	var rule_y=baseline+10*unit
-	draw_polyline_colors(PackedVector2Array([Vector2(left,rule_y),Vector2(right,rule_y)]),PackedColorArray([Color(toned(SYNK_SCORE_AMBER),0),Color(toned(SYNK_SCORE_AMBER),.95*alpha)]),maxf(1.0,1.6*unit),true)
-	draw_circle(Vector2(right,rule_y),maxf(1.5,2.4*unit),Color(1,.95,.85,alpha))
-	if not active:return
-	# Best score, top right.
-	var edge=size.x-origin.x-120*unit
-	var best:String=game.format_score(presentation.best_score)
-	var best_px=maxi(12,roundi(20*unit))
-	var best_width=font.get_string_size(best,HORIZONTAL_ALIGNMENT_LEFT,-1,best_px).x
-	draw_string(font,Vector2(edge-best_width,47*unit),best,HORIZONTAL_ALIGNMENT_LEFT,-1,best_px,Color(1,.98,.94,alpha))
-	var label_px=maxi(10,roundi(13*unit))
-	var label_width=font.get_string_size("BEST",HORIZONTAL_ALIGNMENT_LEFT,-1,label_px).x+3*5*unit
-	spaced(font,Vector2(edge-best_width-label_width-14*unit,46*unit),"BEST",label_px,5*unit,Color(toned(SYNK_SCORE_AMBER),.9*alpha))
-	# SYNK mode's combo (ssrg_judgement.gd) hangs under BEST, right-aligned to it.
-	best_anchor=get_global_transform_with_canvas()*Vector2(edge,47*unit); best_unit=unit
+func synk_play_hud() -> RefCounted:
+	if synk_hud==null:synk_hud=preload("res://scripts/synk_play_hud.gd").new(self)
+	return synk_hud
 
 func words(value:String,at:Vector2,font_size:int,tint:Color) -> void:
 	draw_string(ThemeDB.fallback_font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)
