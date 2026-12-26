@@ -37,6 +37,9 @@ const CELL_LEAST = 112.0
 const EDGE = .012         # the stacks start this share of the width in from the sides
 const LOWEST = .975
 const HIGHEST = .45
+# The left rows also show while recording, when a thumb taps the first lane from beside the rail
+# (highway.gd input_position): they end above that place.
+const LEFT_LOWEST = .63
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
 const TOP_ORDER = ["aids", "fx"]
 const TOP_X = [[.462, .54], [.546, .616]]
@@ -285,12 +288,13 @@ func arrange(keys: Array) -> void:
 # top_limit. Returns the top of the stack, as a share of the height.
 func stack(rows: Array, side: int, top_limit: float) -> float:
 	rows = rows.filter(func(row): return row.any(func(b): return b != null))
+	var lowest = (minf(column_bottom, LEFT_LOWEST) if side < 0 else column_bottom) * size.y
 	var height = ROW
 	var spots: Array = []
-	var top = column_bottom * size.y
+	var top = lowest
 	while true:
 		spots = []
-		var y = column_bottom * size.y
+		var y = lowest
 		for r in range(rows.size() - 1, -1, -1):
 			var row: Array = rows[r].duplicate()
 			while not row.is_empty():

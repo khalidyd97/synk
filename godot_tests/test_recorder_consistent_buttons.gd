@@ -30,7 +30,7 @@ func run():
 	check(spots(bar)==record,"Correct mode keeps every shared button in place")
 	check(bar.buttons.mode.text=="Record" and not bar.buttons.all.visible,"Correct mode: the mode button reads Record and All steps away")
 	check(bar.buttons.mode.anchor_top>bar.buttons.undo.anchor_bottom and bar.buttons.undo.anchor_top>bar.buttons.flick.anchor_bottom,"The mode button sits at the bottom, Undo and Redo just above it")
-	check(bar.column_bottom<=bar.LOWEST and is_equal_approx(bar.buttons.mode.anchor_bottom,bar.column_bottom),"The rows stand where the track's edge allows")
+	check(bar.column_bottom<=bar.LOWEST and is_equal_approx(bar.buttons.mode.anchor_bottom,minf(bar.column_bottom,bar.LEFT_LOWEST)),"The rows stand where the track's edge allows")
 	# No button reaches the road, and each is a finger tall where the rows fit.
 	for key in bar.buttons:
 		var b=bar.buttons[key]
