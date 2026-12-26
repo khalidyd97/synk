@@ -48,6 +48,7 @@ func shown_caption(value: String) -> String:
 
 func icon_kind() -> String:
 	var label = text.to_upper()
+	if "RECORDER" in label or "CORRECT" in label: return "editor"   # a test's ways back to the take
 	if "REC" in label: return "record"
 	if "RESUME" in label or "PLAY" in label: return "play"
 	if "RESTART" in label or "RETRY" in label: return "restart"

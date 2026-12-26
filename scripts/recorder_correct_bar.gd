@@ -13,6 +13,7 @@ extends Control
 #   top:    Aids, beside Zoom and Snap (main.gd) on one plate, and ✦ with the number of Stage
 #           FX (notes and timed), which opens their list (recorder_fx_list.gd): a Notes tab to
 #           jump to any of them, and a Timed tab for Stage FX that run from a start to an end.
+#           Test plays the chart from the line and comes back (recorder_test.gd).
 # Every button calls the recorder's existing actions; this file only decides what shows.
 
 const ACTION = preload("res://scripts/recorder_action.gd")
@@ -41,8 +42,8 @@ const HIGHEST = .45
 # (highway.gd input_position): they end above that place.
 const LEFT_LOWEST = .63
 # Aids sits in the top bar; in Correct mode the bar's plate also holds Zoom and Snap (main.gd).
-const TOP_ORDER = ["aids", "fx"]
-const TOP_X = [[.462, .54], [.546, .616]]
+const TOP_ORDER = ["aids", "fx", "test"]
+const TOP_X = [[.462, .528], [.534, .596], [.602, .68]]
 const TOP_Y = [.014, .12]
 const TOP_LEFT_CORRECT = .114
 # The rows never reach over the track (judgement bar and rails included). Where it runs depends on
@@ -88,6 +89,8 @@ func _ready() -> void:
 	add("letter", "Letter", game.open_shape_picker)
 	add("overlaps", "", func(): game.overlap_tools.toggle_open())
 	add("aids", "Aids", game.toggle_record_aids)
+	add("test", "Test", func(): game.recorder_test.start())
+	buttons.test.tooltip_text = "Play the chart from here with real judging, then come straight back"
 	add("delete", "Delete", game.delete_arrange_note)
 	buttons.delete.variant = "danger"
 	add("earlier", "Earlier", func(): game.nudge_arrange_note(-1, 0))
@@ -161,6 +164,8 @@ func wanted() -> Array:
 	var keys: Array = ["mode", "undo", "redo", "aids"]
 	# Always there: its Timed tab is where timed Stage FX are added.
 	fx_list.count(); keys.append("fx")
+	# Marking a part (Copy, Stagger, Section) is finished or cancelled before a test.
+	if copy_stage == "" and sections.stage == "": keys.append("test")
 	if not game.arranging: keys.append("all")
 	keys.append_array(KINDS)
 	if not game.arranging: return keys

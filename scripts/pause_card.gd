@@ -82,6 +82,7 @@ func present() -> void:
 	var failed: bool = game.ssrg_failed
 	var recording: bool = game.paused_mode == "record"
 	var testing: bool = game.editor_test and not recording and not failed
+	var from_recorder: bool = testing and game.recorder_test.active
 	state_label.text = "Failed" if failed else "Paused"
 	state_label.add_theme_color_override("font_color", CORAL if failed else SOFT)
 	song_label.text = str(game.song.get("title", ""))
@@ -102,7 +103,8 @@ func present() -> void:
 	restart.variant = "primary" if failed else "secondary"
 	primary.text = "RESUME REC" if recording else "RESUME"
 	restart.text = "RETRY" if failed else ("RETRY TAKE" if recording else "RESTART")
-	home.text = "SONG LIST" if failed else ("REVIEW TAKE" if recording else ("BACK TO EDITOR" if testing else ("EDITOR" if game.practice.active else "HOME")))
+	home.text = "SONG LIST" if failed else ("REVIEW TAKE" if recording else (("BACK TO RECORDER" if from_recorder else "BACK TO EDITOR") if testing else ("EDITOR" if game.practice.active else "HOME")))
+	editor_here.text = "CORRECT AT THIS POINT" if from_recorder else "EDITOR AT THIS POINT"
 	var half = (inner - GAP) * .5
 	if failed or testing:
 		# Two to a row. Test from here: BACK TO EDITOR (the test's start) beside EDITOR AT THIS POINT.

@@ -383,7 +383,9 @@ Open **CHART TOOLS → THIS CHART → Validate** and press **RUN CHECK**. Inspec
 
 ### Play-test it
 
-Close Chart Tools, position the playhead near the phrase, and press **Test**. Check whether the chart is comfortable to play, whether sustains release naturally, and whether flick directions match your intended gestures.
+**Without leaving the recorder**, press **Test** in the top bar. It plays the take and the chart together from just before the line, or the last few seconds you recorded, with the game's real judging. It ends by itself after the last note; **End test** stops it sooner. You return to Correct at the same line, with the take still open. To fix a note you just played, pause the test and choose **Correct at this point**.
+
+From the editor: close Chart Tools, position the playhead near the phrase, and press **Test**. Check whether the chart is comfortable to play, whether sustains release naturally, and whether flick directions match your intended gestures.
 
 Repeat the cycle as needed: **record → review → correct → save → test**.
 

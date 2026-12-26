@@ -47,6 +47,7 @@ var practice: Node
 # The run was started by the editor's TEST FROM HERE: every way out leads back to the editor (the pause
 # menu's BACK TO EDITOR, the song's end, running out of life), never to the lobby or a results screen.
 var editor_test = false
+var recorder_test: Node   # the recorder's Test button (scripts/recorder_test.gd); its runs are editor tests too
 var practice_hud: Label
 var timing_label: Label
 var timing_samples: Array=[]
@@ -825,6 +826,7 @@ func _ready() -> void:
 	record_tools.add_child(note_arranger); note_arranger.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlap_tools=preload("res://scripts/recorder_overlaps.gd").new(); overlap_tools.game=self
 	record_tools.add_child(overlap_tools); overlap_tools.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	recorder_test=preload("res://scripts/recorder_test.gd").new(); recorder_test.game=self; add_child(recorder_test); recorder_test.build(safe_parent("SafeEndTest"))
 	correct_bar=preload("res://scripts/recorder_correct_bar.gd").new(); correct_bar.game=self; record_tools.add_child(correct_bar)
 	chart_library=Control.new(); chart_library.set_script(load("res://scripts/chart_library.gd")); chart_library.game=self; chart_library.theme=preload("res://scripts/game_theme.gd").arcade()
 	ui.add_child(chart_library); chart_library.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1162,7 +1164,7 @@ func build_ui() -> void:
 	text_slides_field.text_submitted.connect(func(value: String): insert_text_slides(value); text_slides_field.text = "")
 
 	# The status sits between the top bar's Record/Undo/Redo/Aids (recorder_correct_bar.gd TOP_X) and Stop & review.
-	record_info = label(record_tools, "", 0.628, 0.018, 0.832, 0.118, 22);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	record_info = label(record_tools, "", 0.692, 0.018, 0.832, 0.118, 22);record_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	record_info.add_theme_font_override("font", preload("res://scripts/arcade_style.gd").semi())
 	recorder.progress = ProgressBar.new();rect(recorder.progress, record_tools, 0.12, 0.127, 0.67, 0.132)
 	recorder.progress.show_percentage = false;recorder.progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1493,7 +1495,9 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 		field.world.face_ssrg_billboards()
 	if value in ["menu","library","editor","record"]: run_settings_active=false
 	if practice and value in ["menu","editor","library","record"]: practice.active=false
-	if value in ["menu","editor","library","record"]: editor_test=false
+	if value in ["menu","editor","library","record"]:
+		editor_test=false
+		if recorder_test: recorder_test.active=false
 	# Leaving the finish for anything but its results ends it immediately.
 	finishing=false
 	if finish_overlay and value!="results": finish_overlay.stop()
@@ -1777,6 +1781,7 @@ func change_note_sizing(key: String,value: float) -> void:
 # began). A pause before that point, in the lead-in, keeps it too.
 func editor_at_pause_point() -> void:
 	if mode!="paused" or not editor_test: return
+	if recorder_test.active: recorder_test.leave(song_time); return
 	var paused_at=song_time
 	var from=cursor
 	return_home()
@@ -1786,6 +1791,7 @@ func return_home(to_lobby: bool = false) -> void:
 	if mode!="paused": return
 	if paused_mode=="record":
 		stop_take(); return
+	if recorder_test.active: recorder_test.leave(); return
 	var return_to_editor=practice.active or editor_test
 	# SSRG Playables go back to their own song list.
 	var imported_ssrg=ssrg_playable_run and not ssrg_forced_run
@@ -1817,6 +1823,7 @@ func restart_from_pause() -> void:
 		cursor=start_position
 		record_here()
 	# Test from here restarts from the same point in the editor, not from the top of the song.
+	elif recorder_test.active: recorder_test.restart()
 	elif editor_test: ssrg_failed=false; test_editor_here()
 	else:
 		ssrg_failed=false
@@ -2367,7 +2374,7 @@ func start_game(notes: Array,automated: bool = false,section: String = "",is_pra
 		if not extras.replay_pending and not automated: notes=extras.apply_mods(notes)
 		extras.begin_run(notes,extras.replay_pending)
 	if lobby and not is_practice: lobby.remember_played(str(song.id))
-	if mode=="editor" or is_practice: play_settings=document.settings.duplicate(true)
+	if mode in ["editor","record"] or is_practice: play_settings=document.settings.duplicate(true)
 	elif not run_settings_active: play_settings=saved_settings.duplicate(true)
 	run_settings_active=true
 	practice.active=is_practice; timing_samples.clear(); performance_samples.clear(); timing_label.text=""
@@ -3278,7 +3285,7 @@ func _process(delta: float) -> void:
 	else: auto_play_hud.modulate.a=1.0
 	if combo_art_value!=combo or combo_art_size!=combo_hud.size: update_combo_art()
 	var note_word="note" if capture.notes.size()==1 else "notes"
-	record_info.text=("Paused · correcting  %.1f s\n%d %s" if arranging else "●  Recording  %.1f s\n%d %s · %s") % ([maxf(0,song_time),capture.notes.size(),note_word] if arranging else [maxf(0,song_time),capture.notes.size(),note_word,tool.capitalize()])
+	record_info.text=("Correcting  %.1f s\n%d %s" if arranging else "●  Recording  %.1f s\n%d %s · %s") % ([maxf(0,song_time),capture.notes.size(),note_word] if arranging else [maxf(0,song_time),capture.notes.size(),note_word,tool.capitalize()])
 	record_info.add_theme_color_override("font_color", Color("f4f1ea") if arranging else Color("ff8a70"))
 	update_recorder_focus()
 	if mode=="record" and recorder.active:
@@ -4068,6 +4075,7 @@ func _audio_finished() -> void:
 		if song_sync and song_sync.active: song_sync.restart(); return
 		if practice.finish_round(): return
 		# Test from here ends back in the editor, with no results screen.
+		if recorder_test.active: recorder_test.finished(); return
 		if editor_test: back_to_editor(); return
 		# Resolve an eligible final hold/slide tail at terminal chart time before
 		# unresolved notes are converted to misses and the result is frozen.
