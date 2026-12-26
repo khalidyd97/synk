@@ -89,7 +89,8 @@ func cover_songs() -> Array:
 func cover_of(card: Dictionary) -> Texture2D: return game.lobby.backdrop_for(str(card.song)) if card.has("song") else null
 
 func refresh_packs() -> void:
-	balance.amount = store.coins
+	balance.amount = CoinButton.ENDLESS if store.endless else store.coins
+	packs_page.get_node("Earn").text = "Coins are unlimited while the shop is being tested." if store.endless else "Finish songs to earn coins. Fewer misses pay more."
 	var songs = cover_songs().size()
 	for id in stands:
 		var button = stands[id].button; var short = store.missing(id); var few = id == "songs" and songs < Store.PER_PACK

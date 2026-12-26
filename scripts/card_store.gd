@@ -3,6 +3,9 @@ extends RefCounted
 # Coins come only from playing songs (earn), never from real money. Everything is kept on the device in
 # user://cards.json, and a pack is saved the moment it is bought: closing the app mid-opening loses nothing.
 const PATH = "user://cards.json"
+# TESTING: packs cost nothing and the coins never run out. The real balance is left as it is, so setting this
+# to false brings the normal shop back with the coins the player had.
+const ENDLESS_FOR_TESTING = true
 const WELCOME = 1000         # a first look at the shop: two packs' worth
 const PER_PACK = 5
 const COINS_PER_NOTE = .8
@@ -41,6 +44,7 @@ const CARDS = [
 ]
 
 var coins = 0
+var endless = ENDLESS_FOR_TESTING
 var owned: Dictionary = {}   # card id -> {"count", "grade", "first" (order it arrived), and a song card's "title" and "artist"}
 var free_day = ""            # the day the free pack was last opened
 var opened = 0
@@ -99,7 +103,7 @@ static func pack(id: String) -> Dictionary:
 static func today() -> String: return Time.get_date_string_from_system()
 func is_free(id: String) -> bool: return bool(pack(id).get("daily", false)) and free_day != today()
 func price(id: String) -> int: return 0 if is_free(id) else int(pack(id).price)
-func missing(id: String) -> int: return maxi(0, price(id) - coins)
+func missing(id: String) -> int: return 0 if endless else maxi(0, price(id) - coins)
 
 func roll_grade(lowest: int = 0) -> int:
 	var total = 0.0
@@ -118,7 +122,8 @@ func open(id: String, songs: Array = []) -> Array:
 	if id == "songs" and songs.size() < PER_PACK: return []
 	var before = {"coins": coins, "free_day": free_day, "opened": opened, "owned": owned.duplicate(true)}
 	var was_free = is_free(id)
-	coins -= price(id); opened += 1
+	if not endless: coins -= price(id)
+	opened += 1
 	if was_free: free_day = today()
 	var pulls: Array = []
 	var left = songs.duplicate()
@@ -148,7 +153,7 @@ func _take(pull: Dictionary) -> void:
 		entry.count = int(entry.count) + 1
 		pull.better = int(pull.grade) > int(entry.grade)
 		if pull.better: entry.grade = pull.grade
-		else: pull.refund = int(GRADES[pull.grade].refund); coins += pull.refund
+		elif not endless: pull.refund = int(GRADES[pull.grade].refund); coins += pull.refund
 	if pull.has("song"): owned[pull.id].title = pull.name; owned[pull.id].artist = pull.artist
 
 # --- Coins for a finished song ---

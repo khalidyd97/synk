@@ -4,6 +4,7 @@ const Soft = preload("res://scripts/soft_button.gd")
 const Arcade = preload("res://scripts/arcade_style.gd")
 const UiMotion = preload("res://scripts/ui_motion.gd")
 var caption = "": set = set_caption
+const ENDLESS = 1 << 40                 # an amount shown as "∞"
 var amount = -1: set = set_amount       # -1: no coins shown
 var tail = ""                           # after the amount: "Need (coin) 500 more"
 var role = "surface": set = set_role
@@ -29,6 +30,7 @@ func _process(delta: float) -> void:
 	press = move_toward(press, to_press, delta * 6.0); hover = move_toward(hover, to_hover, delta * 6.0); queue_redraw()
 
 static func grouped(value: int) -> String:
+	if value == ENDLESS: return "∞"
 	var text = str(absi(value)); var at = text.length() - 3
 	while at > 0: text = text.insert(at, ","); at -= 3
 	return ("-" if value < 0 else "") + text

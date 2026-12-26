@@ -312,7 +312,7 @@ func home_label(parent: Control,value: String,x: float,y: float,w: float,h: floa
 # Home card details: recent covers, song and chart counts, and where you left off.
 func refresh_home() -> void:
     if play_home_card==null: return
-    shop_button.amount=game.cards.coins
+    shop_button.amount=shop_button.ENDLESS if game.cards.endless else game.cards.coins
     var songs: Array=game.library.songs.filter(in_synk_list)
     var order: Array=songs.duplicate()
     order.sort_custom(func(a,b): return float(recent.get(str(a.id),0))>float(recent.get(str(b.id),0)))

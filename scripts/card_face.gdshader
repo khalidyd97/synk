@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // One SYNK card: a record sleeve on coloured stock. The square picture is drawn here (ten kinds) or is a
-// song's cover. Gold and Platinum are foil; `sheen` (0..1) moves the light across. The back is a record.
+// song's cover. Gold and Platinum are foil; `sheen` (0..1) moves the light across. The back carries SYNK's S, the same
+// either way up, with its lanes running on outwards like the grooves of a record.
 uniform int kind = 0;
 uniform vec3 ground : source_color = vec3(.2);
 uniform vec3 shade : source_color = vec3(.1);
@@ -131,6 +132,41 @@ vec3 picture(vec2 q, float px) {
 	return col;
 }
 
+// How far a point is from the middle line of the S: two open rings, one the other turned half round.
+float s_line(vec2 c, float r) {
+	float best = 9.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 q = (i == 0 ? c : -c) + vec2(0.0, r);
+		// The ring is open on its right, from the middle of the S up to its tip.
+		bool open = q.x > 0.0 && q.y > -q.x * 1.05;
+		vec2 tip = vec2(.6897, -.7241) * r;
+		best = min(best, open ? min(length(q - tip), length(q - vec2(0.0, r))) : abs(length(q) - r));
+	}
+	return best;
+}
+vec3 back_side(vec2 c, float tall, float px, float band) {
+	const vec3 PAPER = vec3(.957, .925, .865); const vec3 GLOW = vec3(1.0, .80, .52);
+	vec3 col = PAPER * (1.0 - .06 * (c.y / tall + .5));
+	float panel = box(c, vec2(0.0), vec2(.445, tall * .5 - .055), .026);
+	const float R = .175; const float HALF = .070; const float LANE = .02625;
+	float d = s_line(c, R) - HALF;
+	// Coral at the middle, deep red at the corners.
+	vec3 felt = mix(vec3(.86, .33, .20), vec3(.33, .060, .095), smoothstep(.05, .74, length(c * vec2(1.15, .92))));
+	float groove = abs(fract(d / LANE) - .5) * LANE;
+	float cut = edge(groove - .0027, px) * step(LANE * .4, d) * edge(panel + .022, px);
+	felt = mix(felt, GLOW, cut * (.20 + .34 * exp(-d * 7.0) + .75 * band));
+	felt += vec3(.10, .055, .03) * band;
+	felt *= 1.0 - .42 * exp(-max(d + .004, 0.0) * 34.0) * smoothstep(-.02, .0, d);
+	// The S itself: paper, with two lanes along it.
+	vec3 mark = mix(PAPER, vec3(1.0, .86, .68), .5 - .5 * cos((c.x + c.y) * 7.0)) + .10 * band;
+	float lane = abs(abs(d + HALF) - HALF * .36) - .0026;
+	mark = mix(mark, vec3(.70, .24, .15), edge(lane, px) * .75);
+	felt = mix(felt, mark, edge(d, px));
+	// A fine frame just inside the panel.
+	felt = mix(felt, GLOW, edge(abs(panel + .022) - .0022, px) * .70);
+	return mix(col, felt, edge(panel, px));
+}
+
 void fragment() {
 	vec2 p = UV * vec2(1.0, rect_size.y / rect_size.x);
 	float tall = rect_size.y / rect_size.x;
@@ -140,15 +176,7 @@ void fragment() {
 	vec3 col;
 	float band = exp(-pow((p.x + p.y * .35 - mix(-.5, 1.9, sheen)) / .13, 2.0));
 	if (back) {
-		vec2 c = p - vec2(.5, tall * .5); float d = length(c); float a = atan(c.y, c.x);
-		col = vec3(.075, .077, .088);
-		vec3 disc = vec3(.035) + .018 * sin(d * 230.0) + pow(abs(cos(a - .9)), 16.0) * .10;
-		col = mix(col, disc, edge(d - .40, px));
-		col = mix(col, vec3(1.0, .541, .357), edge(d - .135, px));
-		col = mix(col, vec3(.075), edge(d - .017, px));
-		float frame = abs(box(p, vec2(.5, tall * .5), vec2(.46, tall * .5 - .04), .03)) - .003;
-		col = mix(col, vec3(.957, .945, .918), edge(frame, px) * .55);
-		col += band * .10;
+		col = back_side(p - vec2(.5, tall * .5), tall, px, band);
 	} else if (locked) {
 		float frame = abs(body + .006) - .003;
 		float window = box(p, vec2(.5, .5), vec2(.44), .02);

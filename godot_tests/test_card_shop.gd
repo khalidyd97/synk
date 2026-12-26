@@ -19,6 +19,10 @@ func tap(at: Vector2) -> void: mouse(at, true); mouse(at, false, true)
 
 func rules() -> void:
 	clear(); var store = Store.new(PATH); store.rng.seed = 4
+	# Endless coins, for testing: every pack opens and the real balance stays as it was.
+	store.endless = true; store.coins = 7
+	check(store.missing("gold") == 0 and store.open("gold").size() == 5 and store.open("gold").size() == 5 and store.coins == 7, "Endless coins open any pack and leave the balance alone")
+	clear(); store = Store.new(PATH); store.rng.seed = 4; store.endless = false
 	check(store.coins == Store.WELCOME and store.owned.is_empty(), "A new player starts with coins and no cards")
 	check(store.is_free("synk") and store.price("synk") == 0 and not store.is_free("gold"), "Today's First Press pack is free")
 	var pulls = store.open("synk")
@@ -28,7 +32,7 @@ func rules() -> void:
 	var before = store.coins; pulls = store.open("synk"); var back = 0
 	for pull in pulls: back += pull.refund
 	check(store.coins == before - 500 + back, "A pack costs its price, less the coins of cards owned already")
-	var again = Store.new(PATH)
+	var again = Store.new(PATH); again.endless = false
 	check(again.coins == store.coins and again.owned.size() == store.owned.size() and not again.is_free("synk"), "Coins, cards and the free day are saved")
 	# A damaged save falls back to the one before it.
 	var file = FileAccess.open(PATH, FileAccess.WRITE); file.store_string("{broken"); file.close()
@@ -63,7 +67,7 @@ func run() -> void:
 	for node in root.find_children("*", "", true, false):
 		if node.get_script() and str(node.get_script().resource_path).ends_with("app_intro.gd"): node.queue_free()
 	if game.app_login: game.app_login.hide()
-	game.set_process(false); game.cards = null; clear(); game.cards = Store.new(PATH); game.card_shop.store = game.cards; game.cards.rng.seed = 2
+	game.set_process(false); game.cards = null; clear(); game.cards = Store.new(PATH); game.cards.endless = false; game.card_shop.store = game.cards; game.cards.rng.seed = 2
 	var shop = game.card_shop; var lobby = game.lobby
 	var entry = lobby.gateway.find_child("ShopButton", true, false); lobby.refresh_home()
 	check(entry != null and entry.amount == Store.WELCOME, "The lobby shows Shop with the coins")
@@ -81,7 +85,11 @@ func run() -> void:
 	mouse(at.call(edge + Vector2(wide * .3, 0)), false, true); await create_timer(.35).timeout
 	check(show.pack.tear == 0.0 and show.phase == "tear", "Letting go early closes it")
 	mouse(at.call(edge), true); mouse(at.call(edge + Vector2(wide * .7, 0)), false); mouse(at.call(edge + Vector2(wide * .7, 0)), false, true)
-	await create_timer(1.4).timeout; check(show.phase == "turn" and show.faces.all(func(f): return f.visible and f.show_back), "Five cards are dealt face down")
+	await create_timer(.55).timeout; check(show.phase == "deal" and show.lining.get_index() < show.faces[0].get_index() and show.faces.all(func(f): return f.visible and f.show_back and f.get_index() < show.pack.get_index()), "The cards come out between the back and the front of the pack")
+	tap(at.call(Vector2(200, 200))); check(show.pace > 1.0, "A tap hurries the cards along")
+	await create_timer(1.6).timeout; check(show.faces.all(func(f): return f.scale == Vector2.ONE and f.rotation == 0.0) and show.faces[3].position.distance_to(show.row_place(3).position) < 1.0, "Every card settles exactly in its place")
+	check(show.phase == "turn" and show.faces.all(func(f): return f.visible and f.show_back), "Five cards are dealt face down")
+	var glint = show.faces[4].sheen; await create_timer(.1).timeout; check(show.faces[4].sheen != glint, "Light runs over the cards still to be turned")
 	tap(at.call(show.row_place(1).get_center())); await create_timer(.6).timeout
 	check(not show.faces[1].show_back and show.faces[0].show_back, "A tap turns that card over")
 	tap(at.call(show.row_place(1).get_center())); check(shop.zoom.visible, "Another tap shows it close up"); shop.back(); check(not shop.zoom.visible and show.visible, "Back closes the close-up first")
