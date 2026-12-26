@@ -570,6 +570,8 @@ var toast_layer: CanvasLayer
 var floating_text_input: CanvasLayer
 var ui: Control
 var lobby: Control
+var cards: RefCounted       # coins and cards owned (scripts/card_store.gd)
+var card_shop: Control      # scripts/card_shop.gd
 var ssrg_playables: Control
 # Game-wide private sign-in (on only when local/ssrg_login.json is bundled).
 var app_login: CanvasLayer
@@ -838,6 +840,7 @@ func _ready() -> void:
 	safe_poll.timeout.connect(apply_safe_area); add_child(safe_poll)
 	build_combo_digit_textures()
 	build_ui()
+	cards=preload("res://scripts/card_store.gd").new()
 	lobby=Control.new(); lobby.set_script(load("res://scripts/lobby.gd")); lobby.game=self; lobby.theme=preload("res://scripts/game_theme.gd").arcade()
 	ui.add_child(lobby); lobby.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.move_child(lobby,0)
@@ -875,6 +878,8 @@ func _ready() -> void:
 	ssrg_playables=Control.new(); ssrg_playables.set_script(load("res://scripts/ssrg_playables.gd")); ssrg_playables.game=self; ssrg_playables.theme=preload("res://scripts/game_theme.gd").arcade()
 	ui.add_child(ssrg_playables); ssrg_playables.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.move_child(ssrg_playables,3); ssrg_playables.visible=false
+	card_shop=preload("res://scripts/card_shop.gd").new(); card_shop.name="CardShop"; card_shop.game=self; card_shop.theme=preload("res://scripts/game_theme.gd").arcade()
+	card_shop.visible=false; ui.add_child(card_shop); card_shop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ui.move_child(card_shop,3)
 	saved_notes = library.load_chart("eclipse")
 	get_window().files_dropped.connect(func(files):
 		if files.size()>0 and mode in ["menu","library","editor"]:
@@ -1533,6 +1538,7 @@ func set_mode(value: String,animate_transition:bool=true) -> void:
 	if mode!="results": results_screen.visible=false
 	lobby.visible=mode=="menu"
 	if ssrg_playables: ssrg_playables.visible=false
+	if card_shop: card_shop.visible=false
 	chart_library.visible=mode=="library"
 	if song_details: song_details.visible=false
 	pause_backdrop.visible=mode=="paused" and not skd_popups
@@ -1585,7 +1591,7 @@ func close_lobby_settings() -> void:
 	menu_settings_open=false
 	settings_panel.visible=false
 	if mode=="paused": pause_speed.sync_value(pause_speed_setting())
-	if mode=="menu" and settings_hid_lobby and not ssrg_playables.visible and not sync_helper.visible:
+	if mode=="menu" and settings_hid_lobby and not ssrg_playables.visible and not card_shop.visible and not sync_helper.visible:
 		lobby.visible=true
 		UiMotion.reveal(lobby)
 
@@ -1608,6 +1614,28 @@ func close_ssrg_playables() -> void:
 		var video=lobby.home_video if lobby.gateway and lobby.gateway.visible else lobby.background_video
 		if video: video.paused=false
 		UiMotion.reveal(lobby)
+
+# The card shop replaces the lobby while it is open; BACK returns to it.
+func open_card_shop() -> void:
+	if mode!="menu" or card_shop.visible: return
+	UiMotion.transition(self)
+	lobby.visible=false
+	card_shop.open()
+
+func close_card_shop() -> void:
+	UiMotion.back(self)
+	card_shop.visible=false
+	if mode=="menu":
+		lobby.visible=true
+		lobby.refresh_home()
+		UiMotion.reveal(lobby)
+
+# Coins for a song played to its end: more for more notes, better accuracy, and no misses.
+func pay_for_song() -> int:
+	if auto_play or practice.active or (extras and extras.replaying): return 0
+	var hit=live.filter(func(e): return bool(e.get("note_hit",false))).size()
+	var perfect=int(judgment_counts.get("GREAT",0))+int(judgment_counts.get("GOOD",0))==0
+	return cards.earn(preload("res://scripts/card_store.gd").reward(hit,accuracy(),int(judgment_counts.get("MISS",0)),perfect))
 
 # The audio sync helper replaces the settings page while it is open; BACK or SAVE return to it.
 func open_sync_helper() -> void:
@@ -3425,6 +3453,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if recorder.review: recorder.keep(); return
 		if menu_settings_open and settings_panel.visible: close_lobby_settings()
 		elif mode=="menu" and ssrg_playables.visible:ssrg_playables.back()
+		elif mode=="menu" and card_shop.visible: card_shop.back()
 		elif mode=="menu" and sync_helper.visible: sync_helper.close()
 		elif mode=="menu" and menu_settings_open: close_lobby_settings()
 		elif mode=="guide": set_mode("menu")
@@ -4134,13 +4163,14 @@ func _audio_finished() -> void:
 			best=maxi(score,best); prefs.set_value("scores",chart_key,best); prefs.save("user://preferences.cfg")
 			if score>=previous_best:
 				prefs.set_value("score_ranks",chart_key,rank_name()); prefs.save("user://preferences.cfg")
+		var coins_earned=pay_for_song()
 		var stats: Dictionary={}
 		if extras:
 			if not auto_play and not practice.active and not extras.replaying: stats=extras.record_result(chart_key,judgment_counts,live.size())
 			else: stats=extras.stats_for(chart_key)
 			extras.finish_run()
 		var tinted=song.id!="eclipse" and not has_custom_cover(str(song.id))
-		begin_finish({"stats":stats,"replay":extras and extras.has_replay() and not auto_play,"mods":extras.mods_text() if extras else "","cover":cover_texture_for_id(str(song.id)),"tint":cover_tint_for_id(str(song.id)) if tinted else Color.WHITE,
+		begin_finish({"stats":stats,"coins":coins_earned,"replay":extras and extras.has_replay() and not auto_play,"mods":extras.mods_text() if extras else "","cover":cover_texture_for_id(str(song.id)),"tint":cover_tint_for_id(str(song.id)) if tinted else Color.WHITE,
 			"title":str(song.title),"details":intro_details(),"rank":rank_name(),"score":score,"accuracy":accuracy(),"max_combo":max_combo,
 			"counts":judgment_counts.duplicate(),"best":best,"previous_best":previous_best,"new_best":not auto_play and not practice.active and score>previous_best,"auto_play":auto_play,"practice":practice.active,"timing":timing_samples.duplicate(true),
 			"song_id":str(song.id),"artist":str(song.artist) if str(song.get("artist","")).strip_edges()!="" else album_name(song),"difficulty":preload("res://scripts/chart_levels.gd").label(features.current_variant),"bpm":chart_bpm(),"notes_total":live.size(),"notes_hit":live.filter(func(e): return bool(e.get("note_hit",false))).size(),

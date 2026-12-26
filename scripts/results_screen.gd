@@ -24,6 +24,7 @@ var ring_accuracy: Label
 var rank_glow: GradientTexture2D
 var score_label: Label
 var best_badge: Label
+var coins_label: Control   # "+142" coins, under the score
 var note_label: Label
 var stats_label: Label
 var combo_slot: Control
@@ -107,6 +108,7 @@ func _ready() -> void:
     score_label=label(canvas,"0",170,776,590,98,86,Color("f4f1ea"),Vector2(2048,1152),true)
     score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     note_label=label(canvas,"",60,886,810,50,22,Color("ff8a5b")); note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    coins_label=Control.new(); place(coins_label,canvas,60,934,810,48); coins_label.mouse_filter=Control.MOUSE_FILTER_IGNORE; coins_label.draw.connect(draw_coins)
     detail_panel=panel(canvas,922,225,1058,753)
     var p=Vector2(1058,753)
     var combo=panel(detail_panel,44,41,311,150,p)
@@ -206,7 +208,14 @@ func show_results(data: Dictionary) -> void:
     if not extra.is_empty(): note_label.text+="   ·   "+"  ·  ".join(extra)
     next_button.tooltip_text="Play the next available chart in this song list" if not next_button.disabled else "No other playable song in this list"
     next_button.text="NEXT SONG  →" if not next_button.disabled else "NO NEXT SONG"
+    coins_label.visible=int(info.get("coins",0))>0; coins_label.queue_redraw()
     visible=true; animate()
+func draw_coins() -> void:
+    var Coin=preload("res://scripts/coin_button.gd"); var font=preload("res://scripts/arcade_style.gd").sans(650)
+    var text="+%s coins" % Coin.grouped(int(info.get("coins",0))); var wide=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x
+    var left=(coins_label.size.x-wide-46)*.5; var middle=coins_label.size.y*.5
+    Coin.draw_coin(coins_label,Vector2(left+16,middle),16)
+    coins_label.draw_string(font,Vector2(left+46,middle+11),text,HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color("ffd36a"))
 func toggle_graph() -> void:
     timing_graph.visible=not timing_graph.visible; accuracy_graph.visible=not timing_graph.visible
     graph_title.text="Hit timing over the song" if timing_graph.visible else "Accuracy over the song"

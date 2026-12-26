@@ -301,6 +301,7 @@ func lobby_card(parent: Control,x: float,y: float,w: float,h: float,icon: String
 var home_record: Control
 var resume_label: Button
 var play_home_card: Button
+var shop_button: Button   # the card shop, with your coins on it
 func home_label(parent: Control,value: String,x: float,y: float,w: float,h: float,font_size: int,color: Color,bold: bool) -> Label:
     var result=Label.new(); design_rect(result,parent,x,y,w,h); result.text=value
     result.add_theme_font_size_override("font_size",font_size); result.add_theme_color_override("font_color",color)
@@ -311,6 +312,7 @@ func home_label(parent: Control,value: String,x: float,y: float,w: float,h: floa
 # Home card details: recent covers, song and chart counts, and where you left off.
 func refresh_home() -> void:
     if play_home_card==null: return
+    shop_button.amount=game.cards.coins
     var songs: Array=game.library.songs.filter(in_synk_list)
     var order: Array=songs.duplicate()
     order.sort_custom(func(a,b): return float(recent.get(str(a.id),0))>float(recent.get(str(b.id),0)))
@@ -366,11 +368,14 @@ func build_gateway() -> void:
     var settings=preload("res://scripts/settings_action.gd").new(); settings.text="Settings"; settings.caption_size=27
     design_rect(settings,safe_buttons,1590,24,230,104); settings.name="SettingsButton"
     settings.pressed.connect(func(): game.open_lobby_settings())
+    shop_button=preload("res://scripts/coin_button.gd").new(); shop_button.name="ShopButton"; shop_button.caption="Shop"; shop_button.font_size=27
+    design_rect(shop_button,safe_buttons,1290,24,286,104); shop_button.tooltip_text="Open card packs with the coins you earn"
+    shop_button.pressed.connect(func(): UiSound.play(self,"confirm"); game.open_card_shop())
     play_home_card=play
     # Launch entrance (after the start-up intro): node, offset it arrives from, delay, bounce.
     launch_items=[[logo,Vector2(0,-30),.04,false],[resume_label,Vector2(-80,0),.12,false],[home_record,Vector2(140,0),.2,false],
-        [play,Vector2(0,60),.3,true],[create,Vector2(0,50),.38,false],[ssrg,Vector2(0,50),.44,false],[settings,Vector2(0,-30),.5,false]]
-    gateway_entrance_items=[{"node":logo,"delay":.02},{"node":resume_label,"delay":.08},{"node":home_record,"delay":.14},{"node":play,"delay":.22},{"node":create,"delay":.28},{"node":ssrg,"delay":.32},{"node":settings,"delay":.36}]
+        [play,Vector2(0,60),.3,true],[create,Vector2(0,50),.38,false],[ssrg,Vector2(0,50),.44,false],[shop_button,Vector2(0,-30),.46,false],[settings,Vector2(0,-30),.5,false]]
+    gateway_entrance_items=[{"node":logo,"delay":.02},{"node":resume_label,"delay":.08},{"node":home_record,"delay":.14},{"node":play,"delay":.22},{"node":create,"delay":.28},{"node":ssrg,"delay":.32},{"node":shop_button,"delay":.34},{"node":settings,"delay":.36}]
     refresh_home()
     gateway.visible=false
 
