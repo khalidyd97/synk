@@ -44,6 +44,10 @@ var replay_button: Button
 var practice_button: Button
 var pending_next_id=""
 var pending_next_variant=""
+var score_caption: Label
+var gear: Button
+var arriving=false   # coming from the finish: the background is there already and the parts come in around the cover
+var waiting=false    # only the background shows, behind the finish
 
 func style(fill: Color,edge: Color,radius: int=24) -> StyleBoxFlat:
     var s=StyleBoxFlat.new(); s.bg_color=fill; s.border_color=edge; s.set_corner_radius_all(radius); s.set_border_width_all(1); return s
@@ -74,7 +78,7 @@ func _ready() -> void:
     canvas.theme=preload("res://scripts/game_theme.gd").arcade(); resized.connect(layout); game.safe_area_changed.connect(layout); layout()
     card=Control.new(); place(card,canvas,68,51,137,137)
     # Settings, top right, like every other screen.
-    var gear=preload("res://scripts/gear_button.gd").new(); gear.accent=Color("f4f1ea"); place(gear,canvas,1874,51,106,122)
+    gear=preload("res://scripts/gear_button.gd").new(); gear.accent=Color("f4f1ea"); place(gear,canvas,1874,51,106,122)
     gear.pressed.connect(func(): game.open_lobby_settings())
     card.anchor_right=card.anchor_left; card.anchor_bottom=card.anchor_top; card.offset_right=137; card.offset_bottom=137
     card_art=TextureRect.new(); card.add_child(card_art); card_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -104,7 +108,7 @@ func _ready() -> void:
     best_badge=label(canvas,"NEW BEST!",552,272,196,56,20,Color.WHITE)
     var badge=style(Color("ff8a5b"),Color(0,0,0,0),24)
     best_badge.add_theme_stylebox_override("normal",badge); best_badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; best_badge.rotation=.12
-    label(canvas,"Score",275,728,380,42,20,Color("bcb7ad")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    score_caption=label(canvas,"Score",275,728,380,42,20,Color("bcb7ad")); score_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     score_label=label(canvas,"0",170,776,590,98,86,Color("f4f1ea"),Vector2(2048,1152),true)
     score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     note_label=label(canvas,"",60,886,810,50,22,Color("ff8a5b")); note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -148,7 +152,17 @@ func build_rank_art(rank: String) -> void:
     rank_label.text=rank; rank_label.visible=true; rank_art.visible=false
 func time_text(seconds: float) -> String:
     var n=maxi(0,roundi(seconds)); return "%d:%02d" % [n/60,n%60]
+# The finish borrows this screen's background: prepared once, then faded in over the stage.
+func prepare(song_id: String) -> void:
+    waiting=true; arriving=true; visible=false; canvas.visible=false
+    cover_backdrop.set_art(game.lobby.backdrop_for(song_id),true)
+func show_background(amount: float) -> void:
+    if not waiting: return
+    visible=amount>0; modulate.a=amount
+    # The dark over the art runs ahead of it, or the art would flare up half way.
+    cover_backdrop.shade.self_modulate.a=minf(3.0,1.0/sqrt(maxf(amount,.01)))
 func show_results(data: Dictionary) -> void:
+    arriving=waiting; waiting=false; canvas.visible=true; cover_backdrop.shade.self_modulate.a=1.0
     pending_next_id=""; info=data.duplicate(true); elapsed=0; final_score=int(info.get("score",0)); final_accuracy=clampf(float(info.get("accuracy",0)),0,100)
     counts=info.get("counts",{}).duplicate(true); total_judgments=0
     for key in JUDGMENT_COLORS: total_judgments+=maxi(0,int(counts.get(key,0)))
@@ -268,23 +282,41 @@ func _process(delta: float) -> void:
                 var id=pending_next_id; pending_next_id=""; game.lobby.choose_difficulty(pending_next_variant)
                 if str(game.song.id)==id and not game.baseline_notes().is_empty(): game.start_game(game.baseline_notes(),game.lobby.auto_enabled)
             elif game.worker_song_id.is_empty(): pending_next_id=""
-    if not visible: return
+    if not visible:
+        if game.mode!="play": waiting=false
+        return
+    if waiting: return
     elapsed+=delta; animate()
 func ease_out(t: float) -> float: return 1-pow(1-clampf(t,0,1),3)
 func animate() -> void:
-    modulate.a=ease_out(elapsed/.3)
-    var progress=ease_out((elapsed-.15)/1.1)
+    modulate.a=1.0 if arriving else ease_out(elapsed/.3)
+    arrive()
+    var after=later()
+    var progress=ease_out((elapsed-after-.15)/1.1)
     ring_accuracy.text="%.1f%%" % (final_accuracy*progress)
     ring.queue_redraw()
-    rank_label.pivot_offset=rank_label.size*.5; rank_label.scale=Vector2.ONE*(1+(1-ease_out((elapsed-.2)/.5))*.12)
-    rank_label.modulate.a=ease_out((elapsed-.15)/.4)
-    score_label.text=game.format_score(roundi(final_score*ease_out((elapsed-.25)/1.2)))
+    rank_label.pivot_offset=rank_label.size*.5; rank_label.scale=Vector2.ONE*(1+(1-ease_out((elapsed-after-.2)/.5))*.12)
+    rank_label.modulate.a=ease_out((elapsed-after-.15)/.4)
+    score_label.text=game.format_score(roundi(final_score*ease_out((elapsed-after-.25)/1.2)))
     best_badge.modulate.a=ease_out((elapsed-1.1)/.3)
-    detail_panel.modulate.a=ease_out((elapsed-.1)/.45)
     note_label.modulate.a=ease_out((elapsed-1.25)/.35)
     accuracy_graph.progress=ease_out((elapsed-.5)/.8); accuracy_graph.queue_redraw()
-    for i in buttons.size(): buttons[i].modulate.a=ease_out((elapsed-.5-i*.06)/.35)
+    for i in buttons.size(): come_in(buttons[i],.5+i*.06,34.0)
     breakdown.queue_redraw()
+# The parts come in around the cover as it lands: grade, score, details, then the title beside the cover
+# (it would otherwise cross the title on its way) and the buttons.
+func later() -> float: return .24 if arriving else .0   # once the cover has gone by
+func arrive() -> void:
+    ring.pivot_offset=ring.size*.5
+    var after=later()
+    ring.scale=Vector2.ONE*lerpf(.86,1.0,ease_out((elapsed-after)/.55)); ring.modulate.a=ease_out((elapsed-after)/.35)
+    come_in(score_caption,after+.06,26.0); come_in(score_label,after+.10,26.0); come_in(detail_panel,.14,52.0)
+    var title_from=.50 if arriving else .0
+    for i in 5: come_in([completion_label,song_title,song_meta,difficulty_label,bpm_label][i],title_from+mini(i,2)*.05,18.0)
+    gear.modulate.a=ease_out((elapsed-title_from)/.35)
+func come_in(part: Control,wait: float,rise: float) -> void:
+    var here=ease_out((elapsed-wait)/.45); part.modulate.a=here
+    part.offset_top=rise*(1-here); part.offset_bottom=part.offset_top
 func draw_ring() -> void:
     # A solid cream grade badge, with accuracy as a thin coral ring around it.
     var center=ring.size*.5; var radius=minf(ring.size.x,ring.size.y)*.40
@@ -292,7 +324,7 @@ func draw_ring() -> void:
     shadow.shadow_color=Color(0,0,0,.45); shadow.shadow_size=24; shadow.shadow_offset=Vector2(0,10)
     ring.draw_style_box(shadow,Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2))
     ring.draw_arc(center,radius+22,0,TAU,128,Color(1,1,1,.07),10,true)
-    var progress=final_accuracy/100*ease_out((elapsed-.15)/1.1)
+    var progress=final_accuracy/100*ease_out((elapsed-later()-.15)/1.1)
     if progress>0: ring.draw_arc(center,radius+22,-PI*.5,-PI*.5+TAU*progress,128,Color("ff8a5b"),10,true)
     ring.draw_circle(center,radius,Color("f4f1ea"))
     ring.draw_arc(center,radius-1,PI*1.1,PI*1.9,48,Color(1,1,1,.7),2,true)

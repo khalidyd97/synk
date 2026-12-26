@@ -4199,10 +4199,15 @@ func begin_finish(results: Dictionary) -> void:
 		# during the 3 s wait; then OnClose fades to black over 0.5 s and the result follows.
 		if float(results.get("final_rave_delay",0.0))>0 and ssrg_presentation: ssrg_presentation.skd_hud.end_rave()
 		return
-	var from_global=combo_hud.get_global_rect()
-	var to_local=finish_overlay.get_global_transform().affine_inverse()
-	var from_rect=Rect2(to_local*from_global.position,from_global.size)
-	finish_overlay.begin(from_rect,combo,max_combo,finish_overlay.banner_for(judgment_counts,auto_play),field.world.colors)
+	# The cover goes on from where it is on the stage; the results screen lends its background at once.
+	var stage_cover=stage_intro.play_cover
+	var at:Rect2=stage_cover.target_rect(); var to_overlay=finish_overlay.get_global_transform_with_canvas().affine_inverse()*stage_cover.get_global_transform_with_canvas()
+	var shown=stage_cover.art.texture!=null and stage_cover.song_id==str(song.id)
+	var art:Texture2D=stage_cover.art.texture if shown else results.get("cover",ECLIPSE_COVER)
+	var tint:Color=stage_cover.art.self_modulate if shown else results.get("tint",Color.WHITE)
+	finish_overlay.begin(to_overlay*at,art,tint,combo,max_combo,finish_overlay.banner_for(judgment_counts,auto_play),field.world.colors[0],float(results.get("final_rave_delay",0.0)))
+	results_screen.prepare(str(results.get("song_id",song.id)))
+	if finish_overlay.praise: UiSound.play(self,"bonus")
 
 func advance_finish(delta: float) -> void:
 	finish_elapsed+=delta
@@ -4210,19 +4215,20 @@ func advance_finish(delta: float) -> void:
 		# The stage stays as it is under OnClose's black fade (drawn by ssrg_skd_flow.gd).
 		if finish_elapsed>=SKD_FINISH_FADE and mode=="play": show_pending_results()
 		return
-	# The highway simply fades away behind the combo.
-	var fade=clampf(finish_elapsed/.7,0,1)
-	field.modulate.a=1.0-fade*fade*(3.0-2.0*fade)
-	if finish_elapsed>=finish_overlay.RESULTS_AT and mode=="play": show_pending_results()
+	# The stage gives way to the song's blurred cover; it is never faded to black.
+	finish_overlay.advance(delta)
+	results_screen.show_background(finish_overlay.background())
+	field.modulate.a=1.0-.5*clampf(finish_elapsed/.7,0,1)
+	if finish_overlay.elapsed>=finish_overlay.results_at and mode=="play": show_pending_results()
 
 func show_pending_results() -> void:
 	# The album art flies from its gameplay spot onto the results cover (measured before play ends).
 	var imported_result=pending_results.get("ssrg",false)
 	# An imported song arrives from black (flow-2), so its cover has nothing to fly from.
-	if not imported_result: preload("res://scripts/cover_flight.gd").fly(self,results_screen.card)
-	# SKD's result opens at once (ResultScene.OnOpen: Fade.Close() with no duration): no screen dissolve and
-	# no black lift for an imported song.
-	set_mode("results",not imported_result)
+	if not imported_result: preload("res://scripts/cover_flight.gd").fly(self,results_screen.card,finish_overlay)
+	# No dissolve: SKD's result opens at once (ResultScene.OnOpen: Fade.Close() with no duration), and
+	# SYNK's background is already there.
+	set_mode("results",false)
 	if pending_results.get("ssrg",false):ssrg_screens.show_results(pending_results)
 	else:results_screen.show_results(pending_results)
 	# The new results card owns its typography after the finish transition.

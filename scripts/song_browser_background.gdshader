@@ -22,7 +22,7 @@ void fragment(){
     if(overlay>.5){
         // Over other art: the darkened corners alone (the light pools are not drawn here).
         float shade=clamp(1.0-vignette,0.0,1.0)*.8;
-        COLOR=vec4(0.0,0.0,0.0,shade);
+        COLOR=vec4(0.0,0.0,0.0,shade*COLOR.a);
     } else {
         vec3 base=vec3(.045,.047,.052);
         vec3 a=color_a.rgb, b=color_b.rgb;

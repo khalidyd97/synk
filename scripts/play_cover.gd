@@ -35,7 +35,7 @@ func target_rect() -> Rect2:
 	return Rect2(Vector2(clampf(center.x-side*.5,0.0,maxf(0.0,size.x-side)),size.y*.025),Vector2(side,side))
 
 func wanted() -> bool:
-	return game.mode in ["play","paused"] and not game.uses_recorder_colors() and game.stage_intro.stage_visible()
+	return game.mode in ["play","paused"] and not game.finish_overlay.carries_cover() and not game.uses_recorder_colors() and game.stage_intro.stage_visible()
 
 # Called by the loading screen on its last frame, so the panel appears in that same frame.
 func take_over() -> void:

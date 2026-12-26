@@ -5,6 +5,9 @@ shader_type canvas_item;
 uniform float radius = 0.06;
 // 0 = fill the rect; above 0 fades the edges out over that fraction (for the square cover layer).
 uniform float edge_fade = 0.0;
+varying float shown;   // the node's own fade: without it the art was there at once, at full strength
+
+void vertex() { shown = COLOR.a; }
 
 void fragment() {
 	vec3 c = texture(TEXTURE, UV).rgb;
@@ -29,5 +32,5 @@ void fragment() {
 		vec2 e = min(UV, 1.0 - UV);
 		alpha = smoothstep(0.0, edge_fade, e.x) * smoothstep(0.0, edge_fade, e.y);
 	}
-	COLOR = vec4(mix(vec3(l), c, 1.35), alpha);
+	COLOR = vec4(mix(vec3(l), c, 1.35), alpha * shown);
 }

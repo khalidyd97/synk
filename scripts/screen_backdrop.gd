@@ -100,9 +100,13 @@ func fit_layer(layer: Control) -> void:
 # Crossfades to a new cover (art mode). The new cover fades in over whatever is showing,
 # and older layers are only removed once something fully opaque covers them, so quick
 # taps through the list blend smoothly instead of cutting.
-func set_art(texture: Texture2D) -> void:
+func set_art(texture: Texture2D, at_once: bool = false) -> void:
 	if not stack or (art.has_meta("source") and art.get_meta("source") == texture): return
 	var layer = make_layer(texture)
+	if at_once:   # the screen is still hidden: nothing to fade from
+		for older in stack.get_children():
+			if older != layer: older.queue_free()
+		return
 	layer.modulate.a = 0.0
 	var tween = layer.create_tween()
 	tween.tween_property(layer, "modulate:a", 1.0, FADE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
